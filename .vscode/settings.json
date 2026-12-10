@@ -12,5 +12,6 @@
   },
   "files.eol": "\n",
   "yaml.schemas": {},
-  "editor.rulers": [100]
+  "editor.rulers": [100],
+  "latex-workshop.latex.recipe.default": "pdflatex -> bibtex -> pdflatex * 2"
 }
