@@ -1,0 +1,66 @@
+"""Configuration loader and Spec v3.0 invariant validator."""
+
+from __future__ import annotations
+
+from copy import deepcopy
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+
+def _deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
+    merged = deepcopy(base)
+    for key, value in override.items():
+        if isinstance(value, dict) and isinstance(merged.get(key), dict):
+            merged[key] = _deep_merge(merged[key], value)
+        else:
+            merged[key] = deepcopy(value)
+    return merged
+
+
+def load_config(path: str | Path) -> dict[str, Any]:
+    """Load a YAML config, recursively resolving any `extends` base file."""
+    cfg_path = Path(path).resolve()
+    with cfg_path.open("r", encoding="utf-8") as fh:
+        raw: dict[str, Any] = yaml.safe_load(fh) or {}
+
+    if "extends" in raw:
+        parent_rel = raw.pop("extends")
+        parent_cfg = load_config(cfg_path.parent / parent_rel)
+        cfg = _deep_merge(parent_cfg, raw)
+    else:
+        cfg = raw
+
+    validate_spec_v3(cfg)
+    return cfg
+
+
+def validate_spec_v3(cfg: dict[str, Any]) -> None:
+    """Verify non-negotiable Spec v3.0 invariants before any experiment starts."""
+    project = cfg.get("project", {})
+    if project.get("spec_version") != "v3.0":
+        raise ValueError(f"Expected spec_version 'v3.0', got {project.get('spec_version')!r}")
+
+    for name, model_cfg in cfg.get("models", {}).items():
+        if model_cfg.get("params_max", 0) > 25000:
+            raise ValueError(f"Model {name} exceeds 25,000 parameter cap")
+
+    mixture = cfg.get("tier_mixture", {})
+    frac_sum = (
+        mixture.get("tier1_fraction", 0.0)
+        + mixture.get("tier2_fraction", 0.0)
+        + mixture.get("tier3_fraction", 0.0)
+    )
+    if abs(frac_sum - 1.0) > 1e-6:
+        raise ValueError(f"tier_mixture fractions must sum to 1.0, got {frac_sum}")
+
+    comp = cfg.get("compression", {})
+    if comp.get("bit_set") != [2, 4, 8]:
+        raise ValueError(f"Spec v3.0 requires bit_set [2, 4, 8], got {comp.get('bit_set')!r}")
+    if not (0.0 < float(comp.get("delta_min", 0.0)) < 1.0):
+        raise ValueError("compression.delta_min must lie in (0, 1)")
+
+    logging_cfg = cfg.get("logging", {})
+    if not logging_cfg.get("log_simulated_and_host_separately", False):
+        raise ValueError("Spec v3.0 requires strict sim_* vs host_* metric separation")
