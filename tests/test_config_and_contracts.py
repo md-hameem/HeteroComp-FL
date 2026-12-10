@@ -1,0 +1,63 @@
+"""Contract tests verifying frozen Spec v3.0 config, baselines, and <= 25k model budgets."""
+
+from __future__ import annotations
+
+import unittest
+from pathlib import Path
+
+from heterocomp.baselines import list_baselines
+from heterocomp.config import load_config
+from heterocomp.data.splits import inspect_edge_iiot_ordering
+from heterocomp.eval.metrics import evaluate_target_censoring, update_ema
+from heterocomp.models import build_model, count_parameters
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
+class TestConfigAndContracts(unittest.TestCase):
+    def test_base_config_loads_and_matches_spec_v3(self) -> None:
+        cfg = load_config(REPO_ROOT / "configs" / "base.yaml")
+        self.assertEqual(cfg["project"]["spec_version"], "v3.0")
+        self.assertEqual(cfg["seeds"], [13, 29, 47, 71, 101])
+        self.assertEqual(cfg["compression"]["bit_set"], [2, 4, 8])
+        self.assertAlmostEqual(cfg["compression"]["delta_min"], 0.05)
+
+    def test_step0_config_extends_base(self) -> None:
+        cfg = load_config(REPO_ROOT / "configs" / "step0_sanity.yaml")
+        self.assertEqual(cfg["federated"]["server_rounds"], 50)
+        self.assertEqual(cfg["seeds"], [13])
+        self.assertEqual(cfg["compression"]["bit_set"], [2, 4, 8])
+
+    def test_all_models_under_25k_params(self) -> None:
+        for ds in ("uci_har", "wisdm", "edge_iiot"):
+            model = build_model(ds)
+            self.assertLessEqual(count_parameters(model), 25000)
+
+    def test_all_seven_baselines_registered(self) -> None:
+        self.assertEqual(
+            list_baselines(),
+            ["fedavg", "fedprox", "scaffold", "topk", "qsgd", "fedsparq", "adamc"],
+        )
+
+    def test_edge_iiot_sorted_detection(self) -> None:
+        sorted_report = inspect_edge_iiot_ordering(
+            columns=["f1", "Attack_type"],
+            labels=["A", "A", "B", "B", "C", "C"],
+        )
+        self.assertFalse(sorted_report["has_frame_time"])
+        self.assertTrue(sorted_report["is_sorted_by_label"])
+        self.assertEqual(sorted_report["recommended_split"], "stratified_session_chunks")
+
+    def test_right_censoring_protocol(self) -> None:
+        ema = None
+        emas = []
+        for val in (0.60, 0.70, 0.75):
+            ema = update_ema(ema, val, rho=0.7)
+            emas.append(ema)
+        res = evaluate_target_censoring(emas, [100, 200, 300], target_score=0.90)
+        self.assertFalse(res["reached_target"])
+        self.assertEqual(res["report_label"], "not reached")
+
+
+if __name__ == "__main__":
+    unittest.main()
