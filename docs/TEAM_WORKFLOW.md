@@ -1,6 +1,6 @@
 # 3-Person Team Workflow & Integration Plan
 
-This guide keeps all three contributors productive in parallel without breaking Spec v3.0 (`docs/specs/heterocomp-fl-blueprint-v3.0.md`) or causing merge conflicts.
+This guide keeps all three contributors productive in parallel without breaking Spec v3.0 (`docs/specs/heterocomp-fl-blueprint-v3.0.md`) or the locked research positioning (`docs/LITERATURE_EVIDENCE_REVIEW.md`).
 
 ---
 
@@ -21,7 +21,7 @@ This guide keeps all three contributors productive in parallel without breaking 
   1. Exact wire-bit formulas (`wire_bits.py`): $\min(k w_{\text{idx}}, d) + k b$ and $k_i^{\max}(b)$ for $b \in \{2, 4, 8\}$.
   2. Joint $(k_i, b_i)$ exact-empirical-MSE selector with 99.9th-percentile clipping, $\delta_{\min}=0.05$ contraction guard, clamped $\alpha_i^* \in [0, 1.0]$, staleness decay $\rho_{\text{stale}}=0.9$, and residual norm cap $5.0 \|g_i^t\|_2$.
   3. Toggleable `use_snr_threshold` ablation hook.
-  4. All 7 baselines (`FedAvg`, `FedProx`, `SCAFFOLD`, `Top-k+EF`, `QSGD+EF`, `FedSparQ`, `adaMC`) tuned to match HeteroComp-FL average uploaded bytes within $\pm 2\%$.
+  4. All 7 core baselines (`FedAvg`, `FedProx`, `SCAFFOLD`, `Top-k+EF`, `QSGD+EF`, `FedSparQ`, `adaMC`) plus `G001` decisive literature competitors (`FL-CATE`, `FedAdaptQ`) tuned to match HeteroComp-FL average uploaded bytes within $\pm 2\%$.
 
 ### Track 3 — Datasets, Models, Evaluation & Paper
 - **Modules:** `src/heterocomp/data/`, `src/heterocomp/models/`, `src/heterocomp/eval/`, `experiments/`, `paper/`
@@ -30,13 +30,14 @@ This guide keeps all three contributors productive in parallel without breaking 
   2. Track A (natural) & Track B ($N_{\text{train}}=100, K=20$, Dirichlet $\alpha \in \{0.1, 0.5\}$) partitioners.
   3. $\le 25\text{k}$-parameter models (`cnn1d_two_block`, `mlp_61_128_64`) verified against exact parameter & FLOP budgets.
   4. Target score $\tau_{d,\alpha}$ computation (5-seed FedAvg rounds 191–200), EMA ($\rho=0.7$, 2 evals), right-censoring aggregator, and IEEE IoT-J figures/LaTeX.
+  5. **Paper Alignment Guardrails:** Frame Related Work & Intro around locked gaps `G001` (Primary) and `G003` (Secondary) in `docs/LITERATURE_EVIDENCE_REVIEW.md`, citing 2024–2026 precedents (`FL-CATE`, `FedAdaptQ`, `Wang et al. ICCC 2024`, `LAQ-HC`, `BiPruneFL`, `FedAQ`, `FedRIC`, `ANC`, `adaMC`, `FedSparQ`); do **not** revive rejected `G004` ($\sum p_i \gamma_i^t$ server normalization).
 
 ---
 
 ## 2. Shared Interface Contract (`src/heterocomp/types.py`)
 
 All cross-track calls exchange typed dataclasses defined in `src/heterocomp/types.py`:
-- `ClientProfile` (Systems $\rightarrow$ FL/Compression)
+- `HardwareTier` (Systems $\rightarrow$ FL/Compression)
 - `ChannelSample` (Systems $\rightarrow$ Compression)
 - `CompressionResult` (Compression $\rightarrow$ FL/Eval)
 - `RoundTelemetry` (FL $\rightarrow$ Eval, enforcing `sim_*` vs `host_*` separation)

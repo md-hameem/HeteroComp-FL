@@ -59,6 +59,7 @@ HeteroComp-FL/
 │   └── ablations/                # Override configs for ablation studies
 ├── data/                         # Dataset preparation guide (raw files gitignored)
 ├── docs/
+│   ├── LITERATURE_EVIDENCE_REVIEW.md # 122-paper corpus audit, SOTA matrix, & locked gaps
 │   ├── REPRODUCIBILITY.md        # IEEE Artifact Evaluation & protocol guarantees
 │   ├── TEAM_WORKFLOW.md          # Contributor track division & shared interfaces
 │   └── specs/                    # Full Spec v3.0 mathematical & experimental blueprint
@@ -150,13 +151,25 @@ Per our [Reproducibility & Artifact Checklist](docs/REPRODUCIBILITY.md), every r
 
 ---
 
+## Literature Positioning & Locked Research Gaps
+
+Grounded in our deduplicated [122-Paper Literature & Evidence Review](docs/LITERATURE_EVIDENCE_REVIEW.md) (covering 63 located unique papers through Oct 2026), **HeteroComp-FL** addresses two locked research gaps:
+
+- **Primary Gap (`G001`):** No single-tier digital FL method enables resource-constrained IoT clients to locally select *both* per-client Top-$k$ sparsity $k_i$ and quantization bit-width $b_i \in \{2,4,8\}$ in closed form to minimize exact wire-bit distortion under simultaneous hard per-round deadline ($T_{\max}$) and device energy ($E_{\max,i}$) constraints with staleness-aware contractive error feedback.
+  - *Differentiation vs. closest 2024–2026 methods:* **Wang et al.** (*ICCC* 2024) forces uniform bit-width $b$ without EF under centralized TDMA/DVFS; **ANC** (*IEEE TMC* 2024) fixes 10% sparsity via server OFDMA RB matching; **FL-CATE** (*IEEE IoT-J* 2025) is FP32 sparsification-only without hard $(T_{\max}, E_{\max})$ caps; **FedSparQ** (`arXiv:2511.05591`) uses fixed FP16 without deadline/energy feasibility; **FedAdaptQ** (*IEEE DCHPC* 2026) omits EF and deadline/energy modeling; **adaMC** (*IEEE IoT-J* 2025) is FP32 sparsification-only with +2 MB auxiliary networks; **LAQ-HC** (*IEEE TMC* 2026) and **FedRIC** (`arXiv:2610.20530`) rely on server-side knapsack/O-RAN resource allocation without joint $(k_i, b_i)$ + EF.
+- **Secondary Evaluation Gap (`G003`):** Prior adaptive wireless compression studies evaluate predominantly on IID or small-client vision tasks, leaving multi-domain non-IID IoT sensor and intrusion benchmarks (`UCI-HAR`, `WISDM-P`, `Edge-IIoTset`) under-evaluated under matched $(T_{\max}, E_{\max,i})$ constraints.
+
+---
+
 ## Baselines
 
-Seven baselines are registered in [`src/heterocomp/baselines/registry.py`](src/heterocomp/baselines/registry.py), with compression baselines using error feedback and calibrated to match HeteroComp-FL's average uploaded bytes within $\pm 2\%$:
+Seven core baselines are registered in [`src/heterocomp/baselines/registry.py`](src/heterocomp/baselines/registry.py), with compression baselines using error feedback and calibrated to match HeteroComp-FL's average uploaded bytes within $\pm 2\%$:
 
 - **Uncompressed / Non-IID Optimization:** `FedAvg`, `FedProx`, `SCAFFOLD`
 - **Classical Compressed + EF:** `Top-k + EF`, `QSGD + EF` ($b=4$)
 - **2025 SOTA Adaptive Compressors:** `FedSparQ` (`arXiv:2511.05591`), `adaMC` (*IEEE IoT-J*, 2025)
+
+In addition, per the `G001` decisive falsification protocol in [`docs/LITERATURE_EVIDENCE_REVIEW.md`](docs/LITERATURE_EVIDENCE_REVIEW.md) and [`experiments/README.md`](experiments/README.md), we benchmark against **FL-CATE** (*IEEE IoT-J* 2025), **FedAdaptQ** (2026, on UCI-HAR), and a **Top-$k$ + fixed 4-bit + EF** ablation under matched $(T_{\max}, E_{\max,i})$ budgets.
 
 ---
 

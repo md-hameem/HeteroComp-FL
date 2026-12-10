@@ -30,3 +30,8 @@ Controller + Top-$k$ + quantizer wall-clock latency (ms) and memory footprint ar
 ```bash
 python scripts/profile_sbc.py --dim 20114 --b-max 40000 --iters 50
 ```
+
+## 6. Baseline Parity & Falsification Audit (`G001`)
+Per [`docs/LITERATURE_EVIDENCE_REVIEW.md`](LITERATURE_EVIDENCE_REVIEW.md):
+- All compression baselines include error feedback (so gains are not driven artificially by EF alone) and match HeteroComp-FL's average uploaded bytes within $\pm 2\%$.
+- To guard against confirmation bias on `G001`, experiments explicitly test `Top-k + fixed 4-bit + EF`, `FedSparQ`, `FedAdaptQ`, `FL-CATE`, and `adaMC` under identical $(T_{\max}, E_{\max,i})$ constraints across `UCI-HAR`, `WISDM-P`, and `Edge-IIoTset`.
