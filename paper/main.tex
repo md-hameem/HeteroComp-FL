@@ -1,0 +1,57 @@
+\documentclass[journal]{IEEEtran}
+
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{cite}
+
+\begin{document}
+
+\title{HeteroComp-FL: Deadline- and Energy-Aware Joint Sparsification and Quantization for Non-IID Federated IoT}
+
+\author{
+  Author~One,~\IEEEmembership{Student Member,~IEEE,}
+  Author~Two,
+  and~Author~Three,~\IEEEmembership{Member,~IEEE}%
+  \thanks{Target venue: IEEE Internet of Things Journal (strict 8-page limit before overlength charges).}
+}
+
+\maketitle
+
+\begin{abstract}
+% 150-250 word single paragraph: 4 moves (problem, gap, method, result); no citations or math.
+Placeholder abstract for HeteroComp-FL (Spec v3.0).
+\end{abstract}
+
+\begin{IEEEkeywords}
+Federated learning, Internet of Things, gradient compression, quantization, Top-k sparsification, non-IID data.
+\end{IEEEkeywords}
+
+\section{Introduction}
+% Page 1-2: Motivation, gap against ANC/FedRIC/adaMC/FedSparQ/FedAdaptQ, Fig. 1 system overview.
+
+\section{Related Work}
+% Page 2: Table I comparing 2024-2026 baselines (FedRIC, adaMC, ANC, AdapComFL, Isik et al., FedSparQ, FedAdaptQ).
+
+\section{System Model and Problem Formulation}
+% Page 3: Delay, energy, exact wire-bit payload equations, Table II hardware & radio tiers.
+
+\section{HeteroComp-FL Algorithm}
+% Page 4: Joint (k_i, b_i) empirical-MSE controller, Algorithm 1 (<=12 lines), Fig. 2 flowchart, explicit no_update & staleness decay.
+
+\section{Convergence Analysis}
+% Page 5: Assumptions (A1)-(A4), Theorem 1 O(1/sqrt(T)) rate, 5-step proof outline.
+
+\section{Experimental Evaluation}
+% Page 5-7: Datasets (UCI-HAR, WISDM-P, Edge-IIoTset), 7 matched-byte baselines, Table III, Fig. 3, Table IV ablations, Fig. 4 deadline-miss vs T_max, physical SBC overhead table.
+
+\section{Limitations and Conclusion}
+% Page 7-8: Limitations, Conclusion, Acknowledgments.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
