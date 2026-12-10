@@ -1,0 +1,52 @@
+# Python / Virtualenvs
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+env/
+
+# Testing & Linting
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local Experiment Artifacts (Spec v3.0 paths)
+data/*
+!data/.gitkeep
+splits/*
+!splits/.gitkeep
+runs/*
+!runs/.gitkeep
+checkpoints/*
+!checkpoints/.gitkeep
+
+# Paper Figures & LaTeX Build Artifacts
+paper/figures/*.pdf
+paper/figures/*.png
+paper/figures/*.eps
+!paper/figures/.gitkeep
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.fdb_latexmk
+paper/*.fls
+paper/*.log
+paper/*.out
+paper/*.synctex.gz
+paper/*.toc
+paper/*.pdf
+
+# OS & Editor Files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo

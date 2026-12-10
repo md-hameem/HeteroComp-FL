@@ -1,0 +1,24 @@
+# HeteroComp-FL 3-Person Ownership Map
+# Replace @person1-systems, @person2-algo, @person3-data-paper with actual GitHub handles.
+
+# Default / Shared Architecture & Spec Contracts (require cross-track review)
+/configs/base.yaml                  @person1-systems @person2-algo @person3-data-paper
+/src/heterocomp/types.py            @person1-systems @person2-algo @person3-data-paper
+/src/heterocomp/config.py           @person1-systems @person2-algo @person3-data-paper
+/docs/specs/                        @person1-systems @person2-algo @person3-data-paper
+
+# Track 1: Systems, Hardware Tiers, Radio Traces, Flower Runtime & SBC Profiling
+/src/heterocomp/systems/            @person1-systems
+/src/heterocomp/fl/                 @person1-systems
+/scripts/profile_sbc.py             @person1-systems
+
+# Track 2: Joint (k_i, b_i) Compression, Contraction Guard, Error Feedback & Baselines
+/src/heterocomp/compression/        @person2-algo
+/src/heterocomp/baselines/          @person2-algo
+
+# Track 3: Datasets, Models, Evaluation, Right-Censoring, Plotting & IEEE IoT-J Paper
+/src/heterocomp/data/               @person3-data-paper
+/src/heterocomp/models/             @person3-data-paper
+/src/heterocomp/eval/               @person3-data-paper
+/experiments/                       @person3-data-paper
+/paper/                             @person3-data-paper

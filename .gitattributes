@@ -1,0 +1,14 @@
+# Normalize line endings across Windows dev machines, Linux GPU servers, and Raspberry Pi SBCs
+* text=auto eol=lf
+
+*.py text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.md text eol=lf
+*.tex text eol=lf
+*.bib text eol=lf
+*.sh text eol=lf
+Makefile text eol=lf
+
+# Windows PowerShell scripts keep CRLF if needed by older Windows PowerShell tools
+*.ps1 text eol=crlf
