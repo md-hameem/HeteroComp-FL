@@ -42,8 +42,5 @@ def max_feasible_k(b_max: int, b: int, d: int) -> int:
 
     w_idx = index_bit_width(d)
     k_list = min(d // w_idx, b_max // (w_idx + b))
-    if b_max > d:
-        k_mask = min(d, (b_max - d) // b)
-    else:
-        k_mask = 0
+    k_mask = min(d, (b_max - d) // b) if b_max > d else 0
     return max(k_list, k_mask)

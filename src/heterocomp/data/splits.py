@@ -10,7 +10,7 @@ import numpy as np
 def inspect_edge_iiot_ordering(columns: Sequence[str], labels: Sequence[str | int]) -> dict[str, object]:
     """Check whether Edge-IIoTset CSV has timestamps or is sorted by Attack_type (Spec v3.0 Sec 3)."""
     has_timestamp = "frame.time" in columns
-    transitions = sum(1 for a, b in zip(labels, labels[1:]) if a != b)
+    transitions = sum(1 for a, b in zip(labels, labels[1:], strict=False) if a != b)
     n_unique = len(set(labels))
     is_sorted_by_label = len(labels) > n_unique and transitions <= max(1, n_unique - 1)
     recommended_split = (
