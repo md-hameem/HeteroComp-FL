@@ -1,0 +1,16 @@
+# Step 0 Immediate Execution Gate Overrides (Section 8)
+# Used ONLY for 50-round 1-seed FedAvg convergence sanity checks before full sweeps.
+extends: base.yaml
+
+seeds: [13]
+
+federated:
+  server_rounds: 50
+
+step0_gates:
+  min_byte_reduction_pct: 10.0
+  min_miss_rate_drop_pp: 2.0
+  max_controller_time_ms: 1.0
+  max_guard_trigger_pct: 5.0
+  max_seed_variance_pp: 2.0
+  baseline_miss_pct_range: [15.0, 35.0]

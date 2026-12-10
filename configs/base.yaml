@@ -1,0 +1,244 @@
+# HeteroComp-FL Frozen Configuration (Spec v3.0)
+# Single source of truth extracted verbatim from Section 9 of:
+# docs/specs/heterocomp-fl-blueprint-v3.0.md
+#
+# Team Rule: Do NOT mutate this file directly for ablations or tuning sweeps.
+# Create an override YAML in configs/ablations/ instead.
+
+project:
+  name: HeteroComp-FL
+  spec_version: v3.0
+  framework: flwr==1.45.0
+  torch_dtype: float32
+  deterministic: true
+
+seeds: [13, 29, 47, 71, 101]
+
+paths:
+  data_root: ./data
+  split_root: ./splits
+  run_root: ./runs
+  checkpoint_root: ./checkpoints
+
+datasets:
+  uci_har:
+    version: UCI-HAR
+    license: CC-BY-4.0
+    total_subjects: 30
+    train_subjects: 21
+    val_subjects: 4
+    test_subjects: 5
+    num_clients_train_natural: 21
+    clients_per_round_natural: 7
+    num_classes: 6
+    input_shape: [561]
+    split: subject_wise
+    normalization: train_only
+    target_metric: accuracy
+
+  wisdm:
+    version: WISDM-v2.0-UCI-507
+    license: CC-BY-4.0
+    sensor: smartphone_only
+    channels: 6
+    sampling_hz: 20
+    window_samples: 200
+    stride_samples: 100
+    total_subjects: 51
+    train_subjects: 35
+    val_subjects: 8
+    test_subjects: 8
+    num_clients_train_natural: 35
+    clients_per_round_natural: 12
+    num_classes: 18
+    split: subject_wise
+    normalization: train_only
+    target_metric: accuracy
+
+  edge_iiot:
+    version: Edge-IIoTset
+    license: CC-BY-4.0
+    num_features: 61
+    num_classes: 15
+    train_blocks: 10
+    val_blocks: 2
+    test_blocks: 3
+    num_clients_train_natural: 10
+    clients_per_round_natural: 5
+    split: stratified_session_chunks
+    session_block_size: 2000
+    timestamp_column: frame.time
+    normalization: train_only
+    target_metric: macro_f1
+
+partitions:
+  track_a:
+    mode: natural
+  track_b:
+    mode: dirichlet
+    num_clients_train: 100
+    clients_per_round: 20
+    alphas: [0.1, 0.5]
+    min_samples_per_class_per_client: 2
+
+models:
+  uci_har:
+    arch: cnn1d_two_block
+    params_max: 25000
+    flops_per_sample_mflops: 0.20
+  wisdm:
+    arch: cnn1d_two_block
+    params_max: 25000
+    flops_per_sample_mflops: 0.20
+  edge_iiot:
+    arch: mlp_61_128_64
+    params_max: 25000
+    flops_per_sample_mflops: 0.05
+
+federated:
+  server_rounds: 200
+  local_steps_S: 15
+  batch_size: 32
+  optimizer: sgd
+  momentum: 0.9
+  weight_decay: 0.0005
+  lr_grid: [0.01, 0.05, 0.1]
+  client_sampling: uniform_without_replacement
+  evaluation_every_rounds: 1
+  target_ema_rho: 0.7
+  target_consecutive_evals: 2
+  ref_window_rounds: 10
+
+compression:
+  selection_mode: exact_empirical_mse
+  bit_set: [2, 4, 8]
+  delta_min: 0.05
+  sparse_scalar_guard: true
+  scalar_guard_clamp: [0.0, 1.0]
+  use_snr_threshold: false
+  snr_lambda: 0.25
+  snr_min: 0.01
+  snr_max: 100.0
+  snr_micro_batches: 4
+  snr_ema_rho: 0.9
+  warmup_rounds: 5
+  clipping_percentile: 99.9
+  residual_staleness_decay: 0.9
+  residual_norm_cap_multiplier: 5.0
+  index_encoding:
+    mode: min_index_list_or_bitmask
+  header_bytes: 48
+  scale_float_bits: 32
+  scalar_guard_extra_bits: 32
+  retransmission_loss_p: 0.0
+  energy_epsilon_j: 0.001
+
+aggregation:
+  weighting: active_sample_count
+  denominator_epsilon: 1.0e-8
+  norm_clip_global: 10.0
+  no_update_fallback: previous_model
+
+hardware_tiers:
+  tier1_esp32s3:
+    device: ESP32-S3
+    psram_mb: 8
+    sram_kb: 512
+    effective_mflops: 50
+    active_power_w: 0.5
+    max_energy_j: 3.0
+  tier2_pi_zero_2w:
+    device: Raspberry Pi Zero 2 W
+    ram_mb: 512
+    effective_mflops: 1500
+    active_power_w: 1.2
+    max_energy_j: 8.0
+  tier3_gateway:
+    device: Jetson-class gateway
+    ram_gb: 8
+    effective_mflops: 10000
+    active_power_w: 8.0
+    max_energy_j: 25.0
+
+tier_mixture:
+  tier1_fraction: 0.60
+  tier2_fraction: 0.30
+  tier3_fraction: 0.10
+
+radio_profiles:
+  nb_iot:
+    uplink_kbps: [20, 144]
+    tx_power_dbm: 23
+    access_delay_s: 0.05
+  lte_m:
+    uplink_kbps: [100, 500]
+    tx_power_dbm: 23
+    access_delay_s: 0.02
+  wifi_halow:
+    uplink_kbps: [150, 2000]
+    tx_power_dbm: 17
+    access_delay_s: 0.01
+
+deadlines:
+  tier1_esp32s3:
+    "100kbps": 7.0
+    "500kbps": 1.8
+    "2mbps": 0.9
+  tier2_pi_zero_2w:
+    "100kbps": 8.0
+    "500kbps": 2.0
+    "2mbps": 1.0
+  tier3_gateway:
+    "100kbps": 8.0
+    "500kbps": 2.0
+    "2mbps": 1.0
+  t_max_definition: uplink_after_local_compute
+  include_downlink: false
+  include_access_delay: true
+  deadline_miss_target_pct: [15, 35]
+
+baselines:
+  fedavg: {}
+  fedprox:
+    mu_grid: [0.001, 0.01, 0.1]
+  scaffold:
+    control_variate: client
+    update_on_no_update: false
+  topk:
+    use_error_feedback: true
+  qsgd:
+    bits: 4
+    stochastic: true
+    use_error_feedback: true
+  fedsparq:
+    use_error_feedback: true
+    disable_fedprox: true
+    disable_server_momentum: true
+    match_average_bytes: true
+  adamc:
+    use_resource_scheduler: false
+    match_average_bytes: true
+
+metrics:
+  primary:
+    - bytes_to_target
+    - deadline_miss_rate
+  secondary:
+    - final_score
+    - sim_comp_time_s
+    - sim_tx_time_s
+    - sim_energy_j
+    - sim_tx_bytes
+    - host_controller_time_ms
+    - host_topk_time_ms
+    - host_round_wall_clock_s
+  censoring:
+    report_not_reached: true
+    censoring_rate_warn_pct: 20
+
+logging:
+  per_client: true
+  per_round: true
+  save_jsonl: true
+  save_tensorboard: true
+  log_simulated_and_host_separately: true
