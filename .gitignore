@@ -20,6 +20,7 @@ htmlcov/
 # Local Experiment Artifacts (Spec v3.0 paths)
 data/*
 !data/.gitkeep
+!data/README.md
 splits/*
 !splits/.gitkeep
 runs/*

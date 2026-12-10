@@ -1,0 +1,32 @@
+# Reproducibility & Artifact Evaluation Checklist
+
+This document summarizes the experimental guarantees enforced by `HeteroComp-FL` (Spec v3.0) in alignment with IEEE artifact evaluation and open-science standards.
+
+## 1. Software & Determinism
+- **Pinned FL Framework:** `flwr==1.45.0`
+- **Tensor Precision:** `torch.float32` (`project.deterministic: true`)
+- **Fixed Seeds:** `[13, 29, 47, 71, 101]` across all main comparisons
+- **Config Validation:** `src/heterocomp/config.py` validates `spec_version == "v3.0"`, $\le 25,000$ model parameters, `tier_mixture` sum $= 1.0$, `bit_set == [2, 4, 8]`, `delta_min` $\in (0, 1)$, and separate `sim_*` / `host_*` logging before any experiment executes.
+
+## 2. Telemetry Separation (`sim_*` vs. `host_*`)
+Simulated IoT hardware/network costs and host Flower runtime overheads are never conflated:
+- **Simulated IoT Metrics (`sim_*`):** `sim_comp_time_s`, `sim_tx_time_s`, `sim_energy_j`, `sim_tx_bytes`, `sim_deadline_miss`
+- **Host Execution Metrics (`host_*`):** `host_controller_time_ms`, `host_topk_time_ms`, `host_round_wall_clock_s`
+
+## 3. Hardware & Radio Calibration
+All clients train identical $\le 25\text{k}$-parameter models (`local_steps_S = 15`, `batch_size = 32`) across a fixed mixture:
+- **60% Tier 1 (ESP32-S3):** 50 MFLOP/s, 0.5 W active power, $E_{\max,1} = 3.0\text{ J}$
+- **30% Tier 2 (Raspberry Pi Zero 2 W):** 1.5 GFLOP/s, 1.2 W active power, $E_{\max,2} = 8.0\text{ J}$
+- **10% Tier 3 (Jetson-Class Gateway):** 10 GFLOP/s, 8.0 W active power, $E_{\max,3} = 25.0\text{ J}$
+
+Radio links model log-normal shadowing + Rayleigh/Rician fading updated every 100 ms across NB-IoT, LTE-M, and Wi-Fi HaLow at 100 kbps, 500 kbps, and 2 Mbps medians.
+
+## 4. Target Score & Right-Censoring Policy
+- **Target Score $\tau_{d,\alpha}$:** Derived from the 5-seed uncompressed FedAvg reference average over rounds 191–200, requiring two consecutive smoothed evaluations (EMA $\rho = 0.7$) $\ge \tau_{d,\alpha}$.
+- **Right-Censoring:** Seeds that fail to reach $\tau_{d,\alpha}$ within 200 rounds are **never** dropped or extrapolated. They log `reached_target=False`, `censored_at_round`, `censored_at_bytes`, `best_score`, and `gap_to_target`, and are reported in paper tables as `"not reached"` with median/IQR across all 5 seeds.
+
+## 5. Physical Edge SBC Verification
+Controller + Top-$k$ + quantizer wall-clock latency (ms) and memory footprint are benchmarked directly on edge hardware via:
+```bash
+python scripts/profile_sbc.py --dim 20114 --b-max 40000 --iters 50
+```

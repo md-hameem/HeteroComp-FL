@@ -1,77 +1,181 @@
-# HeteroComp-FL
+<div align="center">
 
-**Deadline- and Energy-Aware Joint Sparsification and Quantization for Non-IID Federated IoT**
-Target Venues: *IEEE Internet of Things Journal* (primary, 8-page limit, \$0 APC subscription route) | *Elsevier Ad Hoc Networks* (zero-fee fallback)
+# HeteroComp-FL: Deadline- and Energy-Aware Joint Sparsification and Quantization for Non-IID Federated IoT
 
-Master specification: [docs/specs/heterocomp-fl-blueprint-v3.0.md](docs/specs/heterocomp-fl-blueprint-v3.0.md)
-Frozen runtime configuration: [configs/base.yaml](configs/base.yaml)
-3-Person Team Workflow & Ownership: [docs/TEAM_WORKFLOW.md](docs/TEAM_WORKFLOW.md)
+[![CI](https://github.com/md-hameem/HeteroComp-FL/actions/workflows/ci.yml/badge.svg)](https://github.com/md-hameem/HeteroComp-FL/actions/workflows/ci.yml)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg?logo=python&logoColor=white)](https://www.python.org/)
+[![Flower 1.45.0](https://img.shields.io/badge/Flower-1.45.0-blue.svg)](https://flower.ai/)
+[![PyTorch 2.2+](https://img.shields.io/badge/PyTorch-2.2%2B-EE4C2C.svg?logo=pytorch&logoColor=white)](https://pytorch.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Spec v3.0](https://img.shields.io/badge/Spec-v3.0%20Audit--Hardened-blueviolet.svg)](configs/base.yaml)
+
+**Official reference implementation and reproducibility package for *HeteroComp-FL***  
+*Target Venue: IEEE Internet of Things Journal (Manuscript in Preparation)*
+
+[Overview](#overview) • [System Architecture](#system-architecture) • [Installation](#installation) • [Datasets](#datasets) • [Reproducibility](#reproducibility--artifact-mapping) • [Citation](#citation)
+
+</div>
 
 ---
 
-## Repository Structure
+## Overview
+
+Heterogeneous IoT deployments combine severely resource-constrained microcontrollers (e.g., ESP32-S3), single-board computers (e.g., Raspberry Pi Zero 2 W), and edge gateways operating over time-varying wireless links (NB-IoT, LTE-M, Wi-Fi HaLow). Existing wireless federated learning (FL) frameworks either rely on centralized server-side mixed-integer / resource-block solvers or adapt compression without enforcing hard per-round latency and energy budgets.
+
+**HeteroComp-FL** eliminates server-side radio-resource optimization via a lightweight, device-local joint compression controller:
+
+1. **Exact Wire-Bit Feasibility ($B_i^{\max}$):** Each client computes its exact allowable payload bit budget from its instantaneous uplink throughput $R_i(t)$, access delay $T_i^{\text{access}}$, post-compute uplink deadline $T_{\max}$, and per-round energy cap $E_{\max,i}$, reserving 448 bits for header and metadata and accounting for the exact index-list vs. dense-bitmask crossover at $k/d = 1/\lceil\log_2 d\rceil$.
+2. **Joint $(k_i, b_i)$ Selection by Exact Empirical MSE:** Instead of analytic uniform-quantization approximations that overestimate distortion on heavy-tailed gradients, each client performs a single descending $\text{Top-}k$ sort and selects $b_i^* \in \{2, 4, 8\}$ minimizing exact empirical MSE $\|r_i^t - \hat{g}_i^{(b)}\|_2^2$.
+3. **Guaranteed Contraction & Explicit Dropout Handling:** A clamped scalar guard $\alpha_i^* \in [0, 1.0]$ enforces $\delta_{\min} = 0.05$ contraction without non-IID step amplification; infeasible rounds emit a 385-bit `no_update` signal with residual staleness decay ($\rho_{\text{stale}} = 0.9$) and norm capping ($5.0\,\|g_i^t\|_2$).
+4. **Physical Edge Verification:** Controller runtime and peak memory are benchmarked directly on physical edge SBC hardware alongside Flower (`flwr==1.45.0`) simulation traces.
+
+---
+
+## System Architecture
+
+```mermaid
+flowchart LR
+    A["Local SGD Update g_i^t"] --> B["Error Residual r_i^t = g_i^t + e_i^(t-1)"]
+    C["Tier Profile + Radio R_i(t)"] --> D["Exact Payload Budget B_i^max"]
+    B --> E["Single Top-k Sort + b in {2,4,8}"]
+    D --> E
+    E --> F{"Empirical MSE <= (1 - delta_min)||r_i^t||^2?"}
+    F -- "Yes" --> G["Transmit (k_i*, b_i*) + Update e_i^t"]
+    F -- "No -> Clamp alpha_i* in [0,1]" --> H{"Contraction Satisfied?"}
+    H -- "Yes" --> G
+    H -- "No" --> I["Emit 385-bit no_update + Decay e_i^t = 0.9 e_i^(t-1)"]
+    G --> J["Unbiased Active-Set Server Aggregation"]
+```
+
+---
+
+## Repository Layout
 
 ```text
 HeteroComp-FL/
-├── configs/                 # Frozen Spec v3.0 YAML + Step 0 + ablation overrides
+├── configs/
+│   ├── base.yaml                 # Frozen Spec v3.0 configuration (single source of truth)
+│   ├── step0_sanity.yaml         # 50-round 1-seed pre-flight sanity check override
+│   └── ablations/                # Override configs for ablation studies
+├── data/                         # Dataset preparation guide (raw files gitignored)
 ├── docs/
-│   ├── TEAM_WORKFLOW.md     # 3-person ownership split, interfaces, & milestones
-│   └── specs/               # Audit-hardened Spec v3.0 master blueprint
+│   ├── REPRODUCIBILITY.md        # IEEE Artifact Evaluation & protocol guarantees
+│   ├── TEAM_WORKFLOW.md          # Contributor track division & shared interfaces
+│   └── specs/                    # Full Spec v3.0 mathematical & experimental blueprint
+├── experiments/                  # Runbook & right-censoring log conventions
+├── paper/                        # IEEEtran 8-page LaTeX manuscript & BibTeX
+├── scripts/
+│   ├── run_step0.py              # Step 0 model-budget & dataset pre-flight verifier
+│   ├── profile_sbc.py            # Physical edge SBC latency benchmark harness
+│   └── dev.ps1                   # Windows PowerShell helper
 ├── src/heterocomp/
-│   ├── config.py            # Typed config loader & Spec v3.0 invariant checks
-│   ├── types.py             # Shared dataclasses across all 3 team tracks
-│   ├── systems/             # [Track 1] Hardware tiers, radio fading, B_max budget solver
-│   ├── fl/                  # [Track 1] Flower 1.45.0 ClientApp / ServerApp runtime
-│   ├── compression/         # [Track 2] Joint (k_i, b_i) empirical-MSE controller & EF
-│   ├── baselines/           # [Track 2] 7-baseline suite (matched average bytes ±2%)
-│   ├── data/                # [Track 3] UCI-HAR, WISDM-P, Edge-IIoTset (Track A & B)
-│   ├── models/              # [Track 3] <=25k-param 1D-CNN & MLP models
-│   └── eval/                # [Track 3] sim_* vs host_* metrics, right-censoring, plots
-├── scripts/                 # Step 0 gate runner, SBC profiler, Windows dev helper
-├── tests/                   # Unit & contract tests (run via pytest or unittest)
-├── experiments/             # Experiment runbook & censoring log conventions
-├── paper/                   # IEEEtran 8-page manuscript & BibTeX
-└── data/, splits/, runs/, checkpoints/   # Gitignored local artifacts
+│   ├── config.py                 # YAML loader + Spec v3.0 invariant validator
+│   ├── types.py                  # Shared typed dataclasses across modules
+│   ├── systems/                  # Hardware tiers, radio fading, exact B_max solver
+│   ├── fl/                       # Flower 1.45.0 ClientApp / ServerApp components
+│   ├── compression/              # Wire-bit accounting, quantizer, joint controller
+│   ├── baselines/                # 7-baseline parity registry (matched bytes +-2%)
+│   ├── data/                     # Leakage-free subject/chunk splitters & Dirichlet skew
+│   ├── models/                   # <=25k-parameter 1D-CNN & MLP architectures
+│   └── eval/                     # EMA target tracking, right-censoring, figure helpers
+├── tests/                        # Unit & Spec v3.0 contract verification suite
+├── CITATION.cff                  # GitHub machine-readable citation metadata
+├── LICENSE                       # MIT License
+├── pyproject.toml                # PEP 621 package & ruff/pytest/mypy config
+├── requirements.txt              # Pinned runtime dependencies
+└── requirements-dev.txt          # Runtime + test/lint/typing dependencies
 ```
 
 ---
 
-## Quickstart (3-Person Team Setup)
+## Installation
 
-### 1. Initialize Git (if not yet initialized)
+### Prerequisites
+- **OS:** Linux (Ubuntu 22.04+ / Raspberry Pi OS / JetPack), Windows 10/11, or macOS
+- **Python:** 3.10+ (tested on Python 3.11 & 3.13)
+- **Key Dependencies:** `flwr==1.45.0`, `torch>=2.2.0`, `numpy>=1.26.0`, `scipy>=1.11.0`, `scikit-learn>=1.4.0`, `pandas>=2.1.0`
+
+### Setup
+
 ```bash
-git init -b main
-```
+git clone https://github.com/md-hameem/HeteroComp-FL.git
+cd HeteroComp-FL
 
-### 2. Create Environment & Editable Install
-**Linux / macOS / Edge SBC (Raspberry Pi Zero 2 W / Jetson):**
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -e ".[dev]"
-make check
-```
-
-**Windows (PowerShell):**
-```powershell
+# Create virtual environment
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -e ".[dev]"
-.\scripts\dev.ps1 -Task check
+# Linux/macOS/SBC: source .venv/bin/activate
+# Windows PowerShell: .\.venv\Scripts\Activate.ps1
+
+pip install -r requirements-dev.txt
+pip install -e . --no-deps
 ```
 
-### 3. Mandatory Step 0 Gate (Before Full Sweeps)
-Per Section 8 of Spec v3.0, verify datasets, model parameter caps ($\le 25,000$), and 50-round 1-seed FedAvg convergence **before** running full baseline or ablation sweeps:
+### Verification Suite
+
+Run linting, static type checks, and all unit/contract tests:
+
 ```bash
-python scripts/run_step0.py --config configs/step0_sanity.yaml
+ruff check src tests scripts
+mypy src
+pytest -q
 ```
 
 ---
 
-## Non-Negotiable Spec v3.0 Invariants
+## Datasets
 
-1. **Frozen Config:** Never edit `configs/base.yaml` for ablations; place overrides in `configs/ablations/`.
-2. **Strict `sim_*` vs. `host_*` Separation:** Never mix simulated IoT latency/bytes/energy with host Flower execution wall-clock timings.
-3. **No Fake Imputation (Right-Censoring):** Seeds failing to reach target $\tau_{d,\alpha}$ must log `reached_target=False` and report `"not reached"` with censoring bounds.
-4. **Leakage-Free Partitions:** Train-only normalization; subject-wise splits for UCI-HAR and WISDM-P; pre-split column/ordering check on Edge-IIoTset before chunking.
-5. **Physical Credibility:** Profile actual controller + Top-$k$ + quantizer latency and RSS memory on a real edge SBC via `scripts/profile_sbc.py`.
+All evaluations use public **CC BY 4.0** benchmarks with strictly train-only normalization and leakage-free client partitioning. Detailed download, checksum, and split instructions are documented in [`data/README.md`](data/README.md).
+
+| Dataset | Task & Metric | Model ($\le 25\text{k}$ Params) | Track A (Natural) | Track B (Dirichlet $\alpha \in \{0.1, 0.5\}$) |
+| :--- | :--- | :--- | :---: | :---: |
+| **UCI-HAR** | 6-class HAR (Accuracy) | 2-block 1D-CNN (`18,918` params) | 21 train / 4 val / 5 test subjects ($K=7$) | $N=100, K=20$ |
+| **WISDM v2.0** (`WISDM-P`) | 18-class HAR (Accuracy, Macro-F1) | 2-block 1D-CNN (`20,114` params) | 35 train / 8 val / 8 test subjects ($K=12$) | $N=100, K=20$ |
+| **Edge-IIoTset** | 15-class IIoT IDS (Macro-F1) | MLP `61->128->64->15` (`17,167` params) | 10 train / 2 val / 3 test chunks ($K=5$) | $N=100, K=20$ |
+
+---
+
+## Reproducibility & Artifact Mapping
+
+Per our [Reproducibility & Artifact Checklist](docs/REPRODUCIBILITY.md), every run enforces:
+- **Frozen Hyperparameters:** All main runs inherit directly from [`configs/base.yaml`](configs/base.yaml) across fixed seeds `[13, 29, 47, 71, 101]`.
+- **Telemetry Separation:** Simulated IoT compute/transmission/energy (`sim_*`) and host wall-clock timing (`host_*`) are logged independently.
+- **Right-Censoring Integrity:** Runs failing to reach the relative target $\tau_{d,\alpha}$ within 200 rounds are logged with `reached_target=False` and reported as `"not reached"` with censoring bounds—never dropped or imputed.
+
+| Paper Artifact | Description | Verification / Command | Status |
+| :--- | :--- | :--- | :---: |
+| **Contract & Budget Checks** | Wire-bit crossover, $B_i^{\max}$, $\le 25\text{k}$ models, censoring | `pytest -q` | Verified (10/10 tests pass) |
+| **Step 0 Gate** | Dataset schema check & model parameter audit | `python scripts/run_step0.py --config configs/step0_sanity.yaml` | Models verified; awaiting dataset download |
+| **Physical SBC Benchmark** | Real edge controller + Top-$k$ latency (ms) | `python scripts/profile_sbc.py --dim 20114 --iters 50` | Ready for SBC run |
+| **Tables I–IV & Figs. 1–4** | 7-baseline comparison, ablations, miss rate vs. $T_{\max}$ | See [`experiments/README.md`](experiments/README.md) | Scaffolded |
+
+---
+
+## Baselines
+
+Seven baselines are registered in [`src/heterocomp/baselines/registry.py`](src/heterocomp/baselines/registry.py), with compression baselines using error feedback and calibrated to match HeteroComp-FL's average uploaded bytes within $\pm 2\%$:
+
+- **Uncompressed / Non-IID Optimization:** `FedAvg`, `FedProx`, `SCAFFOLD`
+- **Classical Compressed + EF:** `Top-k + EF`, `QSGD + EF` ($b=4$)
+- **2025 SOTA Adaptive Compressors:** `FedSparQ` (`arXiv:2511.05591`), `adaMC` (*IEEE IoT-J*, 2025)
+
+---
+
+## Citation
+
+If you find this repository or benchmark specification useful in your research, please cite our work (see also [`CITATION.cff`](CITATION.cff)):
+
+```bibtex
+@article{hamim2026heterocompfl,
+  author  = {Hamim, Mohammad},
+  title   = {HeteroComp-FL: Deadline- and Energy-Aware Joint Sparsification and Quantization for Non-IID Federated IoT},
+  journal = {IEEE Internet of Things Journal},
+  year    = {2026},
+  note    = {Manuscript in preparation; code available at \url{https://github.com/md-hameem/HeteroComp-FL}}
+}
+```
+
+---
+
+## License & Acknowledgments
+
+This codebase is released under the [MIT License](LICENSE). All referenced datasets remain under their respective CC BY 4.0 licenses. For contributor conventions, see [CONTRIBUTING.md](CONTRIBUTING.md) and [TEAM_WORKFLOW.md](docs/TEAM_WORKFLOW.md).

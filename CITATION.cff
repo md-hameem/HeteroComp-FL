@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: "If you use this codebase or benchmark configuration in your research, please cite the HeteroComp-FL paper and software repository."
+type: software
+title: "HeteroComp-FL: Deadline- and Energy-Aware Joint Sparsification and Quantization for Non-IID Federated IoT"
+version: 0.3.0
+date-released: 2026-12-10
+license: MIT
+repository-code: "https://github.com/md-hameem/HeteroComp-FL"
+keywords:
+  - federated-learning
+  - internet-of-things
+  - gradient-compression
+  - quantization
+  - sparsification
+  - non-iid
+  - flower
+authors:
+  - family-names: "Hamim"
+    given-names: "Mohammad"
+    email: "hamimmd555@gmail.com"
+preferred-citation:
+  type: article
+  title: "HeteroComp-FL: Deadline- and Energy-Aware Joint Sparsification and Quantization for Non-IID Federated IoT"
+  authors:
+    - family-names: "Hamim"
+      given-names: "Mohammad"
+  journal: "IEEE Internet of Things Journal"
+  year: 2026
+  notes: "Manuscript in preparation / under submission (Spec v3.0)"
