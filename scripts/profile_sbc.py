@@ -9,11 +9,19 @@ from __future__ import annotations
 
 import argparse
 import statistics
+import sys
 import time
+from pathlib import Path
 
+import psutil
 import torch
 
-from heterocomp.compression.controller import JointCompressionController
+ROOT_DIR = Path(__file__).resolve().parents[1]
+SRC_DIR = ROOT_DIR / "src"
+if str(SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(SRC_DIR))
+
+from heterocomp.compression.controller import JointCompressionController  # noqa: E402
 
 
 def main() -> None:
@@ -27,7 +35,6 @@ def main() -> None:
     g = torch.randn(args.dim, dtype=torch.float32)
     e = torch.zeros(args.dim, dtype=torch.float32)
 
-    # Warmup
     for _ in range(5):
         controller.compress(g, e, b_max=args.b_max)
 
@@ -38,10 +45,12 @@ def main() -> None:
         times_ms.append((time.perf_counter() - t0) * 1000.0)
         assert res.valid_update
 
+    rss_mb = psutil.Process().memory_info().rss / (1024**2)
     print(
         f"dim={args.dim} b_max={args.b_max} | "
         f"median={statistics.median(times_ms):.3f} ms | "
-        f"p95={sorted(times_ms)[int(0.95 * len(times_ms))]:.3f} ms"
+        f"p95={sorted(times_ms)[int(0.95 * len(times_ms))]:.3f} ms | "
+        f"rss={rss_mb:.1f} MB"
     )
 
 

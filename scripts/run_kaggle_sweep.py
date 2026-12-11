@@ -3,13 +3,21 @@
 from __future__ import annotations
 
 import argparse
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from heterocomp.baselines import list_baselines
-from heterocomp.config import load_config
-from heterocomp.runtime.kaggle import (
+ROOT_DIR = Path(__file__).resolve().parents[1]
+SRC_DIR = ROOT_DIR / "src"
+if str(SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(SRC_DIR))
+
+from heterocomp.baselines import list_baselines  # noqa: E402
+from heterocomp.config import load_config  # noqa: E402
+from heterocomp.data.loaders import DatasetBundle, load_dataset_bundle  # noqa: E402
+from heterocomp.fl.runner import run_fl_experiment  # noqa: E402
+from heterocomp.runtime.kaggle import (  # noqa: E402
     SweepJob,
     TimeBudgetGuard,
     build_sweep_jobs,
@@ -18,11 +26,52 @@ from heterocomp.runtime.kaggle import (
 )
 
 
-def _default_executor(job: SweepJob, cfg: dict[str, Any], run_dir: Path) -> None:
-    raise NotImplementedError(
-        f"Training loop for {job.method} ({job.dataset}, {job.track}) is not yet wired. "
-        f"Resolved output directory: {run_dir}. Complete Step 0 and FL runner integration first."
-    )
+def make_fl_executor(
+    radio_speed: str = "500kbps",
+    lr: float = 0.05,
+    download_public: bool = False,
+    skip_missing_datasets: bool = False,
+) -> Callable[[SweepJob, dict[str, Any], Path], None]:
+    """Create a job executor that caches loaded DatasetBundles per (dataset, seed)."""
+    cache: dict[tuple[str, int], DatasetBundle | None] = {}
+
+    def _executor(job: SweepJob, cfg: dict[str, Any], run_dir: Path) -> None:
+        key = (job.dataset, job.seed)
+        if key not in cache:
+            try:
+                cache[key] = load_dataset_bundle(
+                    job.dataset,
+                    cfg,
+                    seed=job.seed,
+                    download=download_public and job.dataset != "edge_iiot",
+                )
+            except FileNotFoundError as exc:
+                if skip_missing_datasets:
+                    print(f"[Kaggle Sweep] Skipping missing dataset {job.dataset}: {exc}")
+                    cache[key] = None
+                else:
+                    raise
+        bundle = cache[key]
+        if bundle is None:
+            return
+
+        summary = run_fl_experiment(
+            cfg=cfg,
+            bundle=bundle,
+            track=job.track,
+            method=job.method,
+            seed=job.seed,
+            run_dir=run_dir,
+            alpha=job.alpha,
+            radio_speed=radio_speed,
+            lr=lr,
+        )
+        print(
+            f"[Done] {job.track}/{job.dataset}/{job.method}/seed_{job.seed} -> "
+            f"test={summary['final_test_score']:.4f}, bytes={summary['total_sim_bytes']}"
+        )
+
+    return _executor
 
 
 def run_sweep(
@@ -35,7 +84,7 @@ def run_sweep(
 ) -> dict[str, int]:
     """Execute sharded sweep jobs with auto-resume and 11.5h session timeout guard."""
     run_root = Path(cfg["paths"]["run_root"])
-    exec_fn = executor or _default_executor
+    exec_fn = executor or make_fl_executor()
     stats = {"total": len(jobs), "skipped_complete": 0, "executed": 0, "stopped_budget": 0}
 
     for job in jobs:
@@ -57,9 +106,9 @@ def run_sweep(
             stats["executed"] += 1
             continue
 
-        out_dir.mkdir(parents=True, exist_ok=True)
         exec_fn(job, cfg, out_dir)
-        stats["executed"] += 1
+        if (out_dir / "summary.json").is_file():
+            stats["executed"] += 1
 
     return stats
 
@@ -79,6 +128,10 @@ def main() -> None:
     parser.add_argument("--shard-index", type=int, default=0)
     parser.add_argument("--num-shards", type=int, default=1)
     parser.add_argument("--max-hours", type=float, default=None)
+    parser.add_argument("--radio-speed", default="500kbps", choices=["100kbps", "500kbps", "2mbps"])
+    parser.add_argument("--lr", type=float, default=0.05)
+    parser.add_argument("--download-public", action="store_true")
+    parser.add_argument("--skip-missing-datasets", action="store_true")
     parser.add_argument("--no-resume", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
@@ -105,12 +158,19 @@ def main() -> None:
     )
 
     guard = TimeBudgetGuard(max_hours=max_hours)
+    executor = make_fl_executor(
+        radio_speed=args.radio_speed,
+        lr=args.lr,
+        download_public=args.download_public,
+        skip_missing_datasets=args.skip_missing_datasets,
+    )
     stats = run_sweep(
         cfg=cfg,
         jobs=sharded,
         guard=guard,
         auto_resume=not args.no_resume,
         dry_run=args.dry_run,
+        executor=executor,
     )
     print(f"[Kaggle Sweep] Summary: {stats}")
 
