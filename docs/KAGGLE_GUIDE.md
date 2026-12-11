@@ -65,8 +65,8 @@ Kaggle T4 x2 provides **2 independent T4 GPUs** and **4 vCPUs** with a **12-hour
 
 ## 5. Preserving Results Across Sessions
 
-Before the notebook finishes, archive `/kaggle/working/runs`:
-```bash
-tar -czf /kaggle/working/heterocomp_runs.tar.gz -C /kaggle/working runs
+Before the notebook finishes, Cell 8 automatically archives `/kaggle/working/runs` and `/kaggle/working/figures` into:
+```text
+/kaggle/working/heterocomp_artifacts.tar.gz
 ```
-Download `heterocomp_runs.tar.gz` from the Kaggle **Output** tab (or convert the notebook output into a versioned Kaggle Dataset) and analyze/plot locally under gitignored `runs/`.
+Download `heterocomp_artifacts.tar.gz` from the Kaggle **Output** tab (or convert the notebook output into a versioned Kaggle Dataset) and analyze/compile figures locally under gitignored `runs/`.

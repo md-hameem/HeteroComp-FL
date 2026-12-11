@@ -1,5 +1,9 @@
 # Notebooks
 
-- [`kaggle_runner.ipynb`](kaggle_runner.ipynb): Official Kaggle `GPU T4 x2` notebook template for running Step 0 checks, dual-GPU sharded sweeps (`--shard-index 0/1 --num-shards 2`), auto-resume, and archiving `/kaggle/working/runs`.
+- [`kaggle_runner.ipynb`](kaggle_runner.ipynb): Official Kaggle `GPU T4 x2` reproducibility and visual analysis notebook aligned with Spec v3.0 and `G001`/`G003`:
+  - Auto-detects mounted `/kaggle/input` datasets and downloads public `UCI-HAR` / `WISDM-P` when absent
+  - Runs `pytest`, Step 0 model/parameter audits, and 50-round FedAvg sanity checks
+  - Displays inline non-IID client class-distribution heatmaps, right-censored summary DataFrames, Spec v3.0 pilot-gate audits, convergence & byte-tradeoff plots (Fig. 3 style), and deadline-miss / $(k_i, b_i)$ bit-width selection charts (Fig. 4 style)
+  - Executes dual-T4 sharded sweeps (`--shard-index 0/1 --num-shards 2`) with `11.5h` guard and `summary.json` auto-resume
 
 See [`docs/KAGGLE_GUIDE.md`](../docs/KAGGLE_GUIDE.md) for the complete Kaggle execution and quota guide.

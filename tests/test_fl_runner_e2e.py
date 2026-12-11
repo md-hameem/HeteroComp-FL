@@ -8,10 +8,20 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import matplotlib
 import numpy as np
+
+matplotlib.use("Agg")
 
 from heterocomp.config import load_config
 from heterocomp.data.loaders import DatasetBundle, load_edge_iiot, load_uci_har
+from heterocomp.eval.plotting import (
+    check_pilot_gates,
+    plot_convergence_and_bytes,
+    plot_dataset_overview,
+    plot_deadline_miss_and_energy,
+    summarize_runs,
+)
 from heterocomp.fl.runner import run_fl_experiment
 from heterocomp.runtime.kaggle import SweepJob, TimeBudgetGuard
 
@@ -133,6 +143,20 @@ class TestFLRunnerAndLoadersE2E(unittest.TestCase):
             stats = run_sweep(cfg, jobs, guard=TimeBudgetGuard(11.5), auto_resume=True)
             self.assertEqual(stats["skipped_complete"], 2)
             self.assertEqual(stats["executed"], 0)
+
+            # Verify summary tables, pilot gate checks, and publication figure generation
+            df = summarize_runs(tmp)
+            self.assertEqual(len(df), 8)
+            gates = check_pilot_gates(df, dataset="uci_har", track="track_a")
+            self.assertGreaterEqual(len(gates), 4)
+
+            fig_dir = Path(tmp) / "figs"
+            p_data = plot_dataset_overview(bundle, bundle.train_clients_y, fig_dir / "data.png")
+            p_fig3 = plot_convergence_and_bytes(df, "uci_har", "track_a", fig_dir / "fig3.png")
+            p_fig4 = plot_deadline_miss_and_energy(df, "uci_har", "track_a", fig_dir / "fig4.png")
+            for img in (p_data, p_fig3, p_fig4):
+                self.assertTrue(img.is_file())
+                self.assertGreater(img.stat().st_size, 0)
 
 
 if __name__ == "__main__":
