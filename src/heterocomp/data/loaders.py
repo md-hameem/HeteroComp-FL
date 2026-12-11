@@ -76,11 +76,18 @@ def resolve_dataset_dir(data_root: str | Path, ds_name: str) -> Path:
             candidate = child / ds_name
             if candidate.exists():
                 return candidate
-            if ds_name == "edge_iiot" and list(child.glob("*EdgeIIoT*.csv")):
+            if ds_name == "edge_iiot" and (
+                "edge" in child.name.lower() and "iiot" in child.name.lower()
+                or list(child.rglob("*EdgeIIoT*.csv"))
+            ):
                 return child
-            if ds_name == "uci_har" and (child / "UCI HAR Dataset").exists():
+            if ds_name == "uci_har" and (
+                (child / "UCI HAR Dataset").exists() or list(child.rglob("X_train.txt"))
+            ):
                 return child
-            if ds_name == "wisdm" and (child / "wisdm-dataset").exists():
+            if ds_name == "wisdm" and (
+                (child / "wisdm-dataset").exists() or list(child.rglob("data_*_accel_phone.txt"))
+            ):
                 return child
     return primary
 
@@ -316,12 +323,14 @@ def load_edge_iiot(
 ) -> DatasetBundle:
     """Load Edge-IIoTset CSV using pre-split ordering check and 10/2/3 stratified chunks."""
     ds_dir = resolve_dataset_dir(data_root, "edge_iiot")
-    csv_candidates = sorted(ds_dir.glob("*.csv")) if ds_dir.exists() else []
+    csv_candidates = sorted(ds_dir.rglob("*.csv")) if ds_dir.exists() else []
     if not csv_candidates:
         raise FileNotFoundError(
             f"No Edge-IIoTset CSV found under {ds_dir}. Attach Edge-IIoTset via Kaggle Input."
         )
-    preferred = [p for p in csv_candidates if "DNN" in p.name or "ML" in p.name]
+    preferred = [p for p in csv_candidates if "DNN-EdgeIIoT" in p.name] or [
+        p for p in csv_candidates if "ML-EdgeIIoT" in p.name or "DNN" in p.name or "ML" in p.name
+    ]
     csv_path = preferred[0] if preferred else csv_candidates[0]
 
     df = pd.read_csv(csv_path, low_memory=False)
@@ -329,17 +338,40 @@ def load_edge_iiot(
     labels_raw = df[label_col].astype(str).tolist()
     ordering_report = inspect_edge_iiot_ordering(list(df.columns), labels_raw)
 
-    drop_cols = {label_col, "Attack_label", "frame.time"}
-    feat_df = df.drop(columns=[c for c in drop_cols if c in df.columns], errors="ignore")
-    feat_df = feat_df.select_dtypes(include=[np.number]).fillna(0.0)
-    if feat_df.shape[1] > num_features:
-        feat_df = feat_df.iloc[:, :num_features]
-    elif feat_df.shape[1] < num_features:
-        raise ValueError(
-            f"Expected >= {num_features} numeric features in {csv_path}, found {feat_df.shape[1]}"
-        )
+    leaky_and_label_cols = {
+        label_col,
+        "Attack_label",
+        "frame.time",
+        "ip.src_host",
+        "ip.dst_host",
+        "arp.src.proto_ipv4",
+        "arp.dst.proto_ipv4",
+        "http.file_data",
+        "http.request.full_uri",
+        "icmp.transmit_timestamp",
+        "http.request.uri.query",
+        "tcp.options",
+        "tcp.payload",
+        "tcp.srcport",
+        "tcp.dstport",
+        "udp.port",
+        "mqtt.msg",
+    }
+    feat_df = df.drop(columns=[c for c in leaky_and_label_cols if c in df.columns], errors="ignore")
+    for col in feat_df.columns:
+        if not pd.api.types.is_numeric_dtype(feat_df[col]):
+            codes, _ = pd.factorize(feat_df[col].fillna("missing").astype(str), sort=True)
+            feat_df[col] = codes.astype(np.float32)
+    feat_df = feat_df.apply(pd.to_numeric, errors="coerce").fillna(0.0)
 
-    x_all = feat_df.to_numpy(dtype=np.float32)
+    x_raw = feat_df.to_numpy(dtype=np.float32)
+    if x_raw.shape[1] > num_features:
+        x_all = x_raw[:, :num_features]
+    elif x_raw.shape[1] < num_features:
+        pad = np.zeros((x_raw.shape[0], num_features - x_raw.shape[1]), dtype=np.float32)
+        x_all = np.concatenate([x_raw, pad], axis=1)
+    else:
+        x_all = x_raw
     classes = sorted(set(labels_raw))
     cls_map = {name: idx for idx, name in enumerate(classes)}
     y_all = np.array([cls_map[v] for v in labels_raw], dtype=np.int64)

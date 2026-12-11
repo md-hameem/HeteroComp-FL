@@ -85,21 +85,33 @@ class TestFLRunnerAndLoadersE2E(unittest.TestCase):
 
     def test_edge_iiot_sorted_csv_stratified_chunks(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            ds_dir = Path(tmp) / "edge_iiot"
+            ds_dir = Path(tmp) / "edge_iiot" / "Selected dataset for ML and DL"
             ds_dir.mkdir(parents=True, exist_ok=True)
             rng = np.random.default_rng(7)
             n_rows = 300
-            cols = [f"f{i}" for i in range(61)]
-            data = rng.normal(size=(n_rows, 61))
-            header = ",".join([*cols, "Attack_type"])
+            cols = ["frame.time", "ip.src_host", "http.request.method", *(f"f{i}" for i in range(46))]
+            data = rng.normal(size=(n_rows, 46))
+            header = ",".join([*cols, "Attack_label", "Attack_type"])
             labels = np.repeat([f"atk_{c}" for c in range(15)], 20)
             lines = [header]
-            for row, lbl in zip(data, labels, strict=True):
-                lines.append(",".join([*(f"{v:.4f}" for v in row), str(lbl)]))
+            for idx, (row, lbl) in enumerate(zip(data, labels, strict=True)):
+                lines.append(
+                    ",".join(
+                        [
+                            f"2022-01-01 00:00:{idx % 60:02d}",
+                            f"10.0.0.{idx % 5}",
+                            "GET" if idx % 2 == 0 else "POST",
+                            *(f"{v:.4f}" for v in row),
+                            "0" if lbl == "atk_0" else "1",
+                            str(lbl),
+                        ]
+                    )
+                )
             (ds_dir / "DNN-EdgeIIoT-dataset.csv").write_text("\n".join(lines), encoding="utf-8")
 
             bundle = load_edge_iiot(tmp, seed=13, num_features=61, session_block_size=20)
             self.assertEqual(len(bundle.train_clients_x), 10)
+            self.assertEqual(bundle.train_clients_x[0].shape[1], 61)
             self.assertEqual(bundle.num_classes, 15)
             self.assertEqual(bundle.metric_name, "macro_f1")
 
