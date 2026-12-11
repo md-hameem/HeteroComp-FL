@@ -27,6 +27,9 @@ METHOD_ORDER = [
     "qsgd",
     "fedsparq",
     "adamc",
+    "topk4_ef",
+    "fl_cate",
+    "fedadaptq",
 ]
 
 
@@ -318,7 +321,7 @@ def plot_deadline_miss_and_energy(
     colors = ["#2f855a" if m == "heterocomp" else "#718096" for m in agg["method"]]
     axes[0].bar(agg["method"], agg["miss_pct"], color=colors)
     axes[0].axhspan(15.0, 35.0, color="#ecc94b", alpha=0.18, label="15-35% calibration band")
-    axes[0].set_title(f"{dataset} ({label_ctx}): Deadline Miss Rate")
+    axes[0].set_title(f"{dataset} ({label_ctx}): Deadline Miss Rate", fontsize=10, pad=8)
     axes[0].set_ylabel("Deadline Miss Rate (%)")
     axes[0].tick_params(axis="x", rotation=30)
     axes[0].legend(fontsize=8)
@@ -341,11 +344,11 @@ def plot_deadline_miss_and_energy(
     labels = ["2-bit", "4-bit", "8-bit", "no_update"]
     vals = [bit_counts[2], bit_counts[4], bit_counts[8], bit_counts[0]]
     axes[1].bar(labels, vals, color=["#3182ce", "#2b6cb0", "#1a365d", "#e53e3e"])
-    axes[1].set_title(f"{dataset} ({label_ctx}): HeteroComp-FL (k_i, b_i) Selection")
+    axes[1].set_title(f"{dataset} ({label_ctx}): Bit-Width Choices", fontsize=10, pad=8)
     axes[1].set_ylabel("Client-Round Decisions")
     axes[1].grid(axis="y", alpha=0.3)
 
-    fig.tight_layout()
+    fig.tight_layout(w_pad=2.2)
     fig.savefig(out, dpi=180, bbox_inches="tight")
     plt.close(fig)
     return out
