@@ -18,12 +18,22 @@ authors:
   - family-names: "Hamim"
     given-names: "Mohammad"
     email: "hamimmd555@gmail.com"
+  - family-names: "Poudel"
+    given-names: "Bishal"
+    email: "bishalpoudel607@gmail.com"
+  - family-names: "Biswas"
+    given-names: "Vaskar"
+    email: "vaskarstudy@gmail.com"
 preferred-citation:
   type: article
   title: "HeteroComp-FL: Deadline- and Energy-Aware Joint Sparsification and Quantization for Non-IID Federated IoT"
   authors:
     - family-names: "Hamim"
       given-names: "Mohammad"
+    - family-names: "Poudel"
+      given-names: "Bishal"
+    - family-names: "Biswas"
+      given-names: "Vaskar"
   journal: "IEEE Internet of Things Journal"
   year: 2026
   notes: "Manuscript in preparation / under submission (Spec v3.0)"

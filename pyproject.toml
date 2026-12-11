@@ -7,6 +7,12 @@ name = "heterocomp-fl"
 version = "0.3.0"
 description = "HeteroComp-FL: Deadline- and Energy-Aware Joint Sparsification and Quantization for Non-IID Federated IoT (Spec v3.0)"
 readme = "README.md"
+license = {text = "MIT"}
+authors = [
+  {name = "Mohammad Hamim", email = "hamimmd555@gmail.com"},
+  {name = "Bishal Poudel", email = "bishalpoudel607@gmail.com"},
+  {name = "Vaskar Biswas", email = "vaskarstudy@gmail.com"},
+]
 requires-python = ">=3.10"
 dependencies = [
   "flwr==1.45.0",

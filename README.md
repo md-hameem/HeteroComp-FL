@@ -10,6 +10,7 @@
 [![Spec v3.0](https://img.shields.io/badge/Spec-v3.0%20Audit--Hardened-blueviolet.svg)](configs/base.yaml)
 
 **Official reference implementation and reproducibility package for *HeteroComp-FL***  
+Mohammad Hamim, Bishal Poudel, Vaskar Biswas  
 *Target Venue: IEEE Internet of Things Journal (Manuscript in Preparation)*
 
 [Overview](#overview) • [System Architecture](#system-architecture) • [Installation](#installation) • [Datasets](#datasets) • [Reproducibility](#reproducibility--artifact-mapping) • [Citation](#citation)
@@ -200,7 +201,7 @@ If you find this repository or benchmark specification useful in your research, 
 
 ```bibtex
 @article{hamim2026heterocompfl,
-  author  = {Hamim, Mohammad},
+  author  = {Hamim, Mohammad and Poudel, Bishal and Biswas, Vaskar},
   title   = {HeteroComp-FL: Deadline- and Energy-Aware Joint Sparsification and Quantization for Non-IID Federated IoT},
   journal = {IEEE Internet of Things Journal},
   year    = {2026},
