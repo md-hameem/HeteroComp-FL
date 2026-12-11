@@ -27,7 +27,7 @@ splits/*
 !splits/.gitkeep
 runs/*
 !runs/.gitkeep
-figures/*
+/figures/*
 checkpoints/*
 !checkpoints/.gitkeep
 

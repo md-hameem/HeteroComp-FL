@@ -48,12 +48,12 @@ If a track needs to change a field in `types.py` or `configs/base.yaml`, open a 
 
 ## 3. Synchronized Milestone Gates
 
-1. **Gate 0 (Step 0 Sanity — Week 1):**
-   - Track 3 verifies datasets & $\le 25\text{k}$ models; runs 50-round 1-seed FedAvg sanity check.
-   - Track 1 & Track 2 verify `test_wire_bits_and_budget.py` and `test_config_and_contracts.py` pass.
-2. **Gate 1 (6 Pilot Pass/Fail Gates — Week 2):**
-   - $\ge 10\%$ byte reduction or $\ge 2\text{ pp}$ miss-rate drop; beats no-EF ablation; controller $<1\text{ ms}$; contraction guard triggers $<5\%$; 3-seed variance $<2\text{ pp}$; baseline deadline misses calibrated to $15\%\text{–}35\%$.
-3. **Gate 2 (Full 5-Seed Sweeps & Physical SBC Benchmark — Weeks 3–5):**
+1. **Gate 0 (Step 0 Sanity — Done):**
+   - Verified `pytest -q` (`18 passed`), $\le 25\text{k}$ models (`20,114` / `23,372` / `16,847`), all 3 dataset downloads/mount loaders, and 50-round 1-seed `FedAvg` sanity checks (`uci_har=0.6401`, `wisdm=0.1951`, `edge_iiot=0.5015`).
+2. **Gate 1 (6 Pilot Pass/Fail Gates — Pilot v1/v2 Diagnosed; Step C Next):**
+   - Pilot v2 (`seed=13`, `track_a`, `500kbps`) verified controller latency (`0.779–0.858 ms`), `0.00%` deadline misses, `0.00%` contraction guard triggers, and repaired `SCAFFOLD`/`adamc` baselines.
+   - Track 2 + Track 3 are executing Step C (zero-centered quantizer + `WISDM-P` CNN/split tuning) before Gate 1 pass verification across 3 seeds. See [`docs/RESEARCH_LOG.md`](RESEARCH_LOG.md).
+3. **Gate 2 (Full 5-Seed Sweeps & Physical SBC Benchmark — Queued after Gate 1):**
    - Run Track A + Track B sweeps on Kaggle `GPU T4 x2` (`configs/kaggle.yaml`, `notebooks/kaggle_runner.ipynb`, dual-GPU sharding via `scripts/run_kaggle_sweep.py`) across all 3 datasets, baselines, and ablations; collect real Pi Zero 2 W / Jetson profiling table (`scripts/profile_sbc.py`).
 4. **Gate 3 (8-Page IEEE IoT-J Manuscript Freeze — Weeks 6–8):**
    - Strict 8-page two-column IEEEtran PDF, $\le 30$ references, right-censored tables verified against `runs/` logs.

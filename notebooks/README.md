@@ -6,4 +6,8 @@
   - Displays inline non-IID client class-distribution heatmaps, right-censored summary DataFrames, Spec v3.0 pilot-gate audits, convergence & byte-tradeoff plots (Fig. 3 style), and deadline-miss / $(k_i, b_i)$ bit-width selection charts (Fig. 4 style)
   - Executes dual-T4 sharded sweeps (`--shard-index 0/1 --num-shards 2`) with `11.5h` guard and `summary.json` auto-resume
 
-See [`docs/KAGGLE_GUIDE.md`](../docs/KAGGLE_GUIDE.md) for the complete Kaggle execution and quota guide.
+See [`docs/KAGGLE_GUIDE.md`](../docs/KAGGLE_GUIDE.md) for the complete Kaggle execution and quota guide, and [`docs/RESEARCH_LOG.md`](../docs/RESEARCH_LOG.md) for consolidated findings.
+
+## Executed Notebook Archive
+- [`archive/pilot_seed13_executed.ipynb`](archive/pilot_seed13_executed.ipynb): Executed Kaggle Pilot v1 notebook (`track_a`, `seed=13`, pre-Step B baseline/controller diagnostics).
+- [`archive/pilot_v2_seed13_executed.ipynb`](archive/pilot_v2_seed13_executed.ipynb): Executed Kaggle Pilot v2 notebook (`track_a`, `seed=13`, post-Step B with inline 9 figures and telemetry tables).

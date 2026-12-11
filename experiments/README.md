@@ -27,3 +27,8 @@ CUDA_VISIBLE_DEVICES=1 python scripts/run_kaggle_sweep.py --config configs/kaggl
 wait
 ```
 Completed runs with a valid `summary.json` are skipped automatically on restart (`auto_resume: true`), and `TimeBudgetGuard` stops launching new jobs at `11.5h` so `/kaggle/working/runs` is preserved cleanly. See [`docs/KAGGLE_GUIDE.md`](../docs/KAGGLE_GUIDE.md).
+
+## Pilot Results & Research Log Archive
+- **Chronological Research Log & Figures:** [`docs/RESEARCH_LOG.md`](../docs/RESEARCH_LOG.md) (with all 9 Pilot v2 figures stored in [`docs/figures/`](../docs/figures/)).
+- **Pilot v1 (Seed 13, `track_a`, `500kbps`, 200 rounds):** [`PILOT_SEED13_REPORT.md`](PILOT_SEED13_REPORT.md) — exposed `SCAFFOLD` control-variate divergence, `adamc` byte/momentum bugs, and `WISDM-P` client-learning stall.
+- **Pilot v2 (Seed 13, `track_a`, `500kbps`, after Step B fixes):** [`PILOT_V2_SEED13_REPORT.md`](PILOT_V2_SEED13_REPORT.md) & [`pilot_v2_seed13_summary.csv`](pilot_v2_seed13_summary.csv) — verified `0.00%` deadline misses, `0.00%` contraction-guard triggers, `0.779–0.858 ms` Kaggle controller latency, fixed `SCAFFOLD`/`adamc`, and isolated the mid-riser quantizer root cause (`2-bit` MSE `10.131` vs. zero-centered `0.613`) queued for Step C.

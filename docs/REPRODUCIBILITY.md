@@ -30,6 +30,7 @@ Controller + Top-$k$ + quantizer wall-clock latency (ms) and memory footprint ar
 ```bash
 python scripts/profile_sbc.py --dim 20114 --b-max 40000 --iters 50
 ```
+Baseline host verification measured `0.575 ms` (`b-max 40000`) and `0.425 ms` (`b-max 900000`) on local CPU, and `0.779–0.858 ms` across Kaggle T4 runs (see [`docs/RESEARCH_LOG.md`](RESEARCH_LOG.md)); physical SBC runs remain queued for Gate 2.
 
 ## 6. Baseline Parity & Falsification Audit (`G001`)
 Per [`docs/LITERATURE_EVIDENCE_REVIEW.md`](LITERATURE_EVIDENCE_REVIEW.md):
@@ -37,4 +38,4 @@ Per [`docs/LITERATURE_EVIDENCE_REVIEW.md`](LITERATURE_EVIDENCE_REVIEW.md):
 - To guard against confirmation bias on `G001`, experiments explicitly test `Top-k + fixed 4-bit + EF`, `FedSparQ`, `FedAdaptQ`, `FL-CATE`, and `adaMC` under identical $(T_{\max}, E_{\max,i})$ constraints across `UCI-HAR`, `WISDM-P`, and `Edge-IIoTset`.
 
 ## 7. Cloud Execution Environment (Kaggle `GPU T4 x2`)
-Simulation sweeps executed on Kaggle inherit all Spec v3.0 invariants via [`configs/kaggle.yaml`](../configs/kaggle.yaml) (overriding only directory paths and runtime worker/session caps: `max_workers: 4`, `session_budget_hours: 11.5`, `auto_resume: true`). Dual-GPU sharding (`shard_jobs`) and `TimeBudgetGuard` ensure deterministic, non-overlapping coverage across `CUDA_VISIBLE_DEVICES=0` and `1` without modifying seeds or hyperparameters. See [`docs/KAGGLE_GUIDE.md`](KAGGLE_GUIDE.md).
+Simulation sweeps executed on Kaggle inherit all Spec v3.0 invariants via [`configs/kaggle.yaml`](../configs/kaggle.yaml) (overriding only directory paths and runtime worker/session caps: `max_workers: 4`, `session_budget_hours: 11.5`, `auto_resume: true`). Dual-GPU sharding (`shard_jobs`) and `TimeBudgetGuard` ensure deterministic, non-overlapping coverage across `CUDA_VISIBLE_DEVICES=0` and `1` without modifying seeds or hyperparameters. See [`docs/KAGGLE_GUIDE.md`](KAGGLE_GUIDE.md) and our chronological experiment logs in [`docs/RESEARCH_LOG.md`](RESEARCH_LOG.md).
