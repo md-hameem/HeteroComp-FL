@@ -1,25 +1,30 @@
-# HeteroComp-FL Ownership Map
-# Add co-author GitHub handles beside @md-hameem as collaborators join the public repository.
+# HeteroComp-FL 3-Author Ownership Map
+# Maintainers: Mohammad Hamim (@md-hameem), Bishal Poudel (@theanxiuser), Vaskar Biswas (@Vaskar71)
 
-# Default & Shared Spec Contracts
-*                                   @md-hameem
-/configs/base.yaml                  @md-hameem
-/src/heterocomp/types.py            @md-hameem
-/src/heterocomp/config.py           @md-hameem
-/docs/                              @md-hameem
+# Default & Shared Spec Contracts (cross-track review)
+*                                   @md-hameem @theanxiuser @Vaskar71
+/configs/base.yaml                  @md-hameem @theanxiuser @Vaskar71
+/configs/kaggle.yaml                @md-hameem @theanxiuser @Vaskar71
+/src/heterocomp/types.py            @md-hameem @theanxiuser @Vaskar71
+/src/heterocomp/config.py           @md-hameem @theanxiuser @Vaskar71
+/docs/                              @md-hameem @theanxiuser @Vaskar71
 
-# Track 1: Systems, Hardware Tiers, Radio Traces, Flower Runtime & SBC Profiling
+# Track 1: Systems, Hardware Tiers, Radio Traces, Flower & Kaggle Runtime
 /src/heterocomp/systems/            @md-hameem
 /src/heterocomp/fl/                 @md-hameem
+/src/heterocomp/runtime/            @md-hameem
+/notebooks/                         @md-hameem
+/scripts/kaggle_setup.py            @md-hameem
+/scripts/run_kaggle_sweep.py        @md-hameem
 /scripts/profile_sbc.py             @md-hameem
 
 # Track 2: Joint (k_i, b_i) Compression, Contraction Guard, Error Feedback & Baselines
-/src/heterocomp/compression/        @md-hameem
-/src/heterocomp/baselines/          @md-hameem
+/src/heterocomp/compression/        @theanxiuser
+/src/heterocomp/baselines/          @theanxiuser
 
 # Track 3: Datasets, Models, Evaluation, Right-Censoring, Plotting & IEEE IoT-J Paper
-/src/heterocomp/data/               @md-hameem
-/src/heterocomp/models/             @md-hameem
-/src/heterocomp/eval/               @md-hameem
-/experiments/                       @md-hameem
-/paper/                             @md-hameem
+/src/heterocomp/data/               @Vaskar71
+/src/heterocomp/models/             @Vaskar71
+/src/heterocomp/eval/               @Vaskar71
+/experiments/                       @Vaskar71
+/paper/                             @Vaskar71
