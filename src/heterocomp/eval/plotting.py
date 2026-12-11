@@ -1,6 +1,270 @@
-"""Publication-ready matplotlib helpers sized for IEEE IoT-J two-column layout."""
+"""Publication-ready tables, pilot-gate checks, and IEEE IoT-J matplotlib visualizations."""
 
 from __future__ import annotations
 
+import json
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd  # type: ignore[import-untyped]
+
+from heterocomp.data.loaders import DatasetBundle
+
 SINGLE_COLUMN_WIDTH_IN = 3.5
 DOUBLE_COLUMN_WIDTH_IN = 7.16
+
+METHOD_ORDER = [
+    "heterocomp",
+    "fedavg",
+    "fedprox",
+    "scaffold",
+    "topk",
+    "qsgd",
+    "fedsparq",
+    "adamc",
+]
+
+
+def summarize_runs(run_root: str | Path) -> pd.DataFrame:
+    """Scan `run_root/**/summary.json` into a clean summary DataFrame with right-censoring."""
+    root = Path(run_root)
+    rows: list[dict[str, Any]] = []
+    if not root.exists():
+        return pd.DataFrame()
+
+    for summary_path in sorted(root.rglob("summary.json")):
+        try:
+            data = json.loads(summary_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        reached = bool(data.get("reached_target", False))
+        bytes_to_target = (
+            f"{data['bytes_to_target'] / 1024:.1f} KB"
+            if reached and "bytes_to_target" in data
+            else (data.get("report_label", "not reached") if not reached else "n/a")
+        )
+        rows.append(
+            {
+                "track": data.get("track", "unknown"),
+                "dataset": data.get("dataset", "unknown"),
+                "method": data.get("method", "unknown"),
+                "seed": data.get("seed", -1),
+                "alpha": data.get("alpha"),
+                "val_score": float(data.get("final_val_score", 0.0)),
+                "test_score": float(data.get("final_test_score", 0.0)),
+                "total_kb": float(data.get("total_sim_bytes", 0)) / 1024.0,
+                "miss_pct": float(data.get("deadline_miss_rate", 0.0)) * 100.0,
+                "guard_pct": float(data.get("guard_trigger_rate", 0.0)) * 100.0,
+                "ctrl_ms": float(data.get("median_host_ctrl_ms", 0.0)),
+                "energy_j": float(data.get("mean_sim_energy_j", 0.0)),
+                "reached_target": reached,
+                "bytes_to_target": bytes_to_target,
+                "run_dir": str(summary_path.parent),
+            }
+        )
+
+    df = pd.DataFrame(rows)
+    if not df.empty:
+        rank = {m: i for i, m in enumerate(METHOD_ORDER)}
+        df["_order"] = df["method"].map(lambda m: rank.get(m, 999))
+        df = df.sort_values(["track", "dataset", "_order", "seed"]).drop(columns=["_order"])
+        df = df.reset_index(drop=True)
+    return df
+
+
+def check_pilot_gates(df: pd.DataFrame, dataset: str, track: str = "track_a") -> pd.DataFrame:
+    """Evaluate Spec v3.0 Section 8 pilot pass/fail gates from summarized run results."""
+    sub = df[(df["dataset"] == dataset) & (df["track"] == track)]
+    hc = sub[sub["method"] == "heterocomp"]
+    fa = sub[sub["method"] == "fedavg"]
+    if hc.empty:
+        return pd.DataFrame([{"gate": "Pilot data", "status": "PENDING", "detail": "No heterocomp runs"}])
+
+    checks: list[dict[str, str]] = []
+    ctrl_ms = float(hc["ctrl_ms"].median())
+    checks.append(
+        {
+            "gate": "Controller < 1.0 ms",
+            "status": "PASS" if ctrl_ms < 1.0 else "WARN",
+            "detail": f"{ctrl_ms:.3f} ms",
+        }
+    )
+
+    guard_pct = float(hc["guard_pct"].mean())
+    checks.append(
+        {
+            "gate": "Contraction guard < 5%",
+            "status": "PASS" if guard_pct < 5.0 else "WARN",
+            "detail": f"{guard_pct:.2f}%",
+        }
+    )
+
+    if not fa.empty:
+        fa_kb = float(fa["total_kb"].mean())
+        hc_kb = float(hc["total_kb"].mean())
+        byte_drop_pct = ((fa_kb - hc_kb) / max(1e-9, fa_kb)) * 100.0
+        fa_miss = float(fa["miss_pct"].mean())
+        hc_miss = float(hc["miss_pct"].mean())
+        miss_drop_pp = fa_miss - hc_miss
+
+        checks.append(
+            {
+                "gate": ">=10% byte drop or >=2 pp miss drop",
+                "status": "PASS" if (byte_drop_pct >= 10.0 or miss_drop_pp >= 2.0) else "CHECK",
+                "detail": f"bytes {byte_drop_pct:+.1f}%, miss {miss_drop_pp:+.1f} pp",
+            }
+        )
+        checks.append(
+            {
+                "gate": "FedAvg miss calibrated (15%-35%)",
+                "status": "PASS" if (15.0 <= fa_miss <= 35.0) else "INFO",
+                "detail": f"FedAvg miss = {fa_miss:.1f}%",
+            }
+        )
+
+    return pd.DataFrame(checks)
+
+
+def plot_dataset_overview(
+    bundle: DatasetBundle,
+    clients_y: Sequence[np.ndarray],
+    save_path: str | Path,
+    max_clients: int = 21,
+) -> Path:
+    """Plot per-client class counts and global class distribution for non-IID inspection."""
+    out = Path(save_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+
+    show_n = min(len(clients_y), max_clients)
+    mat = np.zeros((show_n, bundle.num_classes), dtype=np.int64)
+    for cid in range(show_n):
+        vals, counts = np.unique(clients_y[cid], return_counts=True)
+        for v, c in zip(vals, counts, strict=True):
+            mat[cid, int(v)] = int(c)
+
+    fig, axes = plt.subplots(1, 2, figsize=(DOUBLE_COLUMN_WIDTH_IN * 1.35, 3.6))
+    im = axes[0].imshow(mat, aspect="auto", cmap="YlGnBu")
+    axes[0].set_title(f"{bundle.name}: Samples / Client × Class")
+    axes[0].set_xlabel("Class ID")
+    axes[0].set_ylabel("Client ID")
+    fig.colorbar(im, ax=axes[0], fraction=0.046, pad=0.04)
+
+    totals = np.sum([np.bincount(y, minlength=bundle.num_classes) for y in clients_y], axis=0)
+    axes[1].bar(np.arange(bundle.num_classes), totals, color="#2b6cb0")
+    axes[1].set_title(f"{bundle.name}: Train Class Counts ({len(clients_y)} clients)")
+    axes[1].set_xlabel("Class ID")
+    axes[1].set_ylabel("Train Samples")
+    axes[1].grid(axis="y", alpha=0.3)
+
+    fig.tight_layout()
+    fig.savefig(out, dpi=180, bbox_inches="tight")
+    plt.close(fig)
+    return out
+
+
+def plot_convergence_and_bytes(
+    df: pd.DataFrame,
+    dataset: str,
+    track: str,
+    save_path: str | Path,
+) -> Path:
+    """Two-panel Paper Fig. 3 plot: (a) EMA score vs. round, (b) Test score vs. Total KB."""
+    out = Path(save_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    sub = df[(df["dataset"] == dataset) & (df["track"] == track)]
+
+    fig, axes = plt.subplots(1, 2, figsize=(DOUBLE_COLUMN_WIDTH_IN * 1.35, 3.6))
+    for method, grp in sub.groupby("method", sort=False):
+        round_series: list[pd.DataFrame] = []
+        for rdir in grp["run_dir"]:
+            r_path = Path(rdir) / "round_metrics.jsonl"
+            if not r_path.is_file():
+                continue
+            rows = [json.loads(line) for line in r_path.read_text(encoding="utf-8").splitlines() if line]
+            if rows:
+                round_series.append(pd.DataFrame(rows))
+        if round_series:
+            merged = pd.concat(round_series, ignore_index=True)
+            agg = merged.groupby("round_idx")["ema_score"].mean().reset_index()
+            lw = 2.4 if method == "heterocomp" else 1.5
+            axes[0].plot(agg["round_idx"], agg["ema_score"], label=method, linewidth=lw)
+
+        axes[1].scatter(
+            grp["total_kb"].mean(),
+            grp["test_score"].mean(),
+            s=80 if method == "heterocomp" else 55,
+            label=method,
+            marker="*" if method == "heterocomp" else "o",
+        )
+
+    axes[0].set_title(f"{dataset} ({track}): EMA Convergence")
+    axes[0].set_xlabel("Server Round")
+    axes[0].set_ylabel("Validation Score (EMA)")
+    axes[0].grid(alpha=0.3)
+    axes[0].legend(fontsize=8, ncol=2)
+
+    axes[1].set_title(f"{dataset} ({track}): Accuracy vs. Uploaded Volume")
+    axes[1].set_xlabel("Cumulative Uploaded Volume (KB)")
+    axes[1].set_ylabel("Final Test Score")
+    axes[1].grid(alpha=0.3)
+    axes[1].legend(fontsize=8, ncol=2)
+
+    fig.tight_layout()
+    fig.savefig(out, dpi=180, bbox_inches="tight")
+    plt.close(fig)
+    return out
+
+
+def plot_deadline_miss_and_energy(
+    df: pd.DataFrame,
+    dataset: str,
+    track: str,
+    save_path: str | Path,
+) -> Path:
+    """Two-panel Paper Fig. 4 plot: (a) Deadline miss rate %, (b) Bit-width selection / Energy."""
+    out = Path(save_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    sub = df[(df["dataset"] == dataset) & (df["track"] == track)]
+    agg = sub.groupby("method", sort=False).agg(
+        miss_pct=("miss_pct", "mean"),
+        energy_j=("energy_j", "mean"),
+    ).reset_index()
+
+    fig, axes = plt.subplots(1, 2, figsize=(DOUBLE_COLUMN_WIDTH_IN * 1.35, 3.6))
+    colors = ["#2f855a" if m == "heterocomp" else "#718096" for m in agg["method"]]
+    axes[0].bar(agg["method"], agg["miss_pct"], color=colors)
+    axes[0].axhspan(15.0, 35.0, color="#ecc94b", alpha=0.18, label="15-35% calibration band")
+    axes[0].set_title(f"{dataset} ({track}): Deadline Miss Rate")
+    axes[0].set_ylabel("Deadline Miss Rate (%)")
+    axes[0].tick_params(axis="x", rotation=30)
+    axes[0].legend(fontsize=8)
+    axes[0].grid(axis="y", alpha=0.3)
+
+    # Panel (b): HeteroComp-FL bit-width selection counts across client logs
+    hc_dirs = sub[sub["method"] == "heterocomp"]["run_dir"].tolist()
+    bit_counts = {2: 0, 4: 0, 8: 0, 0: 0}
+    for rdir in hc_dirs:
+        c_path = Path(rdir) / "client_metrics.jsonl"
+        if not c_path.is_file():
+            continue
+        for line in c_path.read_text(encoding="utf-8").splitlines():
+            if not line:
+                continue
+            bw = int(json.loads(line).get("bit_width", 0))
+            if bw in bit_counts:
+                bit_counts[bw] += 1
+
+    labels = ["2-bit", "4-bit", "8-bit", "no_update"]
+    vals = [bit_counts[2], bit_counts[4], bit_counts[8], bit_counts[0]]
+    axes[1].bar(labels, vals, color=["#3182ce", "#2b6cb0", "#1a365d", "#e53e3e"])
+    axes[1].set_title(f"{dataset} ({track}): HeteroComp-FL (k_i, b_i) Selection")
+    axes[1].set_ylabel("Client-Round Decisions")
+    axes[1].grid(axis="y", alpha=0.3)
+
+    fig.tight_layout()
+    fig.savefig(out, dpi=180, bbox_inches="tight")
+    plt.close(fig)
+    return out

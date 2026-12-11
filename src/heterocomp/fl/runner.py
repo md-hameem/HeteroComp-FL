@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import copy
 import json
+import statistics
 import time
-from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -203,6 +203,9 @@ def run_fl_experiment(
     bytes_history: list[int] = []
     total_samples_seen = 0
     deadline_misses = 0
+    guard_triggers = 0
+    ctrl_times_ms: list[float] = []
+    sim_energies_j: list[float] = []
 
     round_log_path = run_dir / "round_metrics.jsonl"
     client_log_path = run_dir / "client_metrics.jsonl"
@@ -248,6 +251,7 @@ def run_fl_experiment(
 
                 t_ctrl0 = time.perf_counter()
                 valid_update = True
+                guard_triggered = False
                 reason_str = "ok"
                 used_k = d_total
                 used_b = 32
@@ -272,6 +276,7 @@ def run_fl_experiment(
                     )
                     residuals[cid] = next_e
                     valid_update = res.valid_update
+                    guard_triggered = res.guard_triggered
                     used_k = res.k
                     used_b = res.bit_width or 0
                     wire_bits = res.wire_bits
@@ -327,6 +332,10 @@ def run_fl_experiment(
                 missed = not valid_update
 
                 total_samples_seen += 1
+                ctrl_times_ms.append(host_ctrl_ms)
+                sim_energies_j.append(sim_energy_j)
+                if guard_triggered:
+                    guard_triggers += 1
                 if missed:
                     deadline_misses += 1
                     round_misses += 1
@@ -360,6 +369,7 @@ def run_fl_experiment(
                             "host_topk_time_ms": host_topk_ms,
                             "k": used_k,
                             "bit_width": used_b,
+                            "guard_triggered": guard_triggered,
                             "reason_code": reason_str,
                         }
                     )
@@ -430,7 +440,9 @@ def run_fl_experiment(
         "final_test_score": test_score,
         "total_sim_bytes": cum_bytes,
         "deadline_miss_rate": deadline_misses / max(1, total_samples_seen),
-        "tiers_count": len(asdict(client_tiers[0])),
+        "guard_trigger_rate": guard_triggers / max(1, total_samples_seen),
+        "median_host_ctrl_ms": statistics.median(ctrl_times_ms) if ctrl_times_ms else 0.0,
+        "mean_sim_energy_j": (sum(sim_energies_j) / len(sim_energies_j)) if sim_energies_j else 0.0,
     }
     (run_dir / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     return summary
