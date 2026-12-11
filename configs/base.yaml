@@ -130,6 +130,7 @@ compression:
   clipping_percentile: 99.9
   residual_staleness_decay: 0.9
   residual_norm_cap_multiplier: 5.0
+  disable_error_feedback: false
   index_encoding:
     mode: min_index_list_or_bitmask
   header_bytes: 48
@@ -210,6 +211,7 @@ baselines:
     control_variate: client
     update_on_no_update: false
   topk:
+    ratio: 0.10
     use_error_feedback: true
   qsgd:
     bits: 4
@@ -219,8 +221,10 @@ baselines:
     use_error_feedback: true
     disable_fedprox: true
     disable_server_momentum: true
+    threshold_scale: 1.0
     match_average_bytes: true
   adamc:
+    max_ratio: 0.15
     use_resource_scheduler: false
     match_average_bytes: true
 

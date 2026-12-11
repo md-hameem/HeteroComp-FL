@@ -123,7 +123,19 @@ class TestFLRunnerAndLoadersE2E(unittest.TestCase):
         bundle = _make_synthetic_bundle("uci_har")
         with tempfile.TemporaryDirectory() as tmp:
             cfg["paths"]["run_root"] = tmp
-            for method in ("heterocomp", "fedavg", "fedprox", "scaffold", "topk", "qsgd", "fedsparq", "adamc"):
+            for method in (
+                "heterocomp",
+                "fedavg",
+                "fedprox",
+                "scaffold",
+                "topk",
+                "qsgd",
+                "fedsparq",
+                "adamc",
+                "topk4_ef",
+                "fl_cate",
+                "fedadaptq",
+            ):
                 job = SweepJob(track="track_a", dataset="uci_har", method=method, seed=13)
                 out_dir = job.run_dir(tmp)
                 summary = run_fl_experiment(
@@ -166,7 +178,7 @@ class TestFLRunnerAndLoadersE2E(unittest.TestCase):
 
             # Verify summary tables, pilot gate checks, and publication figure generation
             df = summarize_runs(tmp)
-            self.assertEqual(len(df), 8)
+            self.assertEqual(len(df), 11)
             gates = check_pilot_gates(df, dataset="uci_har", track="track_a")
             self.assertGreaterEqual(len(gates), 4)
 

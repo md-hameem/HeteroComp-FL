@@ -1,0 +1,5 @@
+# Ablation: Disable residual staleness decay (rho_stale = 1.0 vs 0.9)
+extends: ../base.yaml
+
+compression:
+  residual_staleness_decay: 1.0

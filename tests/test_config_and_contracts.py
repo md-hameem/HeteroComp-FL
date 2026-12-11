@@ -44,6 +44,23 @@ class TestConfigAndContracts(unittest.TestCase):
             self.assertEqual(tuple(out.shape), (2, num_classes[ds]))
             if ds in ("uci_har", "wisdm"):
                 self.assertTrue(any(isinstance(m, nn.GroupNorm) for m in model.modules()))
+                # Zero-variance inputs must produce finite gradients (no sqrt(0) NaN)
+                zero_in = torch.zeros(*shapes[ds], requires_grad=True)
+                model(zero_in).sum().backward()
+                self.assertIsNotNone(zero_in.grad)
+                assert zero_in.grad is not None
+                self.assertTrue(torch.isfinite(zero_in.grad).all())
+
+    def test_ablation_configs_extend_base_validly(self) -> None:
+        abl_dir = REPO_ROOT / "configs" / "ablations"
+        expected = ("no_ef.yaml", "greedy_mse.yaml", "no_staleness_decay.yaml", "snr_threshold.yaml")
+        for fname in expected:
+            cfg = load_config(abl_dir / fname)
+            self.assertEqual(cfg["project"]["spec_version"], "v3.0")
+        self.assertTrue(load_config(abl_dir / "no_ef.yaml")["compression"]["disable_error_feedback"])
+        self.assertIsNone(
+            load_config(abl_dir / "greedy_mse.yaml")["compression"]["sufficient_contraction_delta"]
+        )
 
     def test_all_seven_baselines_registered(self) -> None:
         self.assertEqual(

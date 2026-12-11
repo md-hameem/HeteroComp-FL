@@ -154,8 +154,8 @@ All evaluations use public **CC BY 4.0** benchmarks with strictly train-only nor
 
 | Dataset | Task & Metric | Model ($\le 25\text{k}$ Params) | Track A (Natural) | Track B (Dirichlet $\alpha \in \{0.1, 0.5\}$) |
 | :--- | :--- | :--- | :---: | :---: |
-| **UCI-HAR** | 6-class HAR (Accuracy) | GroupNorm 1D-CNN (`19,014` params) | 21 train / 4 val / 5 test subjects ($K=7$) | $N=100, K=20$ |
-| **WISDM v2.0** (`WISDM-P`) | 18-class HAR (Accuracy, Macro-F1) | GroupNorm 1D-CNN (`20,210` params) | 35 train / 8 val / 8 test subjects ($K=12$) | $N=100, K=20$ |
+| **UCI-HAR** | 6-class HAR (Accuracy) | GroupNorm+Stats 1D-CNN (`22,302` params) | 21 train / 4 val / 5 test subjects ($K=7$) | $N=100, K=20$ |
+| **WISDM v2.0** (`WISDM-P`) | 18-class HAR (Accuracy, Macro-F1) | GroupNorm+Stats 1D-CNN (`24,302` params) | 35 train / 8 val / 8 test subjects ($K=12$) | $N=100, K=20$ |
 | **Edge-IIoTset** | 15-class IIoT IDS (Macro-F1) | MLP `61->128->64->15` (`17,167` params) | 10 train / 2 val / 3 test chunks ($K=5$) | $N=100, K=20$ |
 
 ---

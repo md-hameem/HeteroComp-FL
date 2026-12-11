@@ -1,0 +1,5 @@
+# Ablation: Enable SNR-adaptive delta threshold in compression controller
+extends: ../base.yaml
+
+compression:
+  use_snr_threshold: true

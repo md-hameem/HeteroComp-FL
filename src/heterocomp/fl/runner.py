@@ -304,10 +304,16 @@ def run_fl_experiment(
                     send_flat = delta_flat
                 elif method == "heterocomp":
                     delta_cpu = delta_flat.detach().cpu()
-                    res, next_e = controller.compress(
-                        delta_cpu, residuals_cpu[cid], b_max=b_max, infeasible_reason=infeasible_reason
+                    ef_enabled = not bool(comp_cfg.get("disable_error_feedback", False))
+                    cur_res = (
+                        residuals_cpu[cid]
+                        if ef_enabled
+                        else torch.zeros_like(residuals_cpu[cid])
                     )
-                    residuals_cpu[cid] = next_e
+                    res, next_e = controller.compress(
+                        delta_cpu, cur_res, b_max=b_max, infeasible_reason=infeasible_reason
+                    )
+                    residuals_cpu[cid] = next_e if ef_enabled else torch.zeros_like(next_e)
                     valid_update = res.valid_update
                     guard_triggered = res.guard_triggered
                     used_k = res.k
@@ -322,29 +328,60 @@ def run_fl_experiment(
                     )
                 else:
                     delta_cpu = delta_flat.detach().cpu()
+                    bl_cfg = cfg.get("baselines", {})
                     r_vec = delta_cpu + residuals_cpu[cid]
+                    update_ef = True
                     if method == "qsgd":
-                        q_vec, _ = uniform_quantize_sparse(r_vec, bit_width=4, clip_percentile=99.9)
-                        wire_bits = d_total * 4 + HEADER_BITS + 32
+                        q_bits = int(bl_cfg.get("qsgd", {}).get("bits", 4))
+                        q_vec, _ = uniform_quantize_sparse(
+                            r_vec, bit_width=q_bits, clip_percentile=99.9
+                        )
+                        wire_bits = d_total * q_bits + HEADER_BITS + 32
+                        used_b = q_bits
+                    elif method == "topk4_ef":
+                        # G001 falsification baseline: Top-k (or B_max feasible at 4-bit) + fixed 4-bit + EF
+                        topk4_ratio = float(bl_cfg.get("topk", {}).get("ratio", 0.25))
+                        cap_k4 = max_feasible_k(b_max, 4, d_total) if b_max > 0 else 1
+                        used_k = max(1, min(int(topk4_ratio * d_total), cap_k4))
+                        _, top_idx = torch.topk(r_vec.abs(), k=used_k, sorted=False)
+                        q_sub, _ = uniform_quantize_sparse(
+                            r_vec[top_idx], bit_width=4, clip_percentile=99.9
+                        )
+                        q_vec = torch.zeros_like(r_vec)
+                        q_vec[top_idx] = q_sub
                         used_b = 4
-                    elif method == "fedsparq":
+                        wire_bits = total_wire_bits(used_k, 4, d_total)
+                    elif method == "fedadaptq":
+                        # G001 falsification baseline: adaptive bit-width without EF or B_max cap
+                        update_ef = False
+                        r_vec = delta_cpu
+                        b_choice = 4 if b_max < d_total * 8 else 8
+                        q_vec, _ = uniform_quantize_sparse(
+                            r_vec, bit_width=b_choice, clip_percentile=99.9
+                        )
+                        used_b = b_choice
+                        wire_bits = d_total * b_choice + HEADER_BITS + 32
+                    elif method in ("fedsparq", "fl_cate"):
+                        scale = float(bl_cfg.get("fedsparq", {}).get("threshold_scale", 1.0))
                         mean_abs = float(r_vec.abs().mean().item())
                         ema_thresh[cid] = 0.9 * ema_thresh[cid] + 0.1 * mean_abs
-                        mask = r_vec.abs() >= ema_thresh[cid]
+                        mask = r_vec.abs() >= (scale * ema_thresh[cid])
                         if not mask.any():
                             top_i = int(r_vec.abs().argmax().item())
                             mask[top_i] = True
                         q_vec = torch.where(mask, r_vec, torch.zeros_like(r_vec))
                         used_k = int(mask.sum().item())
-                        used_b = 16
-                        wire_bits = used_k * (32 + 16) + HEADER_BITS
+                        used_b = 32 if method == "fl_cate" else 16
+                        wire_bits = used_k * (32 + used_b) + HEADER_BITS
                     else:
-                        # topk (fixed 10%) or adamc (adaptive sparsity up to 15%, no bitmask when dense)
+                        # topk (configurable ratio) or adamc (adaptive sparsity up to max_ratio)
                         if method == "adamc":
+                            max_ratio = float(bl_cfg.get("adamc", {}).get("max_ratio", 0.15))
                             cap_k = max_feasible_k(b_max, 32, d_total) if b_max > 0 else 1
-                            used_k = max(1, min(int(0.15 * d_total), cap_k))
+                            used_k = max(1, min(int(max_ratio * d_total), cap_k))
                         else:
-                            used_k = max(1, min(d_total, int(0.10 * d_total)))
+                            topk_ratio = float(bl_cfg.get("topk", {}).get("ratio", 0.10))
+                            used_k = max(1, min(d_total, int(topk_ratio * d_total)))
                         _, top_idx = torch.topk(r_vec.abs(), k=used_k, sorted=False)
                         q_vec = torch.zeros_like(r_vec)
                         q_vec[top_idx] = r_vec[top_idx]
@@ -355,7 +392,7 @@ def run_fl_experiment(
                             else total_wire_bits(used_k, 32, d_total)
                         )
 
-                    residuals_cpu[cid] = r_vec - q_vec
+                    residuals_cpu[cid] = (r_vec - q_vec) if update_ef else torch.zeros_like(r_vec)
                     tx_time_s = wire_bits / rate_bps + access_delay_s
                     energy_j = tier.active_power_w * (sim_comp_s + wire_bits / rate_bps)
                     if tx_time_s > deadline_s or energy_j > tier.max_energy_j:

@@ -1,0 +1,5 @@
+# Ablation: Disable Error Feedback (e_i = 0) to isolate EF necessity
+extends: ../base.yaml
+
+compression:
+  disable_error_feedback: true

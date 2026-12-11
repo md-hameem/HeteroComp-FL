@@ -1,0 +1,5 @@
+# Ablation: Disable sufficient contraction early-pick (always pick minimum MSE)
+extends: ../base.yaml
+
+compression:
+  sufficient_contraction_delta: null
