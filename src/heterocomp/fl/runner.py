@@ -1,0 +1,436 @@
+"""Spec v3.0 federated learning simulation runner for local & Kaggle T4 x2 execution."""
+
+from __future__ import annotations
+
+import copy
+import json
+import time
+from dataclasses import asdict
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import torch
+import yaml
+from sklearn.metrics import accuracy_score, f1_score  # type: ignore[import-untyped]
+from torch import nn
+
+from heterocomp.compression.controller import JointCompressionController
+from heterocomp.compression.quantizer import uniform_quantize_sparse
+from heterocomp.compression.wire_bits import HEADER_BITS, total_wire_bits
+from heterocomp.data.loaders import DatasetBundle, build_track_clients
+from heterocomp.eval.metrics import evaluate_target_censoring, update_ema
+from heterocomp.fl.server import aggregate_active_updates
+from heterocomp.models import build_model
+from heterocomp.systems.budget import compute_max_payload_bits
+from heterocomp.systems.hardware import compute_local_compute_time_s, load_hardware_tiers
+from heterocomp.systems.radio import sample_rayleigh_rate_bps
+from heterocomp.types import ChannelSample, HardwareTier, NoUpdateReason
+
+RADIO_SPEED_KEYS = {
+    "100kbps": ("nb_iot", 100_000.0),
+    "500kbps": ("lte_m", 500_000.0),
+    "2mbps": ("wifi_halow", 2_000_000.0),
+}
+
+
+def _assign_client_tiers(
+    num_clients: int,
+    tiers: dict[str, HardwareTier],
+    mixture: dict[str, float],
+    rng: np.random.Generator,
+) -> list[HardwareTier]:
+    names = ["tier1_esp32s3", "tier2_pi_zero_2w", "tier3_gateway"]
+    probs = [
+        float(mixture["tier1_fraction"]),
+        float(mixture["tier2_fraction"]),
+        float(mixture["tier3_fraction"]),
+    ]
+    chosen = rng.choice(names, size=num_clients, p=probs)
+    return [tiers[str(name)] for name in chosen]
+
+
+def _evaluate_model(
+    model: nn.Module,
+    x_arr: np.ndarray,
+    y_arr: np.ndarray,
+    metric_name: str,
+    device: torch.device,
+    batch_size: int = 256,
+) -> float:
+    model.eval()
+    preds: list[np.ndarray] = []
+    with torch.no_grad():
+        for start in range(0, len(y_arr), batch_size):
+            xb = torch.from_numpy(x_arr[start : start + batch_size]).to(device)
+            logits = model(xb)
+            preds.append(logits.argmax(dim=1).cpu().numpy())
+    y_pred = np.concatenate(preds, axis=0)
+    if metric_name == "macro_f1":
+        return float(f1_score(y_arr, y_pred, average="macro", zero_division=0))
+    return float(accuracy_score(y_arr, y_pred))
+
+
+def _local_train_step(
+    global_model: nn.Module,
+    x_client: np.ndarray,
+    y_client: np.ndarray,
+    local_steps: int,
+    batch_size: int,
+    lr: float,
+    momentum: float,
+    weight_decay: float,
+    device: torch.device,
+    rng: np.random.Generator,
+    prox_mu: float = 0.0,
+    scaffold_correction: torch.Tensor | None = None,
+) -> torch.Tensor:
+    local_model = copy.deepcopy(global_model).to(device)
+    local_model.train()
+
+    global_flat = torch.cat([p.detach().reshape(-1) for p in global_model.parameters()])
+    opt = torch.optim.SGD(
+        local_model.parameters(), lr=lr, momentum=momentum, weight_decay=weight_decay
+    )
+    loss_fn = nn.CrossEntropyLoss()
+
+    n_samples = len(y_client)
+    for _ in range(local_steps):
+        idx = rng.integers(0, n_samples, size=min(batch_size, n_samples))
+        xb = torch.from_numpy(x_client[idx]).to(device)
+        yb = torch.from_numpy(y_client[idx]).to(device)
+        opt.zero_grad()
+        loss = loss_fn(local_model(xb), yb)
+        if prox_mu > 0.0:
+            cur_flat = torch.cat([p.reshape(-1) for p in local_model.parameters()])
+            loss = loss + 0.5 * prox_mu * torch.sum((cur_flat - global_flat) ** 2)
+        loss.backward()
+        if scaffold_correction is not None:
+            offset = 0
+            for p in local_model.parameters():
+                n_p = p.numel()
+                if p.grad is not None:
+                    p.grad.add_(scaffold_correction[offset : offset + n_p].reshape(p.shape))
+                offset += n_p
+        opt.step()
+
+    local_flat = torch.cat([p.detach().reshape(-1) for p in local_model.parameters()])
+    return global_flat - local_flat
+
+
+def run_fl_experiment(
+    cfg: dict[str, Any],
+    bundle: DatasetBundle,
+    track: str,
+    method: str,
+    seed: int,
+    run_dir: Path,
+    alpha: float | None = None,
+    radio_speed: str = "500kbps",
+    lr: float = 0.05,
+    target_score: float | None = None,
+) -> dict[str, Any]:
+    """Execute one complete Spec v3.0 FL run and write all required artifacts."""
+    torch.manual_seed(seed)
+    rng = np.random.default_rng(seed)
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+    run_dir.mkdir(parents=True, exist_ok=True)
+    with (run_dir / "config_resolved.yaml").open("w", encoding="utf-8") as fh:
+        yaml.safe_dump(
+            {
+                "track": track,
+                "dataset": bundle.name,
+                "method": method,
+                "seed": seed,
+                "alpha": alpha,
+                "radio_speed": radio_speed,
+                "lr": lr,
+                "device": str(device),
+                "cfg": cfg,
+            },
+            fh,
+            sort_keys=False,
+        )
+
+    num_b_clients = int(cfg["partitions"]["track_b"]["num_clients_train"])
+    clients_x, clients_y = build_track_clients(
+        bundle, track=track, seed=seed, alpha=alpha, num_clients_track_b=num_b_clients
+    )
+    num_clients = len(clients_x)
+    if track == "track_a":
+        k_per_round = int(cfg["datasets"][bundle.name]["clients_per_round_natural"])
+    else:
+        k_per_round = int(cfg["partitions"]["track_b"]["clients_per_round"])
+    k_per_round = min(k_per_round, num_clients)
+
+    tiers = load_hardware_tiers(cfg)
+    client_tiers = _assign_client_tiers(num_clients, tiers, cfg["tier_mixture"], rng)
+    profile_key, median_bps = RADIO_SPEED_KEYS[radio_speed]
+    access_delay_s = float(cfg["radio_profiles"][profile_key]["access_delay_s"])
+
+    fed_cfg = cfg["federated"]
+    comp_cfg = cfg["compression"]
+    server_rounds = int(fed_cfg["server_rounds"])
+    local_steps = int(fed_cfg["local_steps_S"])
+    batch_size = int(fed_cfg["batch_size"])
+    momentum = float(fed_cfg["momentum"])
+    weight_decay = float(fed_cfg["weight_decay"])
+    flops_per_sample = float(cfg["models"][bundle.name]["flops_per_sample_mflops"]) * 1e6
+    flops_per_step = batch_size * flops_per_sample
+
+    global_model = build_model(bundle.name).to(device)
+    param_shapes = [p.shape for p in global_model.parameters()]
+    param_numels = [p.numel() for p in global_model.parameters()]
+    d_total = sum(param_numels)
+
+    residuals = [torch.zeros(d_total, dtype=torch.float32, device=device) for _ in range(num_clients)]
+    c_global = torch.zeros(d_total, dtype=torch.float32, device=device)
+    c_clients = [torch.zeros(d_total, dtype=torch.float32, device=device) for _ in range(num_clients)]
+    ema_thresh = [0.0 for _ in range(num_clients)]
+    controller = JointCompressionController(
+        bit_set=comp_cfg["bit_set"],
+        delta_min=float(comp_cfg["delta_min"]),
+        clipping_percentile=float(comp_cfg["clipping_percentile"]),
+        staleness_decay=float(comp_cfg["residual_staleness_decay"]),
+        residual_norm_cap_multiplier=float(comp_cfg["residual_norm_cap_multiplier"]),
+    )
+
+    prox_mu = 0.01 if method == "fedprox" else 0.0
+    cum_bytes = 0
+    ema_score: float | None = None
+    ema_history: list[float] = []
+    bytes_history: list[int] = []
+    total_samples_seen = 0
+    deadline_misses = 0
+
+    round_log_path = run_dir / "round_metrics.jsonl"
+    client_log_path = run_dir / "client_metrics.jsonl"
+
+    with (
+        round_log_path.open("w", encoding="utf-8") as r_fh,
+        client_log_path.open("w", encoding="utf-8") as c_fh,
+    ):
+        for r_idx in range(1, server_rounds + 1):
+            t_round0 = time.perf_counter()
+            selected = rng.choice(num_clients, size=k_per_round, replace=False)
+
+            active_deltas: list[list[torch.Tensor]] = []
+            active_counts: list[int] = []
+            round_bytes = 0
+            round_misses = 0
+
+            for cid in selected.tolist():
+                tier = client_tiers[cid]
+                deadline_s = float(cfg["deadlines"][tier.name][radio_speed])
+                sim_comp_s = compute_local_compute_time_s(local_steps, flops_per_step, tier)
+                rate_bps = sample_rayleigh_rate_bps(median_bps, rng)
+                channel = ChannelSample(
+                    rate_bps=rate_bps, access_delay_s=access_delay_s, deadline_s=deadline_s
+                )
+                b_max, infeasible_reason = compute_max_payload_bits(tier, channel, sim_comp_s)
+
+                scaffold_corr = (c_global - c_clients[cid]) if method == "scaffold" else None
+                delta_flat = _local_train_step(
+                    global_model=global_model,
+                    x_client=clients_x[cid],
+                    y_client=clients_y[cid],
+                    local_steps=local_steps,
+                    batch_size=batch_size,
+                    lr=lr,
+                    momentum=momentum,
+                    weight_decay=weight_decay,
+                    device=device,
+                    rng=rng,
+                    prox_mu=prox_mu,
+                    scaffold_correction=scaffold_corr,
+                )
+
+                t_ctrl0 = time.perf_counter()
+                valid_update = True
+                reason_str = "ok"
+                used_k = d_total
+                used_b = 32
+                wire_bits = d_total * 32 + HEADER_BITS
+                host_topk_ms = 0.0
+
+                if method in ("fedavg", "fedprox", "scaffold"):
+                    tx_time_s = wire_bits / rate_bps + access_delay_s
+                    energy_j = tier.active_power_w * (sim_comp_s + wire_bits / rate_bps)
+                    if tx_time_s > deadline_s or energy_j > tier.max_energy_j:
+                        valid_update = False
+                        reason_str = (
+                            NoUpdateReason.DEADLINE_EXCEEDED.value
+                            if tx_time_s > deadline_s
+                            else NoUpdateReason.ENERGY_EXCEEDED.value
+                        )
+                        wire_bits = HEADER_BITS + 1
+                    send_flat = delta_flat
+                elif method == "heterocomp":
+                    res, next_e = controller.compress(
+                        delta_flat, residuals[cid], b_max=b_max, infeasible_reason=infeasible_reason
+                    )
+                    residuals[cid] = next_e
+                    valid_update = res.valid_update
+                    used_k = res.k
+                    used_b = res.bit_width or 0
+                    wire_bits = res.wire_bits
+                    host_topk_ms = res.host_topk_time_ms
+                    reason_str = res.reason_code.value if res.reason_code else "ok"
+                    send_flat = (
+                        res.compressed_delta
+                        if res.compressed_delta is not None
+                        else torch.zeros_like(delta_flat)
+                    )
+                else:
+                    # Compression baselines (topk, qsgd, fedsparq, adamc) with EF
+                    r_vec = delta_flat + residuals[cid]
+                    if method == "qsgd":
+                        q_vec, _ = uniform_quantize_sparse(r_vec, bit_width=4, clip_percentile=99.9)
+                        wire_bits = d_total * 4 + HEADER_BITS + 32
+                        used_b = 4
+                    elif method == "fedsparq":
+                        mean_abs = float(r_vec.abs().mean().item())
+                        ema_thresh[cid] = 0.9 * ema_thresh[cid] + 0.1 * mean_abs
+                        mask = r_vec.abs() >= ema_thresh[cid]
+                        if not mask.any():
+                            top_i = int(r_vec.abs().argmax().item())
+                            mask[top_i] = True
+                        q_vec = torch.where(mask, r_vec, torch.zeros_like(r_vec))
+                        used_k = int(mask.sum().item())
+                        used_b = 16
+                        wire_bits = used_k * (32 + 16) + HEADER_BITS
+                    else:
+                        # topk or adamc matched to ~10% sparsity by default
+                        used_k = max(1, min(d_total, int(0.10 * d_total)))
+                        if method == "adamc" and b_max > 0:
+                            used_k = max(1, min(d_total, b_max // 32))
+                        _, top_idx = torch.topk(r_vec.abs(), k=used_k, sorted=False)
+                        q_vec = torch.zeros_like(r_vec)
+                        q_vec[top_idx] = r_vec[top_idx]
+                        used_b = 32
+                        wire_bits = total_wire_bits(used_k, 32, d_total)
+
+                    residuals[cid] = r_vec - q_vec
+                    tx_time_s = wire_bits / rate_bps + access_delay_s
+                    energy_j = tier.active_power_w * (sim_comp_s + wire_bits / rate_bps)
+                    if tx_time_s > deadline_s or energy_j > tier.max_energy_j:
+                        valid_update = False
+                        reason_str = NoUpdateReason.DEADLINE_EXCEEDED.value
+                        wire_bits = HEADER_BITS + 1
+                    send_flat = q_vec
+
+                host_ctrl_ms = (time.perf_counter() - t_ctrl0) * 1000.0
+                sim_tx_s = wire_bits / rate_bps + access_delay_s
+                sim_energy_j = tier.active_power_w * (sim_comp_s + wire_bits / rate_bps)
+                sim_bytes = (wire_bits + 7) // 8
+                missed = not valid_update
+
+                total_samples_seen += 1
+                if missed:
+                    deadline_misses += 1
+                    round_misses += 1
+                round_bytes += sim_bytes
+
+                if valid_update:
+                    if method == "scaffold":
+                        # Only update client control variate on active valid updates (Spec v3.0)
+                        c_new = c_clients[cid] - c_global + delta_flat / max(1e-8, local_steps * lr)
+                        c_global = c_global + (c_new - c_clients[cid]) / num_clients
+                        c_clients[cid] = c_new
+                    split_tensors = list(torch.split(send_flat, param_numels))
+                    reshaped = [
+                        t.reshape(shape) for t, shape in zip(split_tensors, param_shapes, strict=True)
+                    ]
+                    active_deltas.append(reshaped)
+                    active_counts.append(len(clients_y[cid]))
+
+                c_fh.write(
+                    json.dumps(
+                        {
+                            "round_idx": r_idx,
+                            "client_id": cid,
+                            "tier": tier.name,
+                            "sim_comp_time_s": sim_comp_s,
+                            "sim_tx_time_s": sim_tx_s,
+                            "sim_energy_j": sim_energy_j,
+                            "sim_tx_bytes": sim_bytes,
+                            "sim_deadline_miss": missed,
+                            "host_controller_time_ms": host_ctrl_ms,
+                            "host_topk_time_ms": host_topk_ms,
+                            "k": used_k,
+                            "bit_width": used_b,
+                            "reason_code": reason_str,
+                        }
+                    )
+                    + "\n"
+                )
+
+            with torch.no_grad():
+                curr_weights = [p.detach().clone() for p in global_model.parameters()]
+                next_weights = aggregate_active_updates(
+                    curr_weights,
+                    active_deltas,
+                    active_counts,
+                    norm_clip=float(cfg["aggregation"]["norm_clip_global"]),
+                    eps=float(cfg["aggregation"]["denominator_epsilon"]),
+                )
+                for p, nw in zip(global_model.parameters(), next_weights, strict=True):
+                    p.copy_(nw)
+
+            cum_bytes += round_bytes
+            val_score = _evaluate_model(
+                global_model, bundle.val_x, bundle.val_y, bundle.metric_name, device
+            )
+            ema_score = update_ema(ema_score, val_score, rho=float(fed_cfg["target_ema_rho"]))
+            ema_history.append(ema_score)
+            bytes_history.append(cum_bytes)
+            host_round_s = time.perf_counter() - t_round0
+
+            r_fh.write(
+                json.dumps(
+                    {
+                        "round_idx": r_idx,
+                        "active_clients": len(active_deltas),
+                        "no_update_clients": round_misses,
+                        "sim_round_bytes": round_bytes,
+                        "sim_cum_bytes": cum_bytes,
+                        "val_score": val_score,
+                        "ema_score": ema_score,
+                        "host_round_wall_clock_s": host_round_s,
+                    }
+                )
+                + "\n"
+            )
+
+    test_score = _evaluate_model(
+        global_model, bundle.test_x, bundle.test_y, bundle.metric_name, device
+    )
+    if target_score is not None:
+        censor_info = evaluate_target_censoring(
+            ema_history,
+            bytes_history,
+            target_score=target_score,
+            consecutive_required=int(fed_cfg["target_consecutive_evals"]),
+        )
+    else:
+        censor_info = {
+            "reached_target": True,
+            "best_score": max(ema_history) if ema_history else 0.0,
+        }
+
+    summary = {
+        **censor_info,
+        "dataset": bundle.name,
+        "track": track,
+        "method": method,
+        "seed": seed,
+        "alpha": alpha,
+        "final_val_score": ema_history[-1] if ema_history else 0.0,
+        "final_test_score": test_score,
+        "total_sim_bytes": cum_bytes,
+        "deadline_miss_rate": deadline_misses / max(1, total_samples_seen),
+        "tiers_count": len(asdict(client_tiers[0])),
+    }
+    (run_dir / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    return summary
