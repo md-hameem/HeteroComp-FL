@@ -33,9 +33,9 @@ METHOD_ORDER = [
 def _compute_reference_targets(
     raw_rows: list[dict[str, Any]],
     ref_window_rounds: int = 10,
-) -> dict[tuple[str, str], float]:
-    """Compute Spec v3.0 frozen target score tau_{d, alpha} from FedAvg final window."""
-    fedavg_vals: dict[tuple[str, str], list[float]] = {}
+) -> dict[tuple[str, str, str], float]:
+    """Compute Spec v3.0 frozen target score tau_{d, alpha} per (track, dataset, radio_speed)."""
+    fedavg_vals: dict[tuple[str, str, str], list[float]] = {}
     for row in raw_rows:
         if row["method"] != "fedavg":
             continue
@@ -46,13 +46,13 @@ def _compute_reference_targets(
         if len(lines) < ref_window_rounds:
             continue
         tail_vals = [float(ln["val_score"]) for ln in lines[-ref_window_rounds:]]
-        key = (str(row["track"]), str(row["dataset"]))
+        key = (str(row["track"]), str(row["dataset"]), str(row["radio_speed"]))
         fedavg_vals.setdefault(key, []).extend(tail_vals)
 
-    targets: dict[tuple[str, str], float] = {}
+    targets: dict[tuple[str, str, str], float] = {}
     for key, vals in fedavg_vals.items():
         a_ref = sum(vals) / len(vals)
-        _, dataset = key
+        _, dataset, _ = key
         if dataset == "edge_iiot":
             targets[key] = max(0.0, a_ref - 0.02)
         else:
@@ -80,15 +80,20 @@ def summarize_runs(run_root: str | Path, include_step0: bool = False) -> pd.Data
         rows.append(
             {
                 "track": track_val,
+                "radio_speed": str(data.get("radio_speed", "500kbps")),
                 "dataset": str(data.get("dataset", "unknown")),
                 "method": str(data.get("method", "unknown")),
                 "seed": data.get("seed", -1),
                 "alpha": data.get("alpha"),
+                "lr": data.get("lr"),
                 "val_score": float(data.get("final_val_score", 0.0)),
                 "test_score": float(data.get("final_test_score", 0.0)),
                 "total_kb": float(data.get("total_sim_bytes", 0)) / 1024.0,
                 "miss_pct": float(data.get("deadline_miss_rate", 0.0)) * 100.0,
                 "guard_pct": float(data.get("guard_trigger_rate", 0.0)) * 100.0,
+                "bit_2_pct": float(data.get("bit_2_pct", 0.0)),
+                "bit_4_pct": float(data.get("bit_4_pct", 0.0)),
+                "bit_8_pct": float(data.get("bit_8_pct", 0.0)),
                 "ctrl_ms": float(data.get("median_host_ctrl_ms", 0.0)),
                 "energy_j": float(data.get("mean_sim_energy_j", 0.0)),
                 "reached_target": bool(data.get("reached_target", False)),
@@ -104,7 +109,7 @@ def summarize_runs(run_root: str | Path, include_step0: bool = False) -> pd.Data
 
     targets = _compute_reference_targets(rows)
     for row in rows:
-        tau = targets.get((row["track"], row["dataset"]))
+        tau = targets.get((row["track"], row["dataset"], row["radio_speed"]))
         if tau is None:
             continue
         row["target_score"] = round(tau, 4)
@@ -126,14 +131,30 @@ def summarize_runs(run_root: str | Path, include_step0: bool = False) -> pd.Data
     if not df.empty:
         rank = {m: i for i, m in enumerate(METHOD_ORDER)}
         df["_order"] = df["method"].map(lambda m: rank.get(m, 999))
-        df = df.sort_values(["track", "dataset", "_order", "seed"]).drop(columns=["_order"])
+        df = df.sort_values(["radio_speed", "track", "dataset", "_order", "seed"]).drop(
+            columns=["_order"]
+        )
         df = df.reset_index(drop=True)
     return df
 
 
-def check_pilot_gates(df: pd.DataFrame, dataset: str, track: str = "track_a") -> pd.DataFrame:
+def _filter_sub(
+    df: pd.DataFrame, dataset: str, track: str, radio_speed: str | None = None
+) -> pd.DataFrame:
+    mask = (df["dataset"] == dataset) & (df["track"] == track)
+    if radio_speed is not None and "radio_speed" in df.columns:
+        mask = mask & (df["radio_speed"] == radio_speed)
+    return df[mask]
+
+
+def check_pilot_gates(
+    df: pd.DataFrame,
+    dataset: str,
+    track: str = "track_a",
+    radio_speed: str | None = None,
+) -> pd.DataFrame:
     """Evaluate Spec v3.0 Section 8 pilot pass/fail gates from summarized run results."""
-    sub = df[(df["dataset"] == dataset) & (df["track"] == track)]
+    sub = _filter_sub(df, dataset, track, radio_speed)
     hc = sub[sub["method"] == "heterocomp"]
     fa = sub[sub["method"] == "fedavg"]
     if hc.empty:
@@ -226,11 +247,13 @@ def plot_convergence_and_bytes(
     dataset: str,
     track: str,
     save_path: str | Path,
+    radio_speed: str | None = None,
 ) -> Path:
     """Two-panel Paper Fig. 3 plot: (a) EMA score vs. round, (b) Test score vs. Total KB."""
     out = Path(save_path)
     out.parent.mkdir(parents=True, exist_ok=True)
-    sub = df[(df["dataset"] == dataset) & (df["track"] == track)]
+    sub = _filter_sub(df, dataset, track, radio_speed)
+    label_ctx = f"{track}, {radio_speed}" if radio_speed else track
 
     fig, axes = plt.subplots(1, 2, figsize=(DOUBLE_COLUMN_WIDTH_IN * 1.35, 3.6))
     for method, grp in sub.groupby("method", sort=False):
@@ -256,13 +279,13 @@ def plot_convergence_and_bytes(
             marker="*" if method == "heterocomp" else "o",
         )
 
-    axes[0].set_title(f"{dataset} ({track}): EMA Convergence")
+    axes[0].set_title(f"{dataset} ({label_ctx}): EMA Convergence")
     axes[0].set_xlabel("Server Round")
     axes[0].set_ylabel("Validation Score (EMA)")
     axes[0].grid(alpha=0.3)
     axes[0].legend(fontsize=8, ncol=2)
 
-    axes[1].set_title(f"{dataset} ({track}): Accuracy vs. Uploaded Volume")
+    axes[1].set_title(f"{dataset} ({label_ctx}): Accuracy vs. Uploaded Volume")
     axes[1].set_xlabel("Cumulative Uploaded Volume (KB)")
     axes[1].set_ylabel("Final Test Score")
     axes[1].grid(alpha=0.3)
@@ -279,11 +302,13 @@ def plot_deadline_miss_and_energy(
     dataset: str,
     track: str,
     save_path: str | Path,
+    radio_speed: str | None = None,
 ) -> Path:
     """Two-panel Paper Fig. 4 plot: (a) Deadline miss rate %, (b) Bit-width selection / Energy."""
     out = Path(save_path)
     out.parent.mkdir(parents=True, exist_ok=True)
-    sub = df[(df["dataset"] == dataset) & (df["track"] == track)]
+    sub = _filter_sub(df, dataset, track, radio_speed)
+    label_ctx = f"{track}, {radio_speed}" if radio_speed else track
     agg = sub.groupby("method", sort=False).agg(
         miss_pct=("miss_pct", "mean"),
         energy_j=("energy_j", "mean"),
@@ -293,7 +318,7 @@ def plot_deadline_miss_and_energy(
     colors = ["#2f855a" if m == "heterocomp" else "#718096" for m in agg["method"]]
     axes[0].bar(agg["method"], agg["miss_pct"], color=colors)
     axes[0].axhspan(15.0, 35.0, color="#ecc94b", alpha=0.18, label="15-35% calibration band")
-    axes[0].set_title(f"{dataset} ({track}): Deadline Miss Rate")
+    axes[0].set_title(f"{dataset} ({label_ctx}): Deadline Miss Rate")
     axes[0].set_ylabel("Deadline Miss Rate (%)")
     axes[0].tick_params(axis="x", rotation=30)
     axes[0].legend(fontsize=8)
@@ -316,7 +341,7 @@ def plot_deadline_miss_and_energy(
     labels = ["2-bit", "4-bit", "8-bit", "no_update"]
     vals = [bit_counts[2], bit_counts[4], bit_counts[8], bit_counts[0]]
     axes[1].bar(labels, vals, color=["#3182ce", "#2b6cb0", "#1a365d", "#e53e3e"])
-    axes[1].set_title(f"{dataset} ({track}): HeteroComp-FL (k_i, b_i) Selection")
+    axes[1].set_title(f"{dataset} ({label_ctx}): HeteroComp-FL (k_i, b_i) Selection")
     axes[1].set_ylabel("Client-Round Decisions")
     axes[1].grid(axis="y", alpha=0.3)
 

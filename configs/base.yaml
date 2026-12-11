@@ -103,6 +103,10 @@ federated:
   momentum: 0.9
   weight_decay: 0.0005
   lr_grid: [0.01, 0.05, 0.1]
+  dataset_lr:
+    uci_har: 0.05
+    wisdm: 0.1
+    edge_iiot: 0.05
   client_sampling: uniform_without_replacement
   evaluation_every_rounds: 1
   target_ema_rho: 0.7
@@ -113,6 +117,7 @@ compression:
   selection_mode: exact_empirical_mse
   bit_set: [2, 4, 8]
   delta_min: 0.05
+  sufficient_contraction_delta: 0.85
   sparse_scalar_guard: true
   scalar_guard_clamp: [0.0, 1.0]
   use_snr_threshold: false

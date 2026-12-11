@@ -16,7 +16,7 @@ if str(SRC_DIR) not in sys.path:
 from heterocomp.baselines import list_baselines  # noqa: E402
 from heterocomp.config import load_config  # noqa: E402
 from heterocomp.data.loaders import DatasetBundle, load_dataset_bundle  # noqa: E402
-from heterocomp.fl.runner import run_fl_experiment  # noqa: E402
+from heterocomp.fl.runner import _FROM_CFG, run_fl_experiment  # noqa: E402
 from heterocomp.runtime.kaggle import (  # noqa: E402
     SweepJob,
     TimeBudgetGuard,
@@ -28,10 +28,10 @@ from heterocomp.runtime.kaggle import (  # noqa: E402
 
 def make_fl_executor(
     radio_speed: str = "500kbps",
-    lr: float = 0.05,
+    lr: float | None = None,
     download_public: bool = False,
     skip_missing_datasets: bool = False,
-    sufficient_contraction_delta: float | None = 0.90,
+    sufficient_contraction_delta: float | None = _FROM_CFG,
 ) -> Callable[[SweepJob, dict[str, Any], Path], None]:
     """Create a job executor that caches loaded DatasetBundles per (dataset, seed)."""
     cache: dict[tuple[str, int], DatasetBundle | None] = {}
@@ -56,6 +56,7 @@ def make_fl_executor(
         if bundle is None:
             return
 
+        effective_speed = job.radio_speed or radio_speed
         summary = run_fl_experiment(
             cfg=cfg,
             bundle=bundle,
@@ -64,12 +65,12 @@ def make_fl_executor(
             seed=job.seed,
             run_dir=run_dir,
             alpha=job.alpha,
-            radio_speed=radio_speed,
+            radio_speed=effective_speed,
             lr=lr,
             sufficient_contraction_delta=sufficient_contraction_delta,
         )
         print(
-            f"[Done] {job.track}/{job.dataset}/{job.method}/seed_{job.seed} -> "
+            f"[Done] {effective_speed}/{job.track}/{job.dataset}/{job.method}/seed_{job.seed} -> "
             f"test={summary['final_test_score']:.4f}, bytes={summary['total_sim_bytes']}",
             flush=True,
         )
@@ -132,8 +133,15 @@ def main() -> None:
     parser.add_argument("--num-shards", type=int, default=1)
     parser.add_argument("--max-hours", type=float, default=None)
     parser.add_argument("--radio-speed", default="500kbps", choices=["100kbps", "500kbps", "2mbps"])
-    parser.add_argument("--lr", type=float, default=0.05)
-    parser.add_argument("--sufficient-contraction", type=float, default=0.90)
+    parser.add_argument(
+        "--radio-speeds",
+        nargs="+",
+        default=None,
+        choices=["100kbps", "500kbps", "2mbps"],
+        help="Optional list of radio profiles to sweep cleanly into separate subdirs.",
+    )
+    parser.add_argument("--lr", type=float, default=None)
+    parser.add_argument("--sufficient-contraction", type=float, default=None)
     parser.add_argument("--no-sufficient-contraction", action="store_true")
     parser.add_argument("--download-public", action="store_true")
     parser.add_argument("--skip-missing-datasets", action="store_true")
@@ -147,6 +155,7 @@ def main() -> None:
     methods = args.methods or ["heterocomp", *list_baselines()]
     seeds = args.seeds or list(cfg["seeds"])
     alphas = list(cfg["partitions"]["track_b"]["alphas"])
+    radio_speeds = args.radio_speeds or [args.radio_speed]
     max_hours = args.max_hours or float(runtime_cfg.get("session_budget_hours", 11.5))
 
     all_jobs = build_sweep_jobs(
@@ -155,6 +164,7 @@ def main() -> None:
         methods=methods,
         seeds=seeds,
         track_b_alphas=alphas,
+        radio_speeds=radio_speeds,
     )
     sharded = shard_jobs(all_jobs, shard_index=args.shard_index, num_shards=args.num_shards)
     print(
@@ -163,14 +173,17 @@ def main() -> None:
     )
 
     guard = TimeBudgetGuard(max_hours=max_hours)
+    suff_delta: Any = (
+        None
+        if args.no_sufficient_contraction
+        else (args.sufficient_contraction if args.sufficient_contraction is not None else _FROM_CFG)
+    )
     executor = make_fl_executor(
         radio_speed=args.radio_speed,
         lr=args.lr,
         download_public=args.download_public,
         skip_missing_datasets=args.skip_missing_datasets,
-        sufficient_contraction_delta=(
-            None if args.no_sufficient_contraction else args.sufficient_contraction
-        ),
+        sufficient_contraction_delta=suff_delta,
     )
     stats = run_sweep(
         cfg=cfg,

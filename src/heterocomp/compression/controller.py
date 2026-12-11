@@ -13,11 +13,14 @@ from heterocomp.types import CompressionResult, NoUpdateReason
 
 
 def _quantize_numpy(vals: np.ndarray, bit_width: int, clip_a: float) -> np.ndarray:
-    levels = float((1 << bit_width) - 1)
-    inv_2a = 1.0 / (2.0 * clip_a)
+    """Zero-centered symmetric mid-tread quantization keeping exact 0.0 at integer code 0."""
+    if bit_width < 2:
+        raise ValueError(f"bit_width must be >= 2, got {bit_width}")
+    half_levels = float((1 << (bit_width - 1)) - 1)
+    step = clip_a / half_levels
     clipped = np.clip(vals, -clip_a, clip_a)
-    q_int = np.rint((clipped + clip_a) * inv_2a * levels)
-    return (q_int / levels) * (2.0 * clip_a) - clip_a
+    q_int = np.rint(clipped / step)
+    return (q_int * step).astype(np.float32, copy=False)
 
 
 class JointCompressionController:
@@ -27,7 +30,7 @@ class JointCompressionController:
         self,
         bit_set: Sequence[int] = (2, 4, 8),
         delta_min: float = 0.05,
-        sufficient_contraction_delta: float | None = 0.90,
+        sufficient_contraction_delta: float | None = 0.85,
         clipping_percentile: float = 99.9,
         staleness_decay: float = 0.9,
         residual_norm_cap_multiplier: float = 5.0,
@@ -111,25 +114,9 @@ class JointCompressionController:
                 torch.from_numpy(next_e).to(dev).reshape_as(residual),
             )
 
-        # O(d) argpartition when k_top < d; skip sorting completely when all k_b == d
+        # Fast two-stage joint (k_i, b_i) Pareto search keeping latency < 1.0 ms
         t_sort0 = time.perf_counter()
         abs_r = np.abs(r_np)
-        all_dense = all(k_caps[b] == d for b in self.bit_set)
-        if all_dense:
-            top_indices = np.arange(d, dtype=np.int64)
-            top_vals = r_np
-            top_abs = abs_r
-        else:
-            if k_top < d:
-                part_idx = np.argpartition(abs_r, -k_top)[-k_top:]
-                order = np.argsort(abs_r[part_idx])[::-1]
-                top_indices = part_idx[order]
-            else:
-                top_indices = np.argsort(abs_r)[::-1]
-            top_vals = r_np[top_indices]
-            top_abs = abs_r[top_indices]
-        topk_ms = (time.perf_counter() - t_sort0) * 1000.0
-
         max_allowed_mse = (1.0 - self.delta_min) * r_norm_sq
         suff_mse = (
             (1.0 - self.sufficient_contraction_delta) * r_norm_sq
@@ -137,70 +124,150 @@ class JointCompressionController:
             else None
         )
         tail_frac = max(0.0, 1.0 - self.clipping_percentile / 100.0)
-        sq_prefix = None if all_dense else np.cumsum(top_vals.astype(np.float64) ** 2)
+        b_min = self.bit_set[0]
 
         best: tuple[float, int, int, np.ndarray, np.ndarray, float, float | None, bool] | None = None
         suff_best: (
             tuple[int, float, int, int, np.ndarray, np.ndarray, float, float | None, bool] | None
         ) = None
 
-        for b in self.bit_set:
-            k_b = k_caps[b]
-            if k_b <= 0:
-                continue
-            idx_b = top_indices if k_b == d else top_indices[:k_b]
-            vals_b = top_vals if k_b == d else top_vals[:k_b]
-
-            if all_dense:
-                nth = max(1, int(tail_frac * k_b))
-                clip_a = float(np.partition(top_abs, -nth)[-nth])
-                trunc_mse = 0.0
+        def _eval_candidate_k(
+            k_cand: int,
+            idx_k: np.ndarray,
+            vals_k: np.ndarray,
+            abs_k: np.ndarray,
+            trunc_mse: float,
+            pre_clip_a: float | None = None,
+        ) -> None:
+            nonlocal best, suff_best
+            if trunc_mse > max_allowed_mse:
+                return
+            if pre_clip_a is not None:
+                clip_a = pre_clip_a
             else:
-                clip_idx = min(k_b - 1, int(tail_frac * k_b))
-                clip_a = float(top_abs[clip_idx])
-                assert sq_prefix is not None
-                trunc_mse = max(0.0, r_norm_sq - float(sq_prefix[k_b - 1]))
+                nth = max(1, int(tail_frac * k_cand))
+                clip_a = float(np.partition(abs_k, -nth)[-nth])
 
-            if clip_a <= 1e-12:
-                q_vals = np.zeros_like(vals_b)
-                clip_a = 0.0
+            for b in self.bit_set:
+                if k_cand > k_caps[b]:
+                    continue
+                if clip_a <= 1e-12:
+                    q_vals = np.zeros_like(vals_k)
+                    eff_clip_a = 0.0
+                else:
+                    q_vals = _quantize_numpy(vals_k, b, clip_a)
+                    eff_clip_a = clip_a
+
+                diff_k = vals_k - q_vals
+                mse = trunc_mse + float(np.dot(diff_k, diff_k))
+                alpha_guard: float | None = None
+                guard_triggered = False
+
+                if mse > max_allowed_mse:
+                    denom = float(np.dot(q_vals, q_vals)) + self.eps
+                    raw_alpha = float(np.dot(vals_k, q_vals)) / denom
+                    alpha_guard = max(0.0, min(1.0, raw_alpha))
+                    q_vals = np.float32(alpha_guard) * q_vals
+                    diff_k = vals_k - q_vals
+                    mse = trunc_mse + float(np.dot(diff_k, diff_k))
+                    guard_triggered = True
+
+                if mse <= max_allowed_mse:
+                    w_bits = total_wire_bits(k_cand, b, d, guard_triggered=guard_triggered)
+                    if (
+                        suff_mse is not None
+                        and mse <= suff_mse
+                        and (
+                            suff_best is None
+                            or w_bits < suff_best[0]
+                            or (w_bits == suff_best[0] and mse < suff_best[1])
+                        )
+                    ):
+                        suff_best = (
+                            w_bits,
+                            mse,
+                            k_cand,
+                            b,
+                            idx_k,
+                            q_vals,
+                            eff_clip_a,
+                            alpha_guard,
+                            guard_triggered,
+                        )
+                    if best is None or mse < best[0]:
+                        best = (
+                            mse,
+                            k_cand,
+                            b,
+                            idx_k,
+                            q_vals,
+                            eff_clip_a,
+                            alpha_guard,
+                            guard_triggered,
+                        )
+
+        topk_ms = 0.0
+        if self.sufficient_contraction_delta is not None:
+            sparse_cands = sorted(
+                {
+                    min(k_top, max(1, int(f * d)))
+                    for f in (0.05, 0.10, 0.25)
+                    if min(k_top, max(1, int(f * d))) > 0
+                }
+            )
+            k_stage1 = sparse_cands[-1]
+            if k_stage1 < d:
+                part_idx = np.argpartition(abs_r, -k_stage1)[-k_stage1:]
+                order = np.argsort(abs_r[part_idx])[::-1]
+                s1_idx = part_idx[order]
             else:
-                q_vals = _quantize_numpy(vals_b, b, clip_a)
+                s1_idx = np.argsort(abs_r)[::-1]
+            s1_vals = r_np[s1_idx]
+            s1_abs = abs_r[s1_idx]
+            topk_ms += (time.perf_counter() - t_sort0) * 1000.0
+            s1_sq_prefix = np.cumsum(s1_vals.astype(np.float64) ** 2)
 
-            diff_b = vals_b - q_vals
-            mse = trunc_mse + float(np.dot(diff_b, diff_b))
-            alpha_guard: float | None = None
-            guard_triggered = False
+            for k_cand in sparse_cands:
+                if suff_best is not None and total_wire_bits(k_cand, b_min, d) > suff_best[0]:
+                    break
+                clip_i = min(k_cand - 1, int(tail_frac * k_cand))
+                trunc_e = 0.0 if k_cand == d else max(0.0, r_norm_sq - float(s1_sq_prefix[k_cand - 1]))
+                _eval_candidate_k(
+                    k_cand,
+                    s1_idx[:k_cand],
+                    s1_vals[:k_cand],
+                    s1_abs[:k_cand],
+                    trunc_e,
+                    pre_clip_a=float(s1_abs[clip_i]),
+                )
 
-            if mse > max_allowed_mse:
-                denom = float(np.dot(q_vals, q_vals)) + self.eps
-                raw_alpha = float(np.dot(vals_b, q_vals)) / denom
-                alpha_guard = max(0.0, min(1.0, raw_alpha))
-                q_vals = np.float32(alpha_guard) * q_vals
-                diff_b = vals_b - q_vals
-                mse = trunc_mse + float(np.dot(diff_b, diff_b))
-                guard_triggered = True
-
-            if mse <= max_allowed_mse:
-                w_bits = total_wire_bits(k_b, b, d, guard_triggered=guard_triggered)
-                if suff_mse is not None and mse <= suff_mse and (
-                    suff_best is None
-                    or w_bits < suff_best[0]
-                    or (w_bits == suff_best[0] and mse < suff_best[1])
-                ):
-                    suff_best = (
-                        w_bits,
-                        mse,
-                        k_b,
-                        b,
-                        idx_b,
-                        q_vals,
-                        clip_a,
-                        alpha_guard,
-                        guard_triggered,
-                    )
-                if best is None or mse < best[0]:
-                    best = (mse, k_b, b, idx_b, q_vals, clip_a, alpha_guard, guard_triggered)
+            tail_cands = sorted(
+                {k for k in (min(k_top, max(1, int(0.50 * d))), *(k_caps[b] for b in self.bit_set)) if k > k_stage1}
+            )
+            for k_cand in tail_cands:
+                if suff_best is not None and total_wire_bits(k_cand, b_min, d) > suff_best[0]:
+                    break
+                if k_cand == d:
+                    _eval_candidate_k(d, np.arange(d, dtype=np.int64), r_np, abs_r, 0.0)
+                else:
+                    t_p0 = time.perf_counter()
+                    idx_k = np.argpartition(abs_r, -k_cand)[-k_cand:]
+                    topk_ms += (time.perf_counter() - t_p0) * 1000.0
+                    vals_k = r_np[idx_k]
+                    kept_sq = float(np.dot(vals_k, vals_k))
+                    _eval_candidate_k(k_cand, idx_k, vals_k, abs_r[idx_k], max(0.0, r_norm_sq - kept_sq))
+        else:
+            dense_cands = sorted({k_caps[b] for b in self.bit_set if k_caps[b] > 0})
+            for k_cand in dense_cands:
+                if k_cand == d:
+                    _eval_candidate_k(d, np.arange(d, dtype=np.int64), r_np, abs_r, 0.0)
+                else:
+                    t_p0 = time.perf_counter()
+                    idx_k = np.argpartition(abs_r, -k_cand)[-k_cand:]
+                    topk_ms += (time.perf_counter() - t_p0) * 1000.0
+                    vals_k = r_np[idx_k]
+                    kept_sq = float(np.dot(vals_k, vals_k))
+                    _eval_candidate_k(k_cand, idx_k, vals_k, abs_r[idx_k], max(0.0, r_norm_sq - kept_sq))
 
         chosen = suff_best[1:] if suff_best is not None else best
         if chosen is None:

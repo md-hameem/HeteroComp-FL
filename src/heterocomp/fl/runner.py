@@ -33,6 +33,8 @@ RADIO_SPEED_KEYS = {
     "2mbps": ("wifi_halow", 2_000_000.0),
 }
 
+_FROM_CFG: Any = object()
+
 
 def _assign_client_tiers(
     num_clients: int,
@@ -131,14 +133,29 @@ def run_fl_experiment(
     run_dir: Path,
     alpha: float | None = None,
     radio_speed: str = "500kbps",
-    lr: float = 0.05,
+    lr: float | None = None,
     target_score: float | None = None,
-    sufficient_contraction_delta: float | None = 0.90,
+    sufficient_contraction_delta: float | None = _FROM_CFG,
 ) -> dict[str, Any]:
     """Execute one complete Spec v3.0 FL run and write all required artifacts."""
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+    fed_cfg = cfg["federated"]
+    comp_cfg = cfg["compression"]
+    resolved_lr = (
+        float(lr)
+        if lr is not None
+        else float(fed_cfg.get("dataset_lr", {}).get(bundle.name, 0.05))
+    )
+    if sufficient_contraction_delta is _FROM_CFG:
+        raw_suff = comp_cfg.get("sufficient_contraction_delta", 0.85)
+        resolved_suff: float | None = None if raw_suff is None else float(raw_suff)
+    else:
+        resolved_suff = (
+            None if sufficient_contraction_delta is None else float(sufficient_contraction_delta)
+        )
 
     run_dir.mkdir(parents=True, exist_ok=True)
     with (run_dir / "config_resolved.yaml").open("w", encoding="utf-8") as fh:
@@ -150,8 +167,8 @@ def run_fl_experiment(
                 "seed": seed,
                 "alpha": alpha,
                 "radio_speed": radio_speed,
-                "lr": lr,
-                "sufficient_contraction_delta": sufficient_contraction_delta,
+                "lr": resolved_lr,
+                "sufficient_contraction_delta": resolved_suff,
                 "device": str(device),
                 "cfg": cfg,
             },
@@ -181,8 +198,6 @@ def run_fl_experiment(
     profile_key, median_bps = RADIO_SPEED_KEYS[radio_speed]
     access_delay_s = float(cfg["radio_profiles"][profile_key]["access_delay_s"])
 
-    fed_cfg = cfg["federated"]
-    comp_cfg = cfg["compression"]
     server_rounds = int(fed_cfg["server_rounds"])
     local_steps = int(fed_cfg["local_steps_S"])
     batch_size = int(fed_cfg["batch_size"])
@@ -206,7 +221,7 @@ def run_fl_experiment(
     controller = JointCompressionController(
         bit_set=comp_cfg["bit_set"],
         delta_min=float(comp_cfg["delta_min"]),
-        sufficient_contraction_delta=sufficient_contraction_delta,
+        sufficient_contraction_delta=resolved_suff,
         clipping_percentile=float(comp_cfg["clipping_percentile"]),
         staleness_decay=float(comp_cfg["residual_staleness_decay"]),
         residual_norm_cap_multiplier=float(comp_cfg["residual_norm_cap_multiplier"]),
@@ -220,6 +235,7 @@ def run_fl_experiment(
     total_samples_seen = 0
     deadline_misses = 0
     guard_triggers = 0
+    bit_counts = {2: 0, 4: 0, 8: 0, 0: 0}
     ctrl_times_ms: list[float] = []
     sim_energies_j: list[float] = []
 
@@ -257,7 +273,7 @@ def run_fl_experiment(
                     y_client_t=clients_y_t[cid],
                     local_steps=local_steps,
                     batch_size=batch_size,
-                    lr=lr,
+                    lr=resolved_lr,
                     momentum=local_momentum,
                     weight_decay=weight_decay,
                     rng=rng,
@@ -366,12 +382,17 @@ def run_fl_experiment(
                 if missed:
                     deadline_misses += 1
                     round_misses += 1
+                    bit_counts[0] += 1
+                elif used_b in (2, 4, 8):
+                    bit_counts[used_b] += 1
                 round_bytes += sim_bytes
 
                 if valid_update:
                     if method == "scaffold":
                         # Only update client control variate on active valid updates (Spec v3.0)
-                        c_new = c_clients[cid] - c_global + delta_flat / max(1e-8, local_steps * lr)
+                        c_new = (
+                            c_clients[cid] - c_global + delta_flat / max(1e-8, local_steps * resolved_lr)
+                        )
                         c_global = c_global + (c_new - c_clients[cid]) / num_clients
                         c_clients[cid] = c_new
                     split_tensors = list(torch.split(send_flat, param_numels))
@@ -452,6 +473,7 @@ def run_fl_experiment(
             "best_score": max(ema_history) if ema_history else 0.0,
         }
 
+    total_cnt = max(1, total_samples_seen)
     summary = {
         **censor_info,
         "dataset": bundle.name,
@@ -459,11 +481,17 @@ def run_fl_experiment(
         "method": method,
         "seed": seed,
         "alpha": alpha,
+        "radio_speed": radio_speed,
+        "lr": resolved_lr,
         "final_val_score": ema_history[-1] if ema_history else 0.0,
         "final_test_score": test_score,
         "total_sim_bytes": cum_bytes,
-        "deadline_miss_rate": deadline_misses / max(1, total_samples_seen),
-        "guard_trigger_rate": guard_triggers / max(1, total_samples_seen),
+        "deadline_miss_rate": deadline_misses / total_cnt,
+        "guard_trigger_rate": guard_triggers / total_cnt,
+        "bit_2_pct": 100.0 * bit_counts[2] / total_cnt,
+        "bit_4_pct": 100.0 * bit_counts[4] / total_cnt,
+        "bit_8_pct": 100.0 * bit_counts[8] / total_cnt,
+        "no_update_pct": 100.0 * bit_counts[0] / total_cnt,
         "median_host_ctrl_ms": statistics.median(ctrl_times_ms) if ctrl_times_ms else 0.0,
         "mean_sim_energy_j": (sum(sim_energies_j) / len(sim_energies_j)) if sim_energies_j else 0.0,
     }

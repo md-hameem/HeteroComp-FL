@@ -57,6 +57,21 @@ class TestKaggleRuntime(unittest.TestCase):
         self.assertTrue(set(shard0).isdisjoint(set(shard1)))
         self.assertEqual(set(shard0) | set(shard1), set(jobs))
 
+    def test_multi_radio_sweep_isolates_run_dirs(self) -> None:
+        jobs = build_sweep_jobs(
+            tracks=["track_a"],
+            datasets=["uci_har"],
+            methods=["heterocomp"],
+            seeds=[13],
+            radio_speeds=["500kbps", "100kbps"],
+        )
+        self.assertEqual(len(jobs), 2)
+        dir_500 = jobs[0].run_dir("/tmp/runs")
+        dir_100 = jobs[1].run_dir("/tmp/runs")
+        self.assertNotEqual(dir_500, dir_100)
+        self.assertIn("500kbps", dir_500.parts)
+        self.assertIn("100kbps", dir_100.parts)
+
     def test_auto_resume_detects_valid_summary(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             run_dir = Path(tmp) / "run1"

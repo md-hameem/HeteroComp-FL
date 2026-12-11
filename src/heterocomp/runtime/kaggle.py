@@ -19,11 +19,13 @@ class SweepJob:
     method: str
     seed: int
     alpha: float | None = None
+    radio_speed: str | None = None
 
     def run_dir(self, run_root: str | Path) -> Path:
         """Return canonical Spec v3.0 run directory path."""
         track_dir = f"{self.track}_alpha{self.alpha}" if self.alpha is not None else self.track
-        return Path(run_root) / track_dir / self.dataset / self.method / f"seed_{self.seed}"
+        base = Path(run_root) / self.radio_speed if self.radio_speed is not None else Path(run_root)
+        return base / track_dir / self.dataset / self.method / f"seed_{self.seed}"
 
 
 class TimeBudgetGuard:
@@ -67,24 +69,28 @@ def build_sweep_jobs(
     methods: Sequence[str],
     seeds: Sequence[int],
     track_b_alphas: Sequence[float] = (0.1, 0.5),
+    radio_speeds: Sequence[str | None] | None = None,
 ) -> list[SweepJob]:
     """Generate deterministic ordered list of sweep jobs."""
+    speeds: list[str | None] = list(radio_speeds) if radio_speeds is not None else [None]
     jobs: list[SweepJob] = []
-    for track in tracks:
-        alphas: list[float | None] = list(track_b_alphas) if track == "track_b" else [None]
-        for alpha in alphas:
-            for dataset in datasets:
-                for method in methods:
-                    for seed in seeds:
-                        jobs.append(
-                            SweepJob(
-                                track=track,
-                                dataset=dataset,
-                                method=method,
-                                seed=int(seed),
-                                alpha=alpha,
+    for speed in speeds:
+        for track in tracks:
+            alphas: list[float | None] = list(track_b_alphas) if track == "track_b" else [None]
+            for alpha in alphas:
+                for dataset in datasets:
+                    for method in methods:
+                        for seed in seeds:
+                            jobs.append(
+                                SweepJob(
+                                    track=track,
+                                    dataset=dataset,
+                                    method=method,
+                                    seed=int(seed),
+                                    alpha=alpha,
+                                    radio_speed=speed,
+                                )
                             )
-                        )
     return jobs
 
 

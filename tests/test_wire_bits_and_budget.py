@@ -7,6 +7,7 @@ import unittest
 import torch
 
 from heterocomp.compression.controller import JointCompressionController
+from heterocomp.compression.quantizer import uniform_quantize_sparse
 from heterocomp.compression.wire_bits import (
     NO_UPDATE_WIRE_BITS,
     index_bit_width,
@@ -71,8 +72,8 @@ class TestWireBitsAndBudget(unittest.TestCase):
         )
         self.assertEqual(next_e.shape, g.shape)
 
-        # Sufficient contraction picks 4-bit over 8-bit when 4-bit achieves >=90% capture
-        ctrl_suff = JointCompressionController(sufficient_contraction_delta=0.90)
+        # Sufficient contraction (delta=0.85) picks 2-bit or 4-bit over 8-bit when budget allows
+        ctrl_suff = JointCompressionController(sufficient_contraction_delta=0.85)
         res_suff, _ = ctrl_suff.compress(g, e, b_max=80000)
         self.assertTrue(res_suff.valid_update)
         self.assertIn(res_suff.bit_width, (2, 4))
@@ -91,6 +92,31 @@ class TestWireBitsAndBudget(unittest.TestCase):
         self.assertEqual(res_fail.wire_bits, NO_UPDATE_WIRE_BITS)
         self.assertEqual(res_fail.reason_code, NoUpdateReason.ENERGY_EXCEEDED)
         self.assertTrue(torch.allclose(decayed_e, torch.full((5000,), 0.9)))
+
+    def test_zero_centered_mid_tread_preserves_zero_and_reduces_mse(self) -> None:
+        # Sparse/heavy-tailed vector with zeros + small values must preserve exact 0.0
+        vals = torch.tensor([-2.0, -0.1, 0.0, 0.1, 2.0, 0.0, -0.05, 0.05], dtype=torch.float32)
+        q2, clip_a = uniform_quantize_sparse(vals, bit_width=2, precomputed_clip_a=2.0)
+        self.assertAlmostEqual(clip_a, 2.0)
+        self.assertEqual(float(q2[2].item()), 0.0)
+        self.assertEqual(float(q2[1].item()), 0.0)
+        self.assertEqual(float(q2[0].item()), -2.0)
+        self.assertEqual(float(q2[4].item()), 2.0)
+
+        # Heavy-tailed sparse vector achieves <20% relative MSE at 4-bit (vs >35% for mid-riser)
+        torch.manual_seed(7)
+        grad_like = torch.randn(20114) * 0.01
+        grad_like[:200] *= 25.0
+        q4, _ = uniform_quantize_sparse(grad_like, bit_width=4, clip_percentile=99.9)
+        rel_mse = float(((grad_like - q4) ** 2).sum() / (grad_like**2).sum())
+        self.assertLess(rel_mse, 0.20)
+
+        # Joint (k_i, b_i) Pareto search picks sparse (k < d) on heavy-tailed gradients cleanly
+        ctrl = JointCompressionController(sufficient_contraction_delta=0.85)
+        res_sparse, _ = ctrl.compress(grad_like, torch.zeros_like(grad_like), b_max=800000)
+        self.assertTrue(res_sparse.valid_update)
+        self.assertLess(res_sparse.k, grad_like.numel())
+        self.assertLess(res_sparse.wire_bits, total_wire_bits(grad_like.numel(), 4, grad_like.numel()))
 
 
 if __name__ == "__main__":

@@ -5,6 +5,9 @@ from __future__ import annotations
 import unittest
 from pathlib import Path
 
+import torch
+from torch import nn
+
 from heterocomp.baselines import list_baselines
 from heterocomp.config import load_config
 from heterocomp.data.splits import inspect_edge_iiot_ordering
@@ -21,6 +24,9 @@ class TestConfigAndContracts(unittest.TestCase):
         self.assertEqual(cfg["seeds"], [13, 29, 47, 71, 101])
         self.assertEqual(cfg["compression"]["bit_set"], [2, 4, 8])
         self.assertAlmostEqual(cfg["compression"]["delta_min"], 0.05)
+        self.assertAlmostEqual(cfg["compression"]["sufficient_contraction_delta"], 0.85)
+        for ds in ("uci_har", "wisdm", "edge_iiot"):
+            self.assertIn(cfg["federated"]["dataset_lr"][ds], cfg["federated"]["lr_grid"])
 
     def test_step0_config_extends_base(self) -> None:
         cfg = load_config(REPO_ROOT / "configs" / "step0_sanity.yaml")
@@ -29,9 +35,15 @@ class TestConfigAndContracts(unittest.TestCase):
         self.assertEqual(cfg["compression"]["bit_set"], [2, 4, 8])
 
     def test_all_models_under_25k_params(self) -> None:
+        shapes = {"uci_har": (2, 561), "wisdm": (2, 6, 200), "edge_iiot": (2, 61)}
+        num_classes = {"uci_har": 6, "wisdm": 18, "edge_iiot": 15}
         for ds in ("uci_har", "wisdm", "edge_iiot"):
             model = build_model(ds)
             self.assertLessEqual(count_parameters(model), 25000)
+            out = model(torch.randn(*shapes[ds]))
+            self.assertEqual(tuple(out.shape), (2, num_classes[ds]))
+            if ds in ("uci_har", "wisdm"):
+                self.assertTrue(any(isinstance(m, nn.GroupNorm) for m in model.modules()))
 
     def test_all_seven_baselines_registered(self) -> None:
         self.assertEqual(
