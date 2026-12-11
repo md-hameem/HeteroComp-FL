@@ -125,6 +125,7 @@ class JointCompressionController:
         )
         tail_frac = max(0.0, 1.0 - self.clipping_percentile / 100.0)
         b_min = self.bit_set[0]
+        work_buf = np.empty(k_top, dtype=np.float32)
 
         best: tuple[float, int, int, np.ndarray, np.ndarray, float, float | None, bool] | None = None
         suff_best: (
@@ -148,63 +149,84 @@ class JointCompressionController:
                 nth = max(1, int(tail_frac * k_cand))
                 clip_a = float(np.partition(abs_k, -nth)[-nth])
 
+            work = work_buf[:k_cand]
             for b in self.bit_set:
                 if k_cand > k_caps[b]:
                     continue
-                if clip_a <= 1e-12:
-                    q_vals = np.zeros_like(vals_k)
-                    eff_clip_a = 0.0
-                else:
-                    q_vals = _quantize_numpy(vals_k, b, clip_a)
-                    eff_clip_a = clip_a
-
-                diff_k = vals_k - q_vals
-                mse = trunc_mse + float(np.dot(diff_k, diff_k))
                 alpha_guard: float | None = None
                 guard_triggered = False
+                if clip_a <= 1e-12:
+                    q_vals_opt: np.ndarray | None = None
+                    eff_clip_a = 0.0
+                    mse = trunc_mse + float(np.dot(vals_k, vals_k))
+                else:
+                    eff_clip_a = clip_a
+                    half_levels = float((1 << (b - 1)) - 1)
+                    inv_step = half_levels / clip_a
+                    step = clip_a / half_levels
+                    np.clip(vals_k, -clip_a, clip_a, out=work)
+                    work *= inv_step
+                    np.rint(work, out=work)
+                    work *= step
+                    work -= vals_k  # work == (q_vals - vals_k)
+                    mse = trunc_mse + float(np.dot(work, work))
+                    q_vals_opt = None
 
                 if mse > max_allowed_mse:
-                    denom = float(np.dot(q_vals, q_vals)) + self.eps
-                    raw_alpha = float(np.dot(vals_k, q_vals)) / denom
+                    q_cur = (
+                        np.zeros_like(vals_k)
+                        if q_vals_opt is None and clip_a <= 1e-12
+                        else (work + vals_k)
+                    )
+                    denom = float(np.dot(q_cur, q_cur)) + self.eps
+                    raw_alpha = float(np.dot(vals_k, q_cur)) / denom
                     alpha_guard = max(0.0, min(1.0, raw_alpha))
-                    q_vals = np.float32(alpha_guard) * q_vals
-                    diff_k = vals_k - q_vals
-                    mse = trunc_mse + float(np.dot(diff_k, diff_k))
+                    q_cur *= np.float32(alpha_guard)
+                    np.subtract(q_cur, vals_k, out=work)
+                    mse = trunc_mse + float(np.dot(work, work))
+                    q_vals_opt = q_cur
                     guard_triggered = True
 
                 if mse <= max_allowed_mse:
                     w_bits = total_wire_bits(k_cand, b, d, guard_triggered=guard_triggered)
-                    if (
-                        suff_mse is not None
-                        and mse <= suff_mse
-                        and (
-                            suff_best is None
-                            or w_bits < suff_best[0]
-                            or (w_bits == suff_best[0] and mse < suff_best[1])
-                        )
-                    ):
-                        suff_best = (
-                            w_bits,
-                            mse,
-                            k_cand,
-                            b,
-                            idx_k,
-                            q_vals,
-                            eff_clip_a,
-                            alpha_guard,
-                            guard_triggered,
-                        )
-                    if best is None or mse < best[0]:
-                        best = (
-                            mse,
-                            k_cand,
-                            b,
-                            idx_k,
-                            q_vals,
-                            eff_clip_a,
-                            alpha_guard,
-                            guard_triggered,
-                        )
+                    hit_suff = suff_mse is not None and mse <= suff_mse
+                    need_suff = hit_suff and (
+                        suff_best is None
+                        or w_bits < suff_best[0]
+                        or (w_bits == suff_best[0] and mse < suff_best[1])
+                    )
+                    need_best = suff_best is None and (best is None or mse < best[0])
+                    if need_suff or need_best:
+                        if q_vals_opt is None:
+                            q_vals_opt = (
+                                np.zeros_like(vals_k) if eff_clip_a == 0.0 else (work + vals_k)
+                            )
+                        if need_suff:
+                            suff_best = (
+                                w_bits,
+                                mse,
+                                k_cand,
+                                b,
+                                idx_k,
+                                q_vals_opt,
+                                eff_clip_a,
+                                alpha_guard,
+                                guard_triggered,
+                            )
+                        if need_best:
+                            best = (
+                                mse,
+                                k_cand,
+                                b,
+                                idx_k,
+                                q_vals_opt,
+                                eff_clip_a,
+                                alpha_guard,
+                                guard_triggered,
+                            )
+                    # Larger b at the same k_cand only increases wire_bits; exit once suff_mse holds
+                    if hit_suff:
+                        break
 
         topk_ms = 0.0
         if self.sufficient_contraction_delta is not None:

@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+
+import torch
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 SRC_DIR = ROOT_DIR / "src"
@@ -150,6 +153,9 @@ def main() -> None:
     args = parser.parse_args()
 
     cfg = load_config(args.config)
+    if args.num_shards > 1:
+        per_shard_threads = max(1, (os.cpu_count() or 2) // args.num_shards)
+        torch.set_num_threads(per_shard_threads)
     runtime_cfg = cfg.get("runtime", {})
     datasets = args.datasets or list(cfg["datasets"].keys())
     methods = args.methods or ["heterocomp", *list_baselines()]
