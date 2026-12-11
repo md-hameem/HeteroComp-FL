@@ -27,9 +27,16 @@ data/
 
 ## 3. Pre-Flight Verification
 
-After placing the datasets in `./data/`, run:
+After placing the datasets in `./data/` (or mounting them on Kaggle under `/kaggle/input/<your-dataset-slug>`), run:
 
 ```bash
+# Local:
 python -m heterocomp.data.inspect_datasets --config configs/base.yaml
 python scripts/run_step0.py --config configs/step0_sanity.yaml
+
+# Kaggle (set HETEROCOMP_DATA_ROOT if slug != heterocomp-fl-datasets):
+export HETEROCOMP_DATA_ROOT=/kaggle/input/heterocomp-fl-datasets
+python scripts/run_step0.py --config configs/kaggle.yaml
 ```
+
+> **Kaggle Tip:** Run dataset inspection and split generation on a **CPU** Kaggle notebook (or locally) before switching to `GPU T4 x2` so weekly GPU hours are reserved for training sweeps.

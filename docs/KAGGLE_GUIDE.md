@@ -1,0 +1,72 @@
+# Running HeteroComp-FL on Kaggle (`GPU T4 x2`)
+
+This guide covers end-to-end execution of **HeteroComp-FL (Spec v3.0)** on Kaggle's free **GPU T4 x2** notebooks (2 × 16 GB VRAM, 4 vCPU cores, ~29–30 GB RAM, 20 GB persistent `/kaggle/working`, 12-hour session limit, ~30h/week GPU quota).
+
+> **Important:** Kaggle handles all simulation sweeps, baselines, and ablations. The physical edge SBC latency/memory benchmark (`scripts/profile_sbc.py`) must still be run once on an actual edge device (Raspberry Pi Zero 2 W or Jetson).
+
+---
+
+## 1. Prepare Datasets Without Wasting GPU Quota
+
+1. **Phone-verify your Kaggle account** (required to enable GPU T4 x2).
+2. Download **UCI-HAR**, **WISDM v2.0**, and **Edge-IIoTset** (see [`data/README.md`](../data/README.md)) and upload them as a private Kaggle Dataset (e.g., `heterocomp-fl-datasets`) with subfolders:
+   ```text
+   heterocomp-fl-datasets/
+   ├── uci_har/
+   ├── wisdm/
+   └── edge_iiot/
+   ```
+3. Run data inspection and split generation on a **CPU notebook** (Accelerator: `None`) or locally—never spend weekly T4 hours on CSV parsing.
+
+---
+
+## 2. Import & Configure `notebooks/kaggle_runner.ipynb`
+
+1. In Kaggle, click **Create → New Notebook → File → Import Notebook → GitHub** and import:
+   - Repo: `https://github.com/md-hameem/HeteroComp-FL`
+   - Notebook path: `notebooks/kaggle_runner.ipynb`
+2. In the right sidebar:
+   - **Accelerator:** `GPU T4 x2`
+   - **Internet:** `On` (required to clone the repo and install `flwr==1.45.0`)
+   - **Input:** Add your `heterocomp-fl-datasets` dataset.
+3. If your Kaggle dataset slug differs from `heterocomp-fl-datasets`, set `HETEROCOMP_DATA_ROOT` (no edits to `configs/base.yaml` or `configs/kaggle.yaml` needed):
+   ```python
+   os.environ["HETEROCOMP_DATA_ROOT"] = "/kaggle/input/<your-dataset-slug>"
+   ```
+
+---
+
+## 3. Fast Environment Bootstrap
+
+Kaggle already includes PyTorch, NumPy, SciPy, Pandas, Scikit-Learn, and Matplotlib. Run `scripts/kaggle_setup.py` to install **only** `flwr==1.45.0` and `heterocomp-fl` in editable mode, plus print GPU/RAM/disk diagnostics:
+
+```bash
+python scripts/kaggle_setup.py --config configs/kaggle.yaml --install-deps
+python scripts/run_step0.py --config configs/kaggle.yaml
+```
+
+---
+
+## 4. Dual-T4 Sharding, Auto-Resume & 12-Hour Safety
+
+Kaggle T4 x2 provides **2 independent T4 GPUs** and **4 vCPUs** with a **12-hour** hard session cutoff and a **20-minute** interactive idle timeout:
+
+- **Always use "Save & Run All (Commit)"** for multi-hour sweeps (do not leave interactive tabs idle).
+- **Shard across both T4 GPUs:** Run two parallel workers pinned to `cuda:0` and `cuda:1` (keeping `max_workers <= 4`):
+  ```bash
+  CUDA_VISIBLE_DEVICES=0 python scripts/run_kaggle_sweep.py --config configs/kaggle.yaml --shard-index 0 --num-shards 2 &
+  CUDA_VISIBLE_DEVICES=1 python scripts/run_kaggle_sweep.py --config configs/kaggle.yaml --shard-index 1 --num-shards 2 &
+  wait
+  ```
+- **Session Budget Guard (`11.5h`):** `TimeBudgetGuard` stops launching new runs 30 minutes before Kaggle's 12-hour termination so `/kaggle/working/runs` is saved cleanly.
+- **Auto-Resume:** Re-running the same commit skips any `(track, dataset, method, seed)` run that already has a valid `summary.json`. Attach the previous notebook's output as an Input dataset or copy prior `runs/` into `/kaggle/working/runs/` to continue across sessions.
+
+---
+
+## 5. Preserving Results Across Sessions
+
+Before the notebook finishes, archive `/kaggle/working/runs`:
+```bash
+tar -czf /kaggle/working/heterocomp_runs.tar.gz -C /kaggle/working runs
+```
+Download `heterocomp_runs.tar.gz` from the Kaggle **Output** tab (or convert the notebook output into a versioned Kaggle Dataset) and analyze/plot locally under gitignored `runs/`.

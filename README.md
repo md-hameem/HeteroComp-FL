@@ -55,23 +55,30 @@ flowchart LR
 HeteroComp-FL/
 ├── configs/
 │   ├── base.yaml                 # Frozen Spec v3.0 configuration (single source of truth)
+│   ├── kaggle.yaml               # Kaggle T4 x2 paths, 4-worker cap, & 11.5h session guard
 │   ├── step0_sanity.yaml         # 50-round 1-seed pre-flight sanity check override
 │   └── ablations/                # Override configs for ablation studies
 ├── data/                         # Dataset preparation guide (raw files gitignored)
 ├── docs/
+│   ├── KAGGLE_GUIDE.md           # Step-by-step Kaggle T4 x2 sharding & auto-resume guide
 │   ├── LITERATURE_EVIDENCE_REVIEW.md # 122-paper corpus audit, SOTA matrix, & locked gaps
 │   ├── REPRODUCIBILITY.md        # IEEE Artifact Evaluation & protocol guarantees
 │   ├── TEAM_WORKFLOW.md          # Contributor track division & shared interfaces
 │   └── specs/                    # Full Spec v3.0 mathematical & experimental blueprint
 ├── experiments/                  # Runbook & right-censoring log conventions
+├── notebooks/
+│   └── kaggle_runner.ipynb       # Official Kaggle GPU T4 x2 notebook template
 ├── paper/                        # IEEEtran 8-page LaTeX manuscript & BibTeX
 ├── scripts/
+│   ├── kaggle_setup.py           # Kaggle environment bootstrapper & T4 diagnostics
+│   ├── run_kaggle_sweep.py       # Dual-T4 sharded sweep runner with auto-resume
 │   ├── run_step0.py              # Step 0 model-budget & dataset pre-flight verifier
 │   ├── profile_sbc.py            # Physical edge SBC latency benchmark harness
 │   └── dev.ps1                   # Windows PowerShell helper
 ├── src/heterocomp/
-│   ├── config.py                 # YAML loader + Spec v3.0 invariant validator
+│   ├── config.py                 # YAML loader + env overrides + Spec v3.0 validator
 │   ├── types.py                  # Shared typed dataclasses across modules
+│   ├── runtime/                  # Kaggle T4 x2 job sharding, auto-resume, & time guard
 │   ├── systems/                  # Hardware tiers, radio fading, exact B_max solver
 │   ├── fl/                       # Flower 1.45.0 ClientApp / ServerApp components
 │   ├── compression/              # Wire-bit accounting, quantizer, joint controller
@@ -120,6 +127,20 @@ ruff check src tests scripts
 mypy src
 pytest -q
 ```
+
+### Cloud Execution on Kaggle (`GPU T4 x2`)
+
+Full multi-seed simulation sweeps are configured to run on Kaggle's free **GPU T4 x2** environment (`configs/kaggle.yaml`, `2 × 16 GB VRAM`, `4 vCPUs`, `~29–30 GB RAM`, `12h` commit limit) with dual-GPU sharding, `11.5h` session timeout protection, and automatic resume via `summary.json`:
+
+1. Import [`notebooks/kaggle_runner.ipynb`](notebooks/kaggle_runner.ipynb) directly from GitHub into Kaggle (**Accelerator: GPU T4 x2**, **Internet: On**).
+2. Attach your dataset bundle under `/kaggle/input/<slug>` (or set `HETEROCOMP_DATA_ROOT`).
+3. Bootstrap `flwr==1.45.0` and run Step 0 + sharded sweep preview:
+   ```bash
+   python scripts/kaggle_setup.py --config configs/kaggle.yaml --install-deps
+   python scripts/run_step0.py --config configs/kaggle.yaml
+   CUDA_VISIBLE_DEVICES=0 python scripts/run_kaggle_sweep.py --config configs/kaggle.yaml --shard-index 0 --num-shards 2 --dry-run
+   ```
+4. Follow the full quota, sharding, and cross-session archiving workflow in [`docs/KAGGLE_GUIDE.md`](docs/KAGGLE_GUIDE.md). Note that physical SBC profiling (`scripts/profile_sbc.py`) still runs separately on real edge hardware (Raspberry Pi Zero 2 W / Jetson).
 
 ---
 

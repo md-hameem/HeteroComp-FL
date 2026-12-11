@@ -54,6 +54,6 @@ If a track needs to change a field in `types.py` or `configs/base.yaml`, open a 
 2. **Gate 1 (6 Pilot Pass/Fail Gates — Week 2):**
    - $\ge 10\%$ byte reduction or $\ge 2\text{ pp}$ miss-rate drop; beats no-EF ablation; controller $<1\text{ ms}$; contraction guard triggers $<5\%$; 3-seed variance $<2\text{ pp}$; baseline deadline misses calibrated to $15\%\text{–}35\%$.
 3. **Gate 2 (Full 5-Seed Sweeps & Physical SBC Benchmark — Weeks 3–5):**
-   - Track A + Track B across all 3 datasets, 7 baselines, and ablations; real Pi Zero 2 W / Jetson profiling table.
+   - Run Track A + Track B sweeps on Kaggle `GPU T4 x2` (`configs/kaggle.yaml`, `notebooks/kaggle_runner.ipynb`, dual-GPU sharding via `scripts/run_kaggle_sweep.py`) across all 3 datasets, baselines, and ablations; collect real Pi Zero 2 W / Jetson profiling table (`scripts/profile_sbc.py`).
 4. **Gate 3 (8-Page IEEE IoT-J Manuscript Freeze — Weeks 6–8):**
    - Strict 8-page two-column IEEEtran PDF, $\le 30$ references, right-censored tables verified against `runs/` logs.

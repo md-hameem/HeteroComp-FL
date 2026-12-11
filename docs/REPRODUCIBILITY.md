@@ -35,3 +35,6 @@ python scripts/profile_sbc.py --dim 20114 --b-max 40000 --iters 50
 Per [`docs/LITERATURE_EVIDENCE_REVIEW.md`](LITERATURE_EVIDENCE_REVIEW.md):
 - All compression baselines include error feedback (so gains are not driven artificially by EF alone) and match HeteroComp-FL's average uploaded bytes within $\pm 2\%$.
 - To guard against confirmation bias on `G001`, experiments explicitly test `Top-k + fixed 4-bit + EF`, `FedSparQ`, `FedAdaptQ`, `FL-CATE`, and `adaMC` under identical $(T_{\max}, E_{\max,i})$ constraints across `UCI-HAR`, `WISDM-P`, and `Edge-IIoTset`.
+
+## 7. Cloud Execution Environment (Kaggle `GPU T4 x2`)
+Simulation sweeps executed on Kaggle inherit all Spec v3.0 invariants via [`configs/kaggle.yaml`](../configs/kaggle.yaml) (overriding only directory paths and runtime worker/session caps: `max_workers: 4`, `session_budget_hours: 11.5`, `auto_resume: true`). Dual-GPU sharding (`shard_jobs`) and `TimeBudgetGuard` ensure deterministic, non-overlapping coverage across `CUDA_VISIBLE_DEVICES=0` and `1` without modifying seeds or hyperparameters. See [`docs/KAGGLE_GUIDE.md`](KAGGLE_GUIDE.md).
