@@ -2,11 +2,19 @@
 
 from __future__ import annotations
 
+import os
 from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
 import yaml
+
+ENV_PATH_OVERRIDES = {
+    "HETEROCOMP_DATA_ROOT": "data_root",
+    "HETEROCOMP_SPLIT_ROOT": "split_root",
+    "HETEROCOMP_RUN_ROOT": "run_root",
+    "HETEROCOMP_CHECKPOINT_ROOT": "checkpoint_root",
+}
 
 
 def _deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
@@ -17,6 +25,16 @@ def _deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any
         else:
             merged[key] = deepcopy(value)
     return merged
+
+
+def apply_env_overrides(cfg: dict[str, Any]) -> dict[str, Any]:
+    """Apply optional HETEROCOMP_* environment overrides to cfg['paths']."""
+    paths = cfg.setdefault("paths", {})
+    for env_key, cfg_key in ENV_PATH_OVERRIDES.items():
+        val = os.environ.get(env_key)
+        if val:
+            paths[cfg_key] = val
+    return cfg
 
 
 def load_config(path: str | Path) -> dict[str, Any]:
@@ -32,6 +50,7 @@ def load_config(path: str | Path) -> dict[str, Any]:
     else:
         cfg = raw
 
+    apply_env_overrides(cfg)
     validate_spec_v3(cfg)
     return cfg
 

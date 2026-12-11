@@ -16,6 +16,8 @@ env/
 .ruff_cache/
 .coverage
 htmlcov/
+.ipynb_checkpoints/
+*/.ipynb_checkpoints/
 
 # Local Experiment Artifacts (Spec v3.0 paths)
 data/*

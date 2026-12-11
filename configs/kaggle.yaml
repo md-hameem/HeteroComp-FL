@@ -1,0 +1,17 @@
+# HeteroComp-FL Kaggle T4 x2 Configuration
+# Inherits all Spec v3.0 algorithms, models, seeds, and budgets from base.yaml.
+# Only paths and Kaggle runtime limits are overridden here.
+extends: base.yaml
+
+paths:
+  data_root: /kaggle/input/heterocomp-fl-datasets
+  split_root: /kaggle/working/splits
+  run_root: /kaggle/working/runs
+  checkpoint_root: /kaggle/working/checkpoints
+
+runtime:
+  platform: kaggle
+  max_workers: 4
+  num_gpus: 2
+  session_budget_hours: 11.5
+  auto_resume: true
