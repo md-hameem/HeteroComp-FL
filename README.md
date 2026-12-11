@@ -61,14 +61,14 @@ HeteroComp-FL/
 │   └── ablations/                # Override configs for ablation studies
 ├── data/                         # Dataset preparation guide (raw files gitignored)
 ├── docs/
-│   ├── figures/                  # Tracked Pilot v2 paper-style PNG plots (9 figures)
+│   ├── figures/                  # Tracked Pilot v3 paper-style PNG plots (15 figures)
 │   ├── KAGGLE_GUIDE.md           # Step-by-step Kaggle T4 x2 sharding & auto-resume guide
 │   ├── LITERATURE_EVIDENCE_REVIEW.md # 122-paper corpus audit, SOTA matrix, & locked gaps
 │   ├── REPRODUCIBILITY.md        # IEEE Artifact Evaluation & protocol guarantees
 │   ├── RESEARCH_LOG.md           # Full chronological research log, findings, & diagnostics
 │   ├── TEAM_WORKFLOW.md          # Contributor track division & shared interfaces
 │   └── specs/                    # Full Spec v3.0 mathematical & experimental blueprint
-├── experiments/                  # Runbook, censoring logs, & Pilot v1/v2 reports
+├── experiments/                  # Runbook, censoring logs, & Pilot v1–v3 reports
 ├── notebooks/
 │   ├── kaggle_runner.ipynb       # Official Kaggle GPU T4 x2 notebook template
 │   └── archive/                  # Executed Kaggle pilot notebooks preserved for audit
@@ -154,8 +154,8 @@ All evaluations use public **CC BY 4.0** benchmarks with strictly train-only nor
 
 | Dataset | Task & Metric | Model ($\le 25\text{k}$ Params) | Track A (Natural) | Track B (Dirichlet $\alpha \in \{0.1, 0.5\}$) |
 | :--- | :--- | :--- | :---: | :---: |
-| **UCI-HAR** | 6-class HAR (Accuracy) | 2-block 1D-CNN (`18,918` params) | 21 train / 4 val / 5 test subjects ($K=7$) | $N=100, K=20$ |
-| **WISDM v2.0** (`WISDM-P`) | 18-class HAR (Accuracy, Macro-F1) | 2-block 1D-CNN (`20,114` params) | 35 train / 8 val / 8 test subjects ($K=12$) | $N=100, K=20$ |
+| **UCI-HAR** | 6-class HAR (Accuracy) | GroupNorm 1D-CNN (`19,014` params) | 21 train / 4 val / 5 test subjects ($K=7$) | $N=100, K=20$ |
+| **WISDM v2.0** (`WISDM-P`) | 18-class HAR (Accuracy, Macro-F1) | GroupNorm 1D-CNN (`20,210` params) | 35 train / 8 val / 8 test subjects ($K=12$) | $N=100, K=20$ |
 | **Edge-IIoTset** | 15-class IIoT IDS (Macro-F1) | MLP `61->128->64->15` (`17,167` params) | 10 train / 2 val / 3 test chunks ($K=5$) | $N=100, K=20$ |
 
 ---
@@ -169,11 +169,11 @@ Per our [Reproducibility & Artifact Checklist](docs/REPRODUCIBILITY.md), every r
 
 | Paper Artifact | Description | Verification / Command | Status |
 | :--- | :--- | :--- | :---: |
-| **Contract & Budget Checks** | Wire-bit crossover, $B_i^{\max}$, $\le 25\text{k}$ models, censoring | `pytest -q` | Verified (18/18 tests pass) |
-| **Step 0 Gate** | Dataset schema check & model parameter audit | `python scripts/run_step0.py --config configs/step0_sanity.yaml` | Verified (Kaggle T4 x2 + 50-round FedAvg) |
-| **Physical SBC Benchmark** | Real edge controller + Top-$k$ latency (ms) | `python scripts/profile_sbc.py --dim 20114 --iters 50` | CPU verified (`0.425–0.575 ms`); SBC queued |
-| **Pilot Gate & Research Log** | Seed-13 `track_a` (`500kbps`) pilot + Step B fixes | See [`docs/RESEARCH_LOG.md`](docs/RESEARCH_LOG.md) & [`experiments/PILOT_V2_SEED13_REPORT.md`](experiments/PILOT_V2_SEED13_REPORT.md) | Pilot v2 done (`0.00%` miss; Step C quantizer fix next) |
-| **Tables I–IV & Figs. 1–4** | 7-baseline comparison, ablations, miss rate vs. $T_{\max}$ | See [`experiments/README.md`](experiments/README.md) | In progress (full 5-seed queued after Step C) |
+| **Contract & Budget Checks** | Wire-bit crossover, $B_i^{\max}$, $\le 25\text{k}$ models, censoring | `pytest -q` | Verified (20/20 tests pass) |
+| **Step 0 Gate** | Dataset schema check & model parameter audit | `python scripts/run_step0.py --config configs/step0_sanity.yaml` | Verified (`uci_har` 50r FedAvg `0.8135` val / `0.7776` test) |
+| **Physical SBC Benchmark** | Real edge controller + Top-$k$ latency (ms) | `python scripts/profile_sbc.py --dim 20210 --iters 50` | CPU verified (`0.443 ms` grad; `0.609–0.826 ms` SBC); hardware SBC queued |
+| **Pilot Gate & Research Log** | Seed-13 `track_a` (`500kbps` + `100kbps`) + Step C fixes | See [`docs/RESEARCH_LOG.md`](docs/RESEARCH_LOG.md) & [`experiments/PILOT_V3_SEED13_REPORT.md`](experiments/PILOT_V3_SEED13_REPORT.md) | Pilot v3 done (`#1` bytes on 6/6, `0–0.21%` miss; Step D-Prep next) |
+| **Tables I–IV & Figs. 1–4** | 7-baseline comparison, ablations, miss rate vs. $T_{\max}$ | See [`experiments/README.md`](experiments/README.md) | In progress (full 5-seed queued after Step D-Prep) |
 
 ---
 

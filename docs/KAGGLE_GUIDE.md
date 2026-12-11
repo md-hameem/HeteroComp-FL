@@ -69,4 +69,4 @@ Before the notebook finishes, Cell 8 automatically archives `/kaggle/working/run
 ```text
 /kaggle/working/heterocomp_artifacts.tar.gz
 ```
-Download `heterocomp_artifacts.tar.gz` from the Kaggle **Output** tab (or convert the notebook output into a versioned Kaggle Dataset) and analyze/compile figures locally under gitignored `runs/`. For archived Kaggle Pilot v1/v2 artifacts and findings, see [`docs/RESEARCH_LOG.md`](RESEARCH_LOG.md) and [`experiments/PILOT_V2_SEED13_REPORT.md`](../experiments/PILOT_V2_SEED13_REPORT.md).
+Download `heterocomp_artifacts.tar.gz` from the Kaggle **Output** tab (or convert the notebook output into a versioned Kaggle Dataset) and analyze/compile figures locally under gitignored `runs/`. For archived Kaggle Pilot v1–v3 artifacts and findings, see [`docs/RESEARCH_LOG.md`](RESEARCH_LOG.md) and [`experiments/PILOT_V3_SEED13_REPORT.md`](../experiments/PILOT_V3_SEED13_REPORT.md).

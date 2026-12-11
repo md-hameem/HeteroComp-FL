@@ -11,3 +11,4 @@ See [`docs/KAGGLE_GUIDE.md`](../docs/KAGGLE_GUIDE.md) for the complete Kaggle ex
 ## Executed Notebook Archive
 - [`archive/pilot_seed13_executed.ipynb`](archive/pilot_seed13_executed.ipynb): Executed Kaggle Pilot v1 notebook (`track_a`, `seed=13`, pre-Step B baseline/controller diagnostics).
 - [`archive/pilot_v2_seed13_executed.ipynb`](archive/pilot_v2_seed13_executed.ipynb): Executed Kaggle Pilot v2 notebook (`track_a`, `seed=13`, post-Step B with inline 9 figures and telemetry tables).
+- [`archive/pilot_v3_seed13_executed.ipynb`](archive/pilot_v3_seed13_executed.ipynb): Executed Kaggle Pilot v3 notebook (`track_a`, `seed=13`, `500kbps` + `100kbps`, post-Step C with 15 inline figures and 48-run right-censored tables).

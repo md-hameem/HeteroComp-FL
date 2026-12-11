@@ -28,9 +28,9 @@ Radio links model log-normal shadowing + Rayleigh/Rician fading updated every 10
 ## 5. Physical Edge SBC Verification
 Controller + Top-$k$ + quantizer wall-clock latency (ms) and memory footprint are benchmarked directly on edge hardware via:
 ```bash
-python scripts/profile_sbc.py --dim 20114 --b-max 40000 --iters 50
+python scripts/profile_sbc.py --dim 20210 --b-max 40000 --iters 50
 ```
-Baseline host verification measured `0.575 ms` (`b-max 40000`) and `0.425 ms` (`b-max 900000`) on local CPU, and `0.779–0.858 ms` across Kaggle T4 runs (see [`docs/RESEARCH_LOG.md`](RESEARCH_LOG.md)); physical SBC runs remain queued for Gate 2.
+Host single-process verification measured `0.443 ms` on a trained `CNN1DTwoBlock` gradient (`0.609 ms` `b-max 40000` / `0.826 ms` `b-max 800000` Gaussian worst case), and `1.060–1.391 ms` under 2-shard concurrent Kaggle execution in Pilot v3 (see [`docs/RESEARCH_LOG.md`](RESEARCH_LOG.md)); controller vectorization (< `1.0 ms` under dual-shard Kaggle load) and physical SBC runs are queued ahead of Gate 2.
 
 ## 6. Baseline Parity & Falsification Audit (`G001`)
 Per [`docs/LITERATURE_EVIDENCE_REVIEW.md`](LITERATURE_EVIDENCE_REVIEW.md):
