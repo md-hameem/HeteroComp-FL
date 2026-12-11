@@ -49,10 +49,10 @@ If a track needs to change a field in `types.py` or `configs/base.yaml`, open a 
 ## 3. Synchronized Milestone Gates
 
 1. **Gate 0 (Step 0 Sanity — Done):**
-   - Verified `pytest -q` (`20 passed`), $\le 25\text{k}$ models (`19,014` / `20,210` / `17,167`), all 3 dataset downloads/mount loaders, and 50-round 1-seed `FedAvg` sanity checks (`uci_har=0.7776` test / `0.8135` val, `wisdm=0.1952`, `edge_iiot=0.5015`).
-2. **Gate 1 (6 Pilot Pass/Fail Gates — Pilot v3 Verified; Step D-Prep Next):**
-   - Pilot v3 (`seed=13`, `track_a`, `500kbps` + `100kbps`) achieved **`#1` lowest uploaded bytes on 6/6 `(dataset, radio)` settings**, `0.00%–0.21%` misses, `0.00%–0.50%` guard rate, `2/4/8`-bit adaptation, and `+13.1 pp` `UCI-HAR` EMA boost (`0.9314`).
-   - Remaining Step D-Prep: vectorize Kaggle multi-shard controller below `1.0 ms` (`1.060–1.391 ms` in Pilot v3 vs. `0.443 ms` local single-process), inspect `WISDM-P` `0.25–0.29` ceiling, and calibrate `G001` byte-matched baselines ($\pm 2\%$) before Gate 2. See [`docs/RESEARCH_LOG.md`](RESEARCH_LOG.md).
+   - Verified `pytest -q` (`21 passed`), $\le 25\text{k}$ models (`22,302` / `24,302` / `17,167`), all 3 dataset downloads/mount loaders, and 50-round 1-seed `FedAvg` sanity checks.
+2. **Gate 1 (6 Pilot Pass/Fail Gates — Pilot v4 Verified; Ready for Step D):**
+   - Pilot v4 (`seed=13`, `track_a`, `500kbps` + `100kbps`) confirmed **`#1` lowest uploaded bytes on 6/6 settings**, **`#1` `WISDM-P` test accuracy on both radios (`0.2945` / `0.2632`)**, `0.00%–0.29%` deadline misses, `0.00%–0.43%` guard rate, and `< 1.0 ms` dual-shard Kaggle controller on `Edge-IIoTset` (`0.933–0.940 ms`; `1.111–1.249 ms` on `UCI-HAR`/`WISDM` vs. `0.380 ms` local single-process).
+   - `G001` falsification baselines (`topk4_ef`, `fl_cate`, `fedadaptq`) and ablation YAMLs (`no_ef`, `greedy_mse`, `no_staleness_decay`, `snr_threshold`) are ready for Gate 2 sweeps. See [`docs/RESEARCH_LOG.md`](RESEARCH_LOG.md).
 3. **Gate 2 (Full 5-Seed Sweeps & Physical SBC Benchmark — Queued after Gate 1):**
    - Run Track A + Track B sweeps on Kaggle `GPU T4 x2` (`configs/kaggle.yaml`, `notebooks/kaggle_runner.ipynb`, dual-GPU sharding via `scripts/run_kaggle_sweep.py`) across all 3 datasets, baselines, and ablations; collect real Pi Zero 2 W / Jetson profiling table (`scripts/profile_sbc.py`).
 4. **Gate 3 (8-Page IEEE IoT-J Manuscript Freeze — Weeks 6–8):**

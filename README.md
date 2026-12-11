@@ -61,14 +61,14 @@ HeteroComp-FL/
 │   └── ablations/                # Override configs for ablation studies
 ├── data/                         # Dataset preparation guide (raw files gitignored)
 ├── docs/
-│   ├── figures/                  # Tracked Pilot v3 paper-style PNG plots (15 figures)
+│   ├── figures/                  # Tracked Pilot v4 paper-style PNG plots (15 figures)
 │   ├── KAGGLE_GUIDE.md           # Step-by-step Kaggle T4 x2 sharding & auto-resume guide
 │   ├── LITERATURE_EVIDENCE_REVIEW.md # 122-paper corpus audit, SOTA matrix, & locked gaps
 │   ├── REPRODUCIBILITY.md        # IEEE Artifact Evaluation & protocol guarantees
 │   ├── RESEARCH_LOG.md           # Full chronological research log, findings, & diagnostics
 │   ├── TEAM_WORKFLOW.md          # Contributor track division & shared interfaces
 │   └── specs/                    # Full Spec v3.0 mathematical & experimental blueprint
-├── experiments/                  # Runbook, censoring logs, & Pilot v1–v3 reports
+├── experiments/                  # Runbook, censoring logs, & Pilot v1–v4 reports
 ├── notebooks/
 │   ├── kaggle_runner.ipynb       # Official Kaggle GPU T4 x2 notebook template
 │   └── archive/                  # Executed Kaggle pilot notebooks preserved for audit
@@ -169,11 +169,11 @@ Per our [Reproducibility & Artifact Checklist](docs/REPRODUCIBILITY.md), every r
 
 | Paper Artifact | Description | Verification / Command | Status |
 | :--- | :--- | :--- | :---: |
-| **Contract & Budget Checks** | Wire-bit crossover, $B_i^{\max}$, $\le 25\text{k}$ models, censoring | `pytest -q` | Verified (20/20 tests pass) |
-| **Step 0 Gate** | Dataset schema check & model parameter audit | `python scripts/run_step0.py --config configs/step0_sanity.yaml` | Verified (`uci_har` 50r FedAvg `0.8135` val / `0.7776` test) |
-| **Physical SBC Benchmark** | Real edge controller + Top-$k$ latency (ms) | `python scripts/profile_sbc.py --dim 20210 --iters 50` | CPU verified (`0.443 ms` grad; `0.609–0.826 ms` SBC); hardware SBC queued |
-| **Pilot Gate & Research Log** | Seed-13 `track_a` (`500kbps` + `100kbps`) + Step C fixes | See [`docs/RESEARCH_LOG.md`](docs/RESEARCH_LOG.md) & [`experiments/PILOT_V3_SEED13_REPORT.md`](experiments/PILOT_V3_SEED13_REPORT.md) | Pilot v3 done (`#1` bytes on 6/6, `0–0.21%` miss; Step D-Prep next) |
-| **Tables I–IV & Figs. 1–4** | 7-baseline comparison, ablations, miss rate vs. $T_{\max}$ | See [`experiments/README.md`](experiments/README.md) | In progress (full 5-seed queued after Step D-Prep) |
+| **Contract & Budget Checks** | Wire-bit crossover, $B_i^{\max}$, $\le 25\text{k}$ models, censoring | `pytest -q` | Verified (21/21 tests pass) |
+| **Step 0 Gate** | Dataset schema check & model parameter audit | `python scripts/run_step0.py --config configs/step0_sanity.yaml` | Verified (`uci_har` 50r FedAvg `0.6889` val / `0.6763` test) |
+| **Physical SBC Benchmark** | Real edge controller + Top-$k$ latency (ms) | `python scripts/profile_sbc.py --dim 24302 --iters 50` | CPU verified (`0.380 ms` grad; `0.548–0.723 ms` SBC); hardware SBC queued |
+| **Pilot Gate & Research Log** | Seed-13 `track_a` (`500kbps` + `100kbps`) + Step D-Prep | See [`docs/RESEARCH_LOG.md`](docs/RESEARCH_LOG.md) & [`experiments/PILOT_V4_SEED13_REPORT.md`](experiments/PILOT_V4_SEED13_REPORT.md) | Pilot v4 done (`#1` bytes on 6/6, `#1` `WISDM` test, `< 1 ms` Edge-IIoT) |
+| **Tables I–IV & Figs. 1–4** | 7-baseline comparison, ablations, miss rate vs. $T_{\max}$ | See [`experiments/README.md`](experiments/README.md) | Ready for full 5-seed Step D sweep |
 
 ---
 
