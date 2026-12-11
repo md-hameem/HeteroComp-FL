@@ -132,6 +132,8 @@ def main() -> None:
     parser.add_argument("--datasets", nargs="+", default=None)
     parser.add_argument("--methods", nargs="+", default=None)
     parser.add_argument("--seeds", nargs="+", type=int, default=None)
+    parser.add_argument("--alphas", nargs="+", type=float, default=None)
+    parser.add_argument("--run-subroot", default=None, help="Optional subdir under run_root (e.g. ablations/no_ef).")
     parser.add_argument("--shard-index", type=int, default=0)
     parser.add_argument("--num-shards", type=int, default=1)
     parser.add_argument("--max-hours", type=float, default=None)
@@ -156,11 +158,13 @@ def main() -> None:
     if args.num_shards > 1:
         per_shard_threads = max(1, (os.cpu_count() or 2) // args.num_shards)
         torch.set_num_threads(per_shard_threads)
+    if args.run_subroot:
+        cfg["paths"]["run_root"] = str(Path(cfg["paths"]["run_root"]) / args.run_subroot)
     runtime_cfg = cfg.get("runtime", {})
     datasets = args.datasets or list(cfg["datasets"].keys())
     methods = args.methods or ["heterocomp", *list_baselines()]
     seeds = args.seeds or list(cfg["seeds"])
-    alphas = list(cfg["partitions"]["track_b"]["alphas"])
+    alphas = list(args.alphas) if args.alphas is not None else list(cfg["partitions"]["track_b"]["alphas"])
     radio_speeds = args.radio_speeds or [args.radio_speed]
     max_hours = args.max_hours or float(runtime_cfg.get("session_budget_hours", 11.5))
 

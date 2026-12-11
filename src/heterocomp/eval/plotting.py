@@ -36,9 +36,9 @@ METHOD_ORDER = [
 def _compute_reference_targets(
     raw_rows: list[dict[str, Any]],
     ref_window_rounds: int = 10,
-) -> dict[tuple[str, str, str], float]:
-    """Compute Spec v3.0 frozen target score tau_{d, alpha} per (track, dataset, radio_speed)."""
-    fedavg_vals: dict[tuple[str, str, str], list[float]] = {}
+) -> dict[tuple[str, Any, str, str], float]:
+    """Compute Spec v3.0 frozen target score tau_{d, alpha} per (track, alpha, dataset, radio)."""
+    fedavg_vals: dict[tuple[str, Any, str, str], list[float]] = {}
     for row in raw_rows:
         if row["method"] != "fedavg":
             continue
@@ -49,13 +49,13 @@ def _compute_reference_targets(
         if len(lines) < ref_window_rounds:
             continue
         tail_vals = [float(ln["val_score"]) for ln in lines[-ref_window_rounds:]]
-        key = (str(row["track"]), str(row["dataset"]), str(row["radio_speed"]))
+        key = (str(row["track"]), row.get("alpha"), str(row["dataset"]), str(row["radio_speed"]))
         fedavg_vals.setdefault(key, []).extend(tail_vals)
 
-    targets: dict[tuple[str, str, str], float] = {}
+    targets: dict[tuple[str, Any, str, str], float] = {}
     for key, vals in fedavg_vals.items():
         a_ref = sum(vals) / len(vals)
-        _, dataset, _ = key
+        _, _, dataset, _ = key
         if dataset == "edge_iiot":
             targets[key] = max(0.0, a_ref - 0.02)
         else:
@@ -63,7 +63,11 @@ def _compute_reference_targets(
     return targets
 
 
-def summarize_runs(run_root: str | Path, include_step0: bool = False) -> pd.DataFrame:
+def summarize_runs(
+    run_root: str | Path,
+    include_step0: bool = False,
+    include_ablations: bool = False,
+) -> pd.DataFrame:
     """Scan `run_root/**/summary.json` into a clean summary DataFrame with right-censoring."""
     root = Path(run_root)
     rows: list[dict[str, Any]] = []
@@ -72,6 +76,8 @@ def summarize_runs(run_root: str | Path, include_step0: bool = False) -> pd.Data
 
     for summary_path in sorted(root.rglob("summary.json")):
         if not include_step0 and "step0_sanity" in summary_path.parts:
+            continue
+        if not include_ablations and "ablations" in summary_path.parts:
             continue
         try:
             data = json.loads(summary_path.read_text(encoding="utf-8"))
@@ -112,7 +118,7 @@ def summarize_runs(run_root: str | Path, include_step0: bool = False) -> pd.Data
 
     targets = _compute_reference_targets(rows)
     for row in rows:
-        tau = targets.get((row["track"], row["dataset"], row["radio_speed"]))
+        tau = targets.get((row["track"], row.get("alpha"), row["dataset"], row["radio_speed"]))
         if tau is None:
             continue
         row["target_score"] = round(tau, 4)
@@ -142,11 +148,17 @@ def summarize_runs(run_root: str | Path, include_step0: bool = False) -> pd.Data
 
 
 def _filter_sub(
-    df: pd.DataFrame, dataset: str, track: str, radio_speed: str | None = None
+    df: pd.DataFrame,
+    dataset: str,
+    track: str,
+    radio_speed: str | None = None,
+    alpha: float | None = None,
 ) -> pd.DataFrame:
     mask = (df["dataset"] == dataset) & (df["track"] == track)
     if radio_speed is not None and "radio_speed" in df.columns:
         mask = mask & (df["radio_speed"] == radio_speed)
+    if alpha is not None and "alpha" in df.columns:
+        mask = mask & (df["alpha"] == alpha)
     return df[mask]
 
 
@@ -155,9 +167,10 @@ def check_pilot_gates(
     dataset: str,
     track: str = "track_a",
     radio_speed: str | None = None,
+    alpha: float | None = None,
 ) -> pd.DataFrame:
     """Evaluate Spec v3.0 Section 8 pilot pass/fail gates from summarized run results."""
-    sub = _filter_sub(df, dataset, track, radio_speed)
+    sub = _filter_sub(df, dataset, track, radio_speed, alpha)
     hc = sub[sub["method"] == "heterocomp"]
     fa = sub[sub["method"] == "fedavg"]
     if hc.empty:
@@ -251,12 +264,14 @@ def plot_convergence_and_bytes(
     track: str,
     save_path: str | Path,
     radio_speed: str | None = None,
+    alpha: float | None = None,
 ) -> Path:
     """Two-panel Paper Fig. 3 plot: (a) EMA score vs. round, (b) Test score vs. Total KB."""
     out = Path(save_path)
     out.parent.mkdir(parents=True, exist_ok=True)
-    sub = _filter_sub(df, dataset, track, radio_speed)
-    label_ctx = f"{track}, {radio_speed}" if radio_speed else track
+    sub = _filter_sub(df, dataset, track, radio_speed, alpha)
+    track_lbl = f"{track}_alpha{alpha}" if alpha is not None else track
+    label_ctx = f"{track_lbl}, {radio_speed}" if radio_speed else track_lbl
 
     fig, axes = plt.subplots(1, 2, figsize=(DOUBLE_COLUMN_WIDTH_IN * 1.35, 3.6))
     for method, grp in sub.groupby("method", sort=False):
@@ -306,12 +321,14 @@ def plot_deadline_miss_and_energy(
     track: str,
     save_path: str | Path,
     radio_speed: str | None = None,
+    alpha: float | None = None,
 ) -> Path:
     """Two-panel Paper Fig. 4 plot: (a) Deadline miss rate %, (b) Bit-width selection / Energy."""
     out = Path(save_path)
     out.parent.mkdir(parents=True, exist_ok=True)
-    sub = _filter_sub(df, dataset, track, radio_speed)
-    label_ctx = f"{track}, {radio_speed}" if radio_speed else track
+    sub = _filter_sub(df, dataset, track, radio_speed, alpha)
+    track_lbl = f"{track}_alpha{alpha}" if alpha is not None else track
+    label_ctx = f"{track_lbl}, {radio_speed}" if radio_speed else track_lbl
     agg = sub.groupby("method", sort=False).agg(
         miss_pct=("miss_pct", "mean"),
         energy_j=("energy_j", "mean"),

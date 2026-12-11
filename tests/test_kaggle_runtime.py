@@ -72,6 +72,35 @@ class TestKaggleRuntime(unittest.TestCase):
         self.assertIn("500kbps", dir_500.parts)
         self.assertIn("100kbps", dir_100.parts)
 
+    def test_summarize_runs_excludes_ablations_by_default(self) -> None:
+        from heterocomp.eval.plotting import summarize_runs
+
+        with tempfile.TemporaryDirectory() as tmp:
+            main_dir = Path(tmp) / "500kbps" / "track_a" / "uci_har" / "heterocomp" / "seed_13"
+            abl_dir = Path(tmp) / "ablations" / "no_ef" / "500kbps" / "track_a" / "uci_har" / "heterocomp" / "seed_13"
+            for d, val in ((main_dir, 0.90), (abl_dir, 0.70)):
+                d.mkdir(parents=True)
+                (d / "summary.json").write_text(
+                    json.dumps(
+                        {
+                            "dataset": "uci_har",
+                            "track": "track_a",
+                            "method": "heterocomp",
+                            "seed": 13,
+                            "radio_speed": "500kbps",
+                            "final_val_score": val,
+                            "final_test_score": val,
+                            "total_sim_bytes": 1000,
+                            "reached_target": True,
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+            df_main = summarize_runs(tmp)
+            df_all = summarize_runs(tmp, include_ablations=True)
+            self.assertEqual(len(df_main), 1)
+            self.assertEqual(len(df_all), 2)
+
     def test_auto_resume_detects_valid_summary(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             run_dir = Path(tmp) / "run1"
