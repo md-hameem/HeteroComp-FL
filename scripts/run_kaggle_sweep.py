@@ -31,6 +31,7 @@ def make_fl_executor(
     lr: float = 0.05,
     download_public: bool = False,
     skip_missing_datasets: bool = False,
+    sufficient_contraction_delta: float | None = 0.90,
 ) -> Callable[[SweepJob, dict[str, Any], Path], None]:
     """Create a job executor that caches loaded DatasetBundles per (dataset, seed)."""
     cache: dict[tuple[str, int], DatasetBundle | None] = {}
@@ -65,10 +66,12 @@ def make_fl_executor(
             alpha=job.alpha,
             radio_speed=radio_speed,
             lr=lr,
+            sufficient_contraction_delta=sufficient_contraction_delta,
         )
         print(
             f"[Done] {job.track}/{job.dataset}/{job.method}/seed_{job.seed} -> "
-            f"test={summary['final_test_score']:.4f}, bytes={summary['total_sim_bytes']}"
+            f"test={summary['final_test_score']:.4f}, bytes={summary['total_sim_bytes']}",
+            flush=True,
         )
 
     return _executor
@@ -130,6 +133,8 @@ def main() -> None:
     parser.add_argument("--max-hours", type=float, default=None)
     parser.add_argument("--radio-speed", default="500kbps", choices=["100kbps", "500kbps", "2mbps"])
     parser.add_argument("--lr", type=float, default=0.05)
+    parser.add_argument("--sufficient-contraction", type=float, default=0.90)
+    parser.add_argument("--no-sufficient-contraction", action="store_true")
     parser.add_argument("--download-public", action="store_true")
     parser.add_argument("--skip-missing-datasets", action="store_true")
     parser.add_argument("--no-resume", action="store_true")
@@ -163,6 +168,9 @@ def main() -> None:
         lr=args.lr,
         download_public=args.download_public,
         skip_missing_datasets=args.skip_missing_datasets,
+        sufficient_contraction_delta=(
+            None if args.no_sufficient_contraction else args.sufficient_contraction
+        ),
     )
     stats = run_sweep(
         cfg=cfg,

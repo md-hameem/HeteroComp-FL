@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -12,6 +13,7 @@ import numpy as np
 import pandas as pd  # type: ignore[import-untyped]
 
 from heterocomp.data.loaders import DatasetBundle
+from heterocomp.eval.metrics import evaluate_target_censoring
 
 SINGLE_COLUMN_WIDTH_IN = 3.5
 DOUBLE_COLUMN_WIDTH_IN = 7.16
@@ -28,7 +30,37 @@ METHOD_ORDER = [
 ]
 
 
-def summarize_runs(run_root: str | Path) -> pd.DataFrame:
+def _compute_reference_targets(
+    raw_rows: list[dict[str, Any]],
+    ref_window_rounds: int = 10,
+) -> dict[tuple[str, str], float]:
+    """Compute Spec v3.0 frozen target score tau_{d, alpha} from FedAvg final window."""
+    fedavg_vals: dict[tuple[str, str], list[float]] = {}
+    for row in raw_rows:
+        if row["method"] != "fedavg":
+            continue
+        r_path = Path(row["run_dir"]) / "round_metrics.jsonl"
+        if not r_path.is_file():
+            continue
+        lines = [json.loads(ln) for ln in r_path.read_text(encoding="utf-8").splitlines() if ln]
+        if len(lines) < ref_window_rounds:
+            continue
+        tail_vals = [float(ln["val_score"]) for ln in lines[-ref_window_rounds:]]
+        key = (str(row["track"]), str(row["dataset"]))
+        fedavg_vals.setdefault(key, []).extend(tail_vals)
+
+    targets: dict[tuple[str, str], float] = {}
+    for key, vals in fedavg_vals.items():
+        a_ref = sum(vals) / len(vals)
+        _, dataset = key
+        if dataset == "edge_iiot":
+            targets[key] = max(0.0, a_ref - 0.02)
+        else:
+            targets[key] = max(0.0, math.floor((a_ref - 0.01) * 1000.0) / 1000.0)
+    return targets
+
+
+def summarize_runs(run_root: str | Path, include_step0: bool = False) -> pd.DataFrame:
     """Scan `run_root/**/summary.json` into a clean summary DataFrame with right-censoring."""
     root = Path(run_root)
     rows: list[dict[str, Any]] = []
@@ -36,21 +68,20 @@ def summarize_runs(run_root: str | Path) -> pd.DataFrame:
         return pd.DataFrame()
 
     for summary_path in sorted(root.rglob("summary.json")):
+        if not include_step0 and "step0_sanity" in summary_path.parts:
+            continue
         try:
             data = json.loads(summary_path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             continue
-        reached = bool(data.get("reached_target", False))
-        bytes_to_target = (
-            f"{data['bytes_to_target'] / 1024:.1f} KB"
-            if reached and "bytes_to_target" in data
-            else (data.get("report_label", "not reached") if not reached else "n/a")
-        )
+        track_val = str(data.get("track", "unknown"))
+        if not include_step0 and track_val == "step0_sanity":
+            continue
         rows.append(
             {
-                "track": data.get("track", "unknown"),
-                "dataset": data.get("dataset", "unknown"),
-                "method": data.get("method", "unknown"),
+                "track": track_val,
+                "dataset": str(data.get("dataset", "unknown")),
+                "method": str(data.get("method", "unknown")),
                 "seed": data.get("seed", -1),
                 "alpha": data.get("alpha"),
                 "val_score": float(data.get("final_val_score", 0.0)),
@@ -60,10 +91,35 @@ def summarize_runs(run_root: str | Path) -> pd.DataFrame:
                 "guard_pct": float(data.get("guard_trigger_rate", 0.0)) * 100.0,
                 "ctrl_ms": float(data.get("median_host_ctrl_ms", 0.0)),
                 "energy_j": float(data.get("mean_sim_energy_j", 0.0)),
-                "reached_target": reached,
-                "bytes_to_target": bytes_to_target,
+                "reached_target": bool(data.get("reached_target", False)),
+                "bytes_to_target": (
+                    f"{data['bytes_to_target'] / 1024:.1f} KB"
+                    if data.get("reached_target") and "bytes_to_target" in data
+                    else (data.get("report_label", "not reached") if not data.get("reached_target") else "n/a")
+                ),
+                "target_score": None,
                 "run_dir": str(summary_path.parent),
             }
+        )
+
+    targets = _compute_reference_targets(rows)
+    for row in rows:
+        tau = targets.get((row["track"], row["dataset"]))
+        if tau is None:
+            continue
+        row["target_score"] = round(tau, 4)
+        r_path = Path(row["run_dir"]) / "round_metrics.jsonl"
+        if not r_path.is_file():
+            continue
+        lines = [json.loads(ln) for ln in r_path.read_text(encoding="utf-8").splitlines() if ln]
+        emas = [float(ln["ema_score"]) for ln in lines]
+        cum_b = [int(ln["sim_cum_bytes"]) for ln in lines]
+        censor = evaluate_target_censoring(emas, cum_b, target_score=tau, consecutive_required=2)
+        row["reached_target"] = bool(censor["reached_target"])
+        row["bytes_to_target"] = (
+            f"{int(censor['bytes_to_target']) / 1024:.1f} KB"  # type: ignore[call-overload]
+            if censor["reached_target"]
+            else "not reached"
         )
 
     df = pd.DataFrame(rows)

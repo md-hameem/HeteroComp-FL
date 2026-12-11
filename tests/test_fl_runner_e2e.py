@@ -146,6 +146,14 @@ class TestFLRunnerAndLoadersE2E(unittest.TestCase):
                 self.assertIn("sim_round_bytes", first_round)
                 self.assertIn("host_round_wall_clock_s", first_round)
                 self.assertIn("final_test_score", summary)
+                if method == "adamc":
+                    fedavg_bytes = json.loads(
+                        (
+                            SweepJob("track_a", "uci_har", "fedavg", 13).run_dir(tmp)
+                            / "summary.json"
+                        ).read_text(encoding="utf-8")
+                    )["total_sim_bytes"]
+                    self.assertLess(summary["total_sim_bytes"], fedavg_bytes)
 
             # Verify sweep auto-resume skips already-completed runs
             jobs = [

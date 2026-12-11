@@ -55,6 +55,7 @@ def main() -> None:
             return
         seed = int(cfg["seeds"][0])
         run_root = Path(cfg["paths"]["run_root"])
+        cfg["federated"]["server_rounds"] = 50
         for ds_name in targets:
             try:
                 bundle = load_dataset_bundle(
@@ -67,7 +68,7 @@ def main() -> None:
             summary = run_fl_experiment(
                 cfg=cfg,
                 bundle=bundle,
-                track="track_a",
+                track="step0_sanity",
                 method="fedavg",
                 seed=seed,
                 run_dir=out_dir,

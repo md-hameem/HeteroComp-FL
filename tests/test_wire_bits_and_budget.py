@@ -71,6 +71,18 @@ class TestWireBitsAndBudget(unittest.TestCase):
         )
         self.assertEqual(next_e.shape, g.shape)
 
+        # Sufficient contraction picks 4-bit over 8-bit when 4-bit achieves >=90% capture
+        ctrl_suff = JointCompressionController(sufficient_contraction_delta=0.90)
+        res_suff, _ = ctrl_suff.compress(g, e, b_max=80000)
+        self.assertTrue(res_suff.valid_update)
+        self.assertIn(res_suff.bit_width, (2, 4))
+
+        # Greedy MSE mode (sufficient_contraction_delta=None) picks 8-bit when budget allows
+        ctrl_greedy = JointCompressionController(sufficient_contraction_delta=None)
+        res_greedy, _ = ctrl_greedy.compress(g, e, b_max=80000)
+        self.assertEqual(res_greedy.bit_width, 8)
+        self.assertLess(res_suff.wire_bits, res_greedy.wire_bits)
+
         # Infeasible round emits 385-bit no_update and decays residual
         res_fail, decayed_e = ctrl.compress(
             g, torch.ones(5000), b_max=0, infeasible_reason=NoUpdateReason.ENERGY_EXCEEDED

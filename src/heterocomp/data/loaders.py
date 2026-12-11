@@ -453,8 +453,8 @@ def build_track_clients(
     alpha: float | None = None,
     num_clients_track_b: int = 100,
 ) -> tuple[list[np.ndarray], list[np.ndarray]]:
-    """Build Track A (natural) or Track B (Dirichlet shard over train split only) clients."""
-    if track == "track_a":
+    """Build Track A / Step 0 (natural) or Track B (Dirichlet shard over train split only)."""
+    if track in ("track_a", "step0_sanity"):
         return bundle.train_clients_x, bundle.train_clients_y
     if track == "track_b":
         if alpha is None:

@@ -17,7 +17,7 @@ from torch import nn
 
 from heterocomp.compression.controller import JointCompressionController
 from heterocomp.compression.quantizer import uniform_quantize_sparse
-from heterocomp.compression.wire_bits import HEADER_BITS, total_wire_bits
+from heterocomp.compression.wire_bits import HEADER_BITS, max_feasible_k, total_wire_bits
 from heterocomp.data.loaders import DatasetBundle, build_track_clients
 from heterocomp.eval.metrics import evaluate_target_censoring, update_ema
 from heterocomp.fl.server import aggregate_active_updates
@@ -52,17 +52,17 @@ def _assign_client_tiers(
 
 def _evaluate_model(
     model: nn.Module,
-    x_arr: np.ndarray,
+    x_tensor: torch.Tensor,
     y_arr: np.ndarray,
     metric_name: str,
-    device: torch.device,
-    batch_size: int = 256,
+    batch_size: int = 512,
 ) -> float:
     model.eval()
     preds: list[np.ndarray] = []
+    n_total = len(y_arr)
     with torch.no_grad():
-        for start in range(0, len(y_arr), batch_size):
-            xb = torch.from_numpy(x_arr[start : start + batch_size]).to(device)
+        for start in range(0, n_total, batch_size):
+            xb = x_tensor[start : start + batch_size]
             logits = model(xb)
             preds.append(logits.argmax(dim=1).cpu().numpy())
     y_pred = np.concatenate(preds, axis=0)
@@ -73,19 +73,21 @@ def _evaluate_model(
 
 def _local_train_step(
     global_model: nn.Module,
-    x_client: np.ndarray,
-    y_client: np.ndarray,
+    local_model: nn.Module,
+    x_client_t: torch.Tensor,
+    y_client_t: torch.Tensor,
     local_steps: int,
     batch_size: int,
     lr: float,
     momentum: float,
     weight_decay: float,
-    device: torch.device,
     rng: np.random.Generator,
     prox_mu: float = 0.0,
     scaffold_correction: torch.Tensor | None = None,
 ) -> torch.Tensor:
-    local_model = copy.deepcopy(global_model).to(device)
+    with torch.no_grad():
+        for lp, gp in zip(local_model.parameters(), global_model.parameters(), strict=True):
+            lp.copy_(gp)
     local_model.train()
 
     global_flat = torch.cat([p.detach().reshape(-1) for p in global_model.parameters()])
@@ -94,11 +96,13 @@ def _local_train_step(
     )
     loss_fn = nn.CrossEntropyLoss()
 
-    n_samples = len(y_client)
+    n_samples = int(y_client_t.shape[0])
+    step_batch = min(batch_size, n_samples)
     for _ in range(local_steps):
-        idx = rng.integers(0, n_samples, size=min(batch_size, n_samples))
-        xb = torch.from_numpy(x_client[idx]).to(device)
-        yb = torch.from_numpy(y_client[idx]).to(device)
+        idx_np = rng.integers(0, n_samples, size=step_batch)
+        idx_t = torch.from_numpy(idx_np).to(x_client_t.device)
+        xb = x_client_t[idx_t]
+        yb = y_client_t[idx_t]
         opt.zero_grad()
         loss = loss_fn(local_model(xb), yb)
         if prox_mu > 0.0:
@@ -129,6 +133,7 @@ def run_fl_experiment(
     radio_speed: str = "500kbps",
     lr: float = 0.05,
     target_score: float | None = None,
+    sufficient_contraction_delta: float | None = 0.90,
 ) -> dict[str, Any]:
     """Execute one complete Spec v3.0 FL run and write all required artifacts."""
     torch.manual_seed(seed)
@@ -146,6 +151,7 @@ def run_fl_experiment(
                 "alpha": alpha,
                 "radio_speed": radio_speed,
                 "lr": lr,
+                "sufficient_contraction_delta": sufficient_contraction_delta,
                 "device": str(device),
                 "cfg": cfg,
             },
@@ -158,11 +164,17 @@ def run_fl_experiment(
         bundle, track=track, seed=seed, alpha=alpha, num_clients_track_b=num_b_clients
     )
     num_clients = len(clients_x)
-    if track == "track_a":
+    if track in ("track_a", "step0_sanity"):
         k_per_round = int(cfg["datasets"][bundle.name]["clients_per_round_natural"])
     else:
         k_per_round = int(cfg["partitions"]["track_b"]["clients_per_round"])
     k_per_round = min(k_per_round, num_clients)
+
+    # Pre-stage client & eval tensors on device once to avoid per-step PCIe transfers
+    clients_x_t = [torch.from_numpy(x).to(device) for x in clients_x]
+    clients_y_t = [torch.from_numpy(y).to(device) for y in clients_y]
+    val_x_t = torch.from_numpy(bundle.val_x).to(device)
+    test_x_t = torch.from_numpy(bundle.test_x).to(device)
 
     tiers = load_hardware_tiers(cfg)
     client_tiers = _assign_client_tiers(num_clients, tiers, cfg["tier_mixture"], rng)
@@ -174,23 +186,27 @@ def run_fl_experiment(
     server_rounds = int(fed_cfg["server_rounds"])
     local_steps = int(fed_cfg["local_steps_S"])
     batch_size = int(fed_cfg["batch_size"])
-    momentum = float(fed_cfg["momentum"])
+    base_momentum = float(fed_cfg["momentum"])
+    local_momentum = 0.0 if method == "scaffold" else base_momentum
     weight_decay = float(fed_cfg["weight_decay"])
     flops_per_sample = float(cfg["models"][bundle.name]["flops_per_sample_mflops"]) * 1e6
     flops_per_step = batch_size * flops_per_sample
 
     global_model = build_model(bundle.name).to(device)
+    local_model = copy.deepcopy(global_model).to(device)
     param_shapes = [p.shape for p in global_model.parameters()]
     param_numels = [p.numel() for p in global_model.parameters()]
     d_total = sum(param_numels)
 
-    residuals = [torch.zeros(d_total, dtype=torch.float32, device=device) for _ in range(num_clients)]
+    # Keep compression state on CPU for O(1) zero-CUDA-sync controller execution
+    residuals_cpu = [torch.zeros(d_total, dtype=torch.float32) for _ in range(num_clients)]
     c_global = torch.zeros(d_total, dtype=torch.float32, device=device)
     c_clients = [torch.zeros(d_total, dtype=torch.float32, device=device) for _ in range(num_clients)]
     ema_thresh = [0.0 for _ in range(num_clients)]
     controller = JointCompressionController(
         bit_set=comp_cfg["bit_set"],
         delta_min=float(comp_cfg["delta_min"]),
+        sufficient_contraction_delta=sufficient_contraction_delta,
         clipping_percentile=float(comp_cfg["clipping_percentile"]),
         staleness_decay=float(comp_cfg["residual_staleness_decay"]),
         residual_norm_cap_multiplier=float(comp_cfg["residual_norm_cap_multiplier"]),
@@ -236,14 +252,14 @@ def run_fl_experiment(
                 scaffold_corr = (c_global - c_clients[cid]) if method == "scaffold" else None
                 delta_flat = _local_train_step(
                     global_model=global_model,
-                    x_client=clients_x[cid],
-                    y_client=clients_y[cid],
+                    local_model=local_model,
+                    x_client_t=clients_x_t[cid],
+                    y_client_t=clients_y_t[cid],
                     local_steps=local_steps,
                     batch_size=batch_size,
                     lr=lr,
-                    momentum=momentum,
+                    momentum=local_momentum,
                     weight_decay=weight_decay,
-                    device=device,
                     rng=rng,
                     prox_mu=prox_mu,
                     scaffold_correction=scaffold_corr,
@@ -271,10 +287,11 @@ def run_fl_experiment(
                         wire_bits = HEADER_BITS + 1
                     send_flat = delta_flat
                 elif method == "heterocomp":
+                    delta_cpu = delta_flat.detach().cpu()
                     res, next_e = controller.compress(
-                        delta_flat, residuals[cid], b_max=b_max, infeasible_reason=infeasible_reason
+                        delta_cpu, residuals_cpu[cid], b_max=b_max, infeasible_reason=infeasible_reason
                     )
-                    residuals[cid] = next_e
+                    residuals_cpu[cid] = next_e
                     valid_update = res.valid_update
                     guard_triggered = res.guard_triggered
                     used_k = res.k
@@ -283,13 +300,13 @@ def run_fl_experiment(
                     host_topk_ms = res.host_topk_time_ms
                     reason_str = res.reason_code.value if res.reason_code else "ok"
                     send_flat = (
-                        res.compressed_delta
+                        res.compressed_delta.to(device)
                         if res.compressed_delta is not None
                         else torch.zeros_like(delta_flat)
                     )
                 else:
-                    # Compression baselines (topk, qsgd, fedsparq, adamc) with EF
-                    r_vec = delta_flat + residuals[cid]
+                    delta_cpu = delta_flat.detach().cpu()
+                    r_vec = delta_cpu + residuals_cpu[cid]
                     if method == "qsgd":
                         q_vec, _ = uniform_quantize_sparse(r_vec, bit_width=4, clip_percentile=99.9)
                         wire_bits = d_total * 4 + HEADER_BITS + 32
@@ -306,24 +323,34 @@ def run_fl_experiment(
                         used_b = 16
                         wire_bits = used_k * (32 + 16) + HEADER_BITS
                     else:
-                        # topk or adamc matched to ~10% sparsity by default
-                        used_k = max(1, min(d_total, int(0.10 * d_total)))
-                        if method == "adamc" and b_max > 0:
-                            used_k = max(1, min(d_total, b_max // 32))
+                        # topk (fixed 10%) or adamc (adaptive sparsity up to 15%, no bitmask when dense)
+                        if method == "adamc":
+                            cap_k = max_feasible_k(b_max, 32, d_total) if b_max > 0 else 1
+                            used_k = max(1, min(int(0.15 * d_total), cap_k))
+                        else:
+                            used_k = max(1, min(d_total, int(0.10 * d_total)))
                         _, top_idx = torch.topk(r_vec.abs(), k=used_k, sorted=False)
                         q_vec = torch.zeros_like(r_vec)
                         q_vec[top_idx] = r_vec[top_idx]
                         used_b = 32
-                        wire_bits = total_wire_bits(used_k, 32, d_total)
+                        wire_bits = (
+                            d_total * 32 + HEADER_BITS
+                            if used_k >= d_total
+                            else total_wire_bits(used_k, 32, d_total)
+                        )
 
-                    residuals[cid] = r_vec - q_vec
+                    residuals_cpu[cid] = r_vec - q_vec
                     tx_time_s = wire_bits / rate_bps + access_delay_s
                     energy_j = tier.active_power_w * (sim_comp_s + wire_bits / rate_bps)
                     if tx_time_s > deadline_s or energy_j > tier.max_energy_j:
                         valid_update = False
-                        reason_str = NoUpdateReason.DEADLINE_EXCEEDED.value
+                        reason_str = (
+                            NoUpdateReason.DEADLINE_EXCEEDED.value
+                            if tx_time_s > deadline_s
+                            else NoUpdateReason.ENERGY_EXCEEDED.value
+                        )
                         wire_bits = HEADER_BITS + 1
-                    send_flat = q_vec
+                    send_flat = q_vec.to(device)
 
                 host_ctrl_ms = (time.perf_counter() - t_ctrl0) * 1000.0
                 sim_tx_s = wire_bits / rate_bps + access_delay_s
@@ -389,9 +416,7 @@ def run_fl_experiment(
                     p.copy_(nw)
 
             cum_bytes += round_bytes
-            val_score = _evaluate_model(
-                global_model, bundle.val_x, bundle.val_y, bundle.metric_name, device
-            )
+            val_score = _evaluate_model(global_model, val_x_t, bundle.val_y, bundle.metric_name)
             ema_score = update_ema(ema_score, val_score, rho=float(fed_cfg["target_ema_rho"]))
             ema_history.append(ema_score)
             bytes_history.append(cum_bytes)
@@ -413,9 +438,7 @@ def run_fl_experiment(
                 + "\n"
             )
 
-    test_score = _evaluate_model(
-        global_model, bundle.test_x, bundle.test_y, bundle.metric_name, device
-    )
+    test_score = _evaluate_model(global_model, test_x_t, bundle.test_y, bundle.metric_name)
     if target_score is not None:
         censor_info = evaluate_target_censoring(
             ema_history,
