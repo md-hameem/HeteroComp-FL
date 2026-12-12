@@ -39,8 +39,8 @@ datasets:
   wisdm:
     version: WISDM-v2.0-UCI-507
     license: CC-BY-4.0
-    sensor: smartphone_only
-    channels: 6
+    sensor: smartwatch_only
+    channels: 8
     sampling_hz: 20
     window_samples: 200
     stride_samples: 100
@@ -58,7 +58,7 @@ datasets:
   edge_iiot:
     version: Edge-IIoTset
     license: CC-BY-4.0
-    num_features: 61
+    num_features: 46
     num_classes: 15
     train_blocks: 10
     val_blocks: 2
@@ -66,7 +66,7 @@ datasets:
     num_clients_train_natural: 10
     clients_per_round_natural: 5
     split: stratified_session_chunks
-    session_block_size: 2000
+    session_block_size: 20000
     timestamp_column: frame.time
     normalization: train_only
     target_metric: macro_f1
@@ -102,10 +102,10 @@ federated:
   optimizer: sgd
   momentum: 0.9
   weight_decay: 0.0005
-  lr_grid: [0.01, 0.05, 0.1]
+  lr_grid: [0.01, 0.02, 0.03, 0.05, 0.1]
   dataset_lr:
     uci_har: 0.05
-    wisdm: 0.1
+    wisdm: 0.02
     edge_iiot: 0.05
   client_sampling: uniform_without_replacement
   evaluation_every_rounds: 1
@@ -114,10 +114,10 @@ federated:
   ref_window_rounds: 10
 
 compression:
-  selection_mode: exact_empirical_mse
+  selection_mode: rate_distortion
   bit_set: [2, 4, 8]
   delta_min: 0.05
-  sufficient_contraction_delta: 0.85
+  lambda_rd: 2.5
   sparse_scalar_guard: true
   scalar_guard_clamp: [0.0, 1.0]
   use_snr_threshold: false
@@ -188,15 +188,21 @@ radio_profiles:
 deadlines:
   tier1_esp32s3:
     "100kbps": 7.0
+    "100kbps_tight": 1.5
     "500kbps": 1.8
+    "500kbps_tight": 0.8
     "2mbps": 0.9
   tier2_pi_zero_2w:
     "100kbps": 8.0
+    "100kbps_tight": 2.0
     "500kbps": 2.0
+    "500kbps_tight": 1.0
     "2mbps": 1.0
   tier3_gateway:
     "100kbps": 8.0
+    "100kbps_tight": 2.0
     "500kbps": 2.0
+    "500kbps_tight": 1.0
     "2mbps": 1.0
   t_max_definition: uplink_after_local_compute
   include_downlink: false
@@ -213,6 +219,15 @@ baselines:
   topk:
     ratio: 0.10
     use_error_feedback: true
+  topk4:
+    ratio: 0.25
+    use_error_feedback: true
+  topk4_fixed:
+    ratio: 0.25
+    use_error_feedback: true
+  topk4_capped:
+    ratio: 0.25
+    use_error_feedback: true
   qsgd:
     bits: 4
     stochastic: true
@@ -223,6 +238,15 @@ baselines:
     disable_server_momentum: true
     threshold_scale: 1.0
     match_average_bytes: true
+  fl_cate:
+    grid_ratios: [0.01, 0.02, 0.05, 0.10, 0.15, 0.25, 0.50, 1.0]
+    use_error_feedback: true
+  fedadaptq:
+    alpha: 0.5
+    beta: 0.5
+    min_ratio: 0.15
+    max_ratio: 1.0
+    use_error_feedback: false
   adamc:
     max_ratio: 0.15
     use_resource_scheduler: false

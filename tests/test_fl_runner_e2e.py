@@ -14,8 +14,9 @@ import numpy as np
 matplotlib.use("Agg")
 
 from heterocomp.config import load_config
-from heterocomp.data.loaders import DatasetBundle, load_edge_iiot, load_uci_har
+from heterocomp.data.loaders import DatasetBundle, load_edge_iiot, load_uci_har, load_wisdm
 from heterocomp.eval.plotting import (
+    aggregate_summary_table,
     check_pilot_gates,
     plot_convergence_and_bytes,
     plot_dataset_overview,
@@ -49,15 +50,15 @@ def _make_synthetic_bundle(name: str = "uci_har") -> DatasetBundle:
             num_classes=6,
             metric_name="accuracy",
         )
-    clients_x = [rng.normal(size=(40, 61)).astype(np.float32) for _ in range(10)]
+    clients_x = [rng.normal(size=(40, 46)).astype(np.float32) for _ in range(10)]
     clients_y = [rng.integers(0, 15, size=(40,), dtype=np.int64) for _ in range(10)]
     return DatasetBundle(
         name="edge_iiot",
         train_clients_x=clients_x,
         train_clients_y=clients_y,
-        val_x=rng.normal(size=(60, 61)).astype(np.float32),
+        val_x=rng.normal(size=(60, 46)).astype(np.float32),
         val_y=rng.integers(0, 15, size=(60,), dtype=np.int64),
-        test_x=rng.normal(size=(60, 61)).astype(np.float32),
+        test_x=rng.normal(size=(60, 46)).astype(np.float32),
         test_y=rng.integers(0, 15, size=(60,), dtype=np.int64),
         num_classes=15,
         metric_name="macro_f1",
@@ -109,11 +110,48 @@ class TestFLRunnerAndLoadersE2E(unittest.TestCase):
                 )
             (ds_dir / "DNN-EdgeIIoT-dataset.csv").write_text("\n".join(lines), encoding="utf-8")
 
-            bundle = load_edge_iiot(tmp, seed=13, num_features=61, session_block_size=20)
+            bundle = load_edge_iiot(tmp, seed=13, num_features=46, session_block_size=20)
             self.assertEqual(len(bundle.train_clients_x), 10)
-            self.assertEqual(bundle.train_clients_x[0].shape[1], 61)
+            self.assertEqual(bundle.train_clients_x[0].shape[1], 46)
             self.assertEqual(bundle.num_classes, 15)
             self.assertEqual(bundle.metric_name, "macro_f1")
+
+    def test_wisdm_watch_8ch_resampling_and_orientation_invariance(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            watch_dir = Path(tmp) / "wisdm" / "wisdm-dataset" / "raw" / "watch"
+            (watch_dir / "accel").mkdir(parents=True, exist_ok=True)
+            (watch_dir / "gyro").mkdir(parents=True, exist_ok=True)
+            rng = np.random.default_rng(13)
+            # 220 samples @ 20Hz = 11 seconds -> yields >= 2 windows of length 200 per act
+            ts = np.arange(0, 220 * 50_000_000, 50_000_000, dtype=np.int64)
+            for sid in range(1600, 1651):
+                bias_x = float(sid - 1600) * 0.5
+                a_rows = []
+                g_rows = []
+                for idx, t in enumerate(ts):
+                    act = "A" if idx < 110 else "B"
+                    # Create two >11s blocks: give both A and B enough span (offset B by 100s)
+                    t_a = int(t) if act == "A" else int(t + 100_000_000_000)
+                    a_rows.append(
+                        f"{sid},{act},{t_a},{bias_x + rng.normal():.4f},{rng.normal():.4f},{rng.normal():.4f};"
+                    )
+                    g_rows.append(
+                        f"{sid},{act},{t_a},{rng.normal():.4f},{rng.normal():.4f},{rng.normal():.4f};"
+                    )
+                # Ensure each activity spans >= 200 samples
+                extra_ts = np.arange(110 * 50_000_000, 220 * 50_000_000, 50_000_000, dtype=np.int64)
+                for t in extra_ts:
+                    a_rows.append(f"{sid},A,{int(t)},{bias_x + rng.normal():.4f},{rng.normal():.4f},{rng.normal():.4f};")
+                    g_rows.append(f"{sid},A,{int(t)},{rng.normal():.4f},{rng.normal():.4f},{rng.normal():.4f};")
+                (watch_dir / "accel" / f"data_{sid}_accel_watch.txt").write_text("\n".join(a_rows), encoding="utf-8")
+                (watch_dir / "gyro" / f"data_{sid}_gyro_watch.txt").write_text("\n".join(g_rows), encoding="utf-8")
+
+            bundle = load_wisdm(tmp, seed=13, download=False, window_samples=200, stride_samples=100)
+            self.assertEqual(len(bundle.train_clients_x), 35)
+            self.assertEqual(bundle.train_clients_x[0].shape[1:], (8, 200))
+            self.assertEqual(bundle.num_classes, 18)
+            self.assertTrue(np.isfinite(bundle.val_x).all())
+            self.assertTrue(np.isfinite(bundle.test_x).all())
 
     def test_fl_runner_all_methods_and_kaggle_auto_resume(self) -> None:
         cfg = load_config(ROOT_DIR / "configs" / "kaggle.yaml")
@@ -121,21 +159,23 @@ class TestFLRunnerAndLoadersE2E(unittest.TestCase):
         cfg["federated"]["local_steps_S"] = 2
 
         bundle = _make_synthetic_bundle("uci_har")
+        methods = (
+            "heterocomp",
+            "fedavg",
+            "fedprox",
+            "scaffold",
+            "topk",
+            "qsgd",
+            "fedsparq",
+            "adamc",
+            "topk4_fixed",
+            "topk4_capped",
+            "fl_cate",
+            "fedadaptq",
+        )
         with tempfile.TemporaryDirectory() as tmp:
             cfg["paths"]["run_root"] = tmp
-            for method in (
-                "heterocomp",
-                "fedavg",
-                "fedprox",
-                "scaffold",
-                "topk",
-                "qsgd",
-                "fedsparq",
-                "adamc",
-                "topk4_ef",
-                "fl_cate",
-                "fedadaptq",
-            ):
+            for method in methods:
                 job = SweepJob(track="track_a", dataset="uci_har", method=method, seed=13)
                 out_dir = job.run_dir(tmp)
                 summary = run_fl_experiment(
@@ -145,6 +185,7 @@ class TestFLRunnerAndLoadersE2E(unittest.TestCase):
                     method=method,
                     seed=13,
                     run_dir=out_dir,
+                    radio_speed="500kbps",
                     target_score=0.99,
                 )
                 self.assertTrue((out_dir / "summary.json").is_file())
@@ -152,6 +193,10 @@ class TestFLRunnerAndLoadersE2E(unittest.TestCase):
                 self.assertTrue((out_dir / "client_metrics.jsonl").is_file())
                 self.assertTrue((out_dir / "config_resolved.yaml").is_file())
 
+                first_client = json.loads(
+                    (out_dir / "client_metrics.jsonl").read_text(encoding="utf-8").splitlines()[0]
+                )
+                self.assertIn("alpha_guard", first_client)
                 round_lines = (out_dir / "round_metrics.jsonl").read_text(encoding="utf-8").splitlines()
                 self.assertEqual(len(round_lines), 2)
                 first_round = json.loads(round_lines[0])
@@ -178,7 +223,10 @@ class TestFLRunnerAndLoadersE2E(unittest.TestCase):
 
             # Verify summary tables, pilot gate checks, and publication figure generation
             df = summarize_runs(tmp)
-            self.assertEqual(len(df), 11)
+            self.assertEqual(len(df), len(methods))
+            agg = aggregate_summary_table(df)
+            self.assertIn("bytes_to_target_kb", agg.columns)
+            self.assertIn("tier1_energy_mean_max_j", agg.columns)
             gates = check_pilot_gates(df, dataset="uci_har", track="track_a")
             self.assertGreaterEqual(len(gates), 4)
 
@@ -189,6 +237,30 @@ class TestFLRunnerAndLoadersE2E(unittest.TestCase):
             for img in (p_data, p_fig3, p_fig4):
                 self.assertTrue(img.is_file())
                 self.assertGreater(img.stat().st_size, 0)
+
+            # Verify tight deadline profile triggers misses on topk4_fixed cleanly
+            with tempfile.TemporaryDirectory() as tmp_tight:
+                tight_hc = run_fl_experiment(
+                    cfg=cfg,
+                    bundle=bundle,
+                    track="track_a",
+                    method="heterocomp",
+                    seed=13,
+                    run_dir=Path(tmp_tight) / "tight_hc",
+                    radio_speed="100kbps_tight",
+                    target_score=0.99,
+                )
+                tight_fk = run_fl_experiment(
+                    cfg=cfg,
+                    bundle=bundle,
+                    track="track_a",
+                    method="topk4_fixed",
+                    seed=13,
+                    run_dir=Path(tmp_tight) / "tight_fk",
+                    radio_speed="100kbps_tight",
+                    target_score=0.99,
+                )
+                self.assertLessEqual(tight_hc["deadline_miss_rate"], tight_fk["deadline_miss_rate"])
 
 
 if __name__ == "__main__":

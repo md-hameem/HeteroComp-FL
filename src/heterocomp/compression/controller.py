@@ -1,4 +1,4 @@
-"""Joint (k_i, b_i) exact-empirical-MSE selector with contractive error feedback (Spec v3.0)."""
+"""Joint (k_i, b_i) Lagrangian rate-distortion selector with contractive error feedback (Spec v3.1)."""
 
 from __future__ import annotations
 
@@ -10,6 +10,9 @@ import torch
 
 from heterocomp.compression.wire_bits import NO_UPDATE_WIRE_BITS, max_feasible_k, total_wire_bits
 from heterocomp.types import CompressionResult, NoUpdateReason
+
+_SPARSE_GRID_RATIOS = (0.02, 0.05, 0.067, 0.10, 0.25)
+_FULL_GRID_RATIOS = (0.02, 0.05, 0.067, 0.10, 0.25, 0.50)
 
 
 def _quantize_numpy(vals: np.ndarray, bit_width: int, clip_a: float) -> np.ndarray:
@@ -24,13 +27,13 @@ def _quantize_numpy(vals: np.ndarray, bit_width: int, clip_a: float) -> np.ndarr
 
 
 class JointCompressionController:
-    """Device-local joint Top-k + bit-width compressor with contractive error feedback."""
+    """Device-local joint Top-k + bit-width rate-distortion compressor with contractive EF."""
 
     def __init__(
         self,
         bit_set: Sequence[int] = (2, 4, 8),
         delta_min: float = 0.05,
-        sufficient_contraction_delta: float | None = 0.85,
+        lambda_rd: float = 2.5,
         clipping_percentile: float = 99.9,
         staleness_decay: float = 0.9,
         residual_norm_cap_multiplier: float = 5.0,
@@ -38,11 +41,7 @@ class JointCompressionController:
     ) -> None:
         self.bit_set = tuple(sorted(int(b) for b in bit_set))
         self.delta_min = float(delta_min)
-        self.sufficient_contraction_delta = (
-            float(sufficient_contraction_delta)
-            if sufficient_contraction_delta is not None
-            else None
-        )
+        self.lambda_rd = float(lambda_rd)
         self.clipping_percentile = float(clipping_percentile)
         self.staleness_decay = float(staleness_decay)
         self.residual_norm_cap_multiplier = float(residual_norm_cap_multiplier)
@@ -55,7 +54,7 @@ class JointCompressionController:
         b_max: int,
         infeasible_reason: NoUpdateReason | None = None,
     ) -> tuple[CompressionResult, torch.Tensor]:
-        """Select (k_i, b_i) minimizing distortion/wire-bits using O(d) Top-k selection."""
+        """Select (k_i, b_i) minimizing J = rel_mse + lambda_rd * bits / (32d) under budgets."""
         t0 = time.perf_counter()
         dev = residual.device
         g_np = gradient.detach().reshape(-1).cpu().numpy().astype(np.float32, copy=False)
@@ -114,23 +113,23 @@ class JointCompressionController:
                 torch.from_numpy(next_e).to(dev).reshape_as(residual),
             )
 
-        # Fast two-stage joint (k_i, b_i) Pareto search keeping latency < 1.0 ms
         t_sort0 = time.perf_counter()
         abs_r = np.abs(r_np)
-        max_allowed_mse = (1.0 - self.delta_min) * r_norm_sq
-        suff_mse = (
-            (1.0 - self.sufficient_contraction_delta) * r_norm_sq
-            if self.sufficient_contraction_delta is not None
-            else None
-        )
+        denom_r = r_norm_sq + self.eps
+        max_allowed_mse = (1.0 - self.delta_min) * denom_r
+        norm_bits_denom = 32.0 * max(1, d)
         tail_frac = max(0.0, 1.0 - self.clipping_percentile / 100.0)
-        b_min = self.bit_set[0]
         work_buf = np.empty(k_top, dtype=np.float32)
+        clip_buf = np.empty(k_top, dtype=np.float32)
 
-        best: tuple[float, int, int, np.ndarray, np.ndarray, float, float | None, bool] | None = None
-        suff_best: (
-            tuple[int, float, int, int, np.ndarray, np.ndarray, float, float | None, bool] | None
-        ) = None
+        # Tuple: (rd_cost, mse, w_bits, k, b, idx, q_vals, clip_a, alpha_guard, guard_triggered)
+        best: tuple[float, float, int, int, int, np.ndarray, np.ndarray, float, float | None, bool] | None = None
+
+        def _min_feasible_b(k_cand: int) -> int | None:
+            for b in self.bit_set:
+                if k_cand <= k_caps[b]:
+                    return b
+            return None
 
         def _eval_candidate_k(
             k_cand: int,
@@ -140,8 +139,16 @@ class JointCompressionController:
             trunc_mse: float,
             pre_clip_a: float | None = None,
         ) -> None:
-            nonlocal best, suff_best
+            nonlocal best
             if trunc_mse > max_allowed_mse:
+                return
+            b_min_here = _min_feasible_b(k_cand)
+            if b_min_here is None:
+                return
+            if best is not None and (
+                trunc_mse / denom_r
+                + self.lambda_rd * (total_wire_bits(k_cand, b_min_here, d) / norm_bits_denom)
+            ) >= best[0]:
                 return
             if pre_clip_a is not None:
                 clip_a = pre_clip_a
@@ -150,9 +157,18 @@ class JointCompressionController:
                 clip_a = float(np.partition(abs_k, -nth)[-nth])
 
             work = work_buf[:k_cand]
+            clipped = clip_buf[:k_cand]
+            if clip_a > 1e-12:
+                np.clip(vals_k, -clip_a, clip_a, out=clipped)
             for b in self.bit_set:
                 if k_cand > k_caps[b]:
                     continue
+                min_w_bits = total_wire_bits(k_cand, b, d, guard_triggered=False)
+                rate_lb = self.lambda_rd * (min_w_bits / norm_bits_denom)
+                if best is not None and (trunc_mse / denom_r + rate_lb) >= best[0]:
+                    # Larger b only increases rate_lb while trunc_mse is a lower bound on mse
+                    break
+
                 alpha_guard: float | None = None
                 guard_triggered = False
                 if clip_a <= 1e-12:
@@ -164,8 +180,7 @@ class JointCompressionController:
                     half_levels = float((1 << (b - 1)) - 1)
                     inv_step = half_levels / clip_a
                     step = clip_a / half_levels
-                    np.clip(vals_k, -clip_a, clip_a, out=work)
-                    work *= inv_step
+                    np.multiply(clipped, inv_step, out=work)
                     np.rint(work, out=work)
                     work *= step
                     work -= vals_k  # work == (q_vals - vals_k)
@@ -189,54 +204,45 @@ class JointCompressionController:
 
                 if mse <= max_allowed_mse:
                     w_bits = total_wire_bits(k_cand, b, d, guard_triggered=guard_triggered)
-                    hit_suff = suff_mse is not None and mse <= suff_mse
-                    need_suff = hit_suff and (
-                        suff_best is None
-                        or w_bits < suff_best[0]
-                        or (w_bits == suff_best[0] and mse < suff_best[1])
+                    rd_cost = (mse / denom_r) + self.lambda_rd * (w_bits / norm_bits_denom)
+                    is_better = best is None or (
+                        rd_cost < best[0]
+                        or (rd_cost == best[0] and (w_bits < best[2] or (w_bits == best[2] and mse < best[1])))
                     )
-                    need_best = suff_best is None and (best is None or mse < best[0])
-                    if need_suff or need_best:
+                    if is_better:
                         if q_vals_opt is None:
                             q_vals_opt = (
                                 np.zeros_like(vals_k) if eff_clip_a == 0.0 else (work + vals_k)
                             )
-                        if need_suff:
-                            suff_best = (
-                                w_bits,
-                                mse,
-                                k_cand,
-                                b,
-                                idx_k,
-                                q_vals_opt,
-                                eff_clip_a,
-                                alpha_guard,
-                                guard_triggered,
-                            )
-                        if need_best:
-                            best = (
-                                mse,
-                                k_cand,
-                                b,
-                                idx_k,
-                                q_vals_opt,
-                                eff_clip_a,
-                                alpha_guard,
-                                guard_triggered,
-                            )
-                    # Larger b at the same k_cand only increases wire_bits; exit once suff_mse holds
-                    if hit_suff:
-                        break
+                        best = (
+                            rd_cost,
+                            mse,
+                            w_bits,
+                            k_cand,
+                            b,
+                            idx_k,
+                            q_vals_opt,
+                            eff_clip_a,
+                            alpha_guard,
+                            guard_triggered,
+                        )
 
+        all_cands = sorted(
+            {
+                k
+                for k in (
+                    {min(k_top, max(1, int(round(f * d)))) for f in _FULL_GRID_RATIOS}
+                    | {k_caps[b] for b in self.bit_set}
+                )
+                if 0 < k <= k_top
+            }
+        )
+        sparse_cutoff = max(1, int(round(_SPARSE_GRID_RATIOS[-1] * d)))
+        sparse_cands = [k for k in all_cands if k <= sparse_cutoff]
         topk_ms = 0.0
-        if self.sufficient_contraction_delta is not None:
-            sparse_cands = sorted(
-                {
-                    min(k_top, max(1, int(f * d)))
-                    for f in (0.05, 0.10, 0.25)
-                    if min(k_top, max(1, int(f * d))) > 0
-                }
-            )
+        k_stage1 = 0
+
+        if sparse_cands:
             k_stage1 = sparse_cands[-1]
             if k_stage1 < d:
                 part_idx = np.argpartition(abs_r, -k_stage1)[-k_stage1:]
@@ -250,7 +256,11 @@ class JointCompressionController:
             s1_sq_prefix = np.cumsum(s1_vals.astype(np.float64) ** 2)
 
             for k_cand in sparse_cands:
-                if suff_best is not None and total_wire_bits(k_cand, b_min, d) > suff_best[0]:
+                b_min_k = _min_feasible_b(k_cand)
+                if b_min_k is None:
+                    continue
+                rate_lb = self.lambda_rd * (total_wire_bits(k_cand, b_min_k, d) / norm_bits_denom)
+                if best is not None and rate_lb >= best[0]:
                     break
                 clip_i = min(k_cand - 1, int(tail_frac * k_cand))
                 trunc_e = 0.0 if k_cand == d else max(0.0, r_norm_sq - float(s1_sq_prefix[k_cand - 1]))
@@ -263,36 +273,27 @@ class JointCompressionController:
                     pre_clip_a=float(s1_abs[clip_i]),
                 )
 
-            tail_cands = sorted(
-                {k for k in (min(k_top, max(1, int(0.50 * d))), *(k_caps[b] for b in self.bit_set)) if k > k_stage1}
-            )
-            for k_cand in tail_cands:
-                if suff_best is not None and total_wire_bits(k_cand, b_min, d) > suff_best[0]:
-                    break
-                if k_cand == d:
-                    _eval_candidate_k(d, np.arange(d, dtype=np.int64), r_np, abs_r, 0.0)
-                else:
-                    t_p0 = time.perf_counter()
-                    idx_k = np.argpartition(abs_r, -k_cand)[-k_cand:]
-                    topk_ms += (time.perf_counter() - t_p0) * 1000.0
-                    vals_k = r_np[idx_k]
-                    kept_sq = float(np.dot(vals_k, vals_k))
-                    _eval_candidate_k(k_cand, idx_k, vals_k, abs_r[idx_k], max(0.0, r_norm_sq - kept_sq))
-        else:
-            dense_cands = sorted({k_caps[b] for b in self.bit_set if k_caps[b] > 0})
-            for k_cand in dense_cands:
-                if k_cand == d:
-                    _eval_candidate_k(d, np.arange(d, dtype=np.int64), r_np, abs_r, 0.0)
-                else:
-                    t_p0 = time.perf_counter()
-                    idx_k = np.argpartition(abs_r, -k_cand)[-k_cand:]
-                    topk_ms += (time.perf_counter() - t_p0) * 1000.0
-                    vals_k = r_np[idx_k]
-                    kept_sq = float(np.dot(vals_k, vals_k))
-                    _eval_candidate_k(k_cand, idx_k, vals_k, abs_r[idx_k], max(0.0, r_norm_sq - kept_sq))
+        tail_cands = [k for k in all_cands if k > k_stage1]
+        for k_cand in tail_cands:
+            b_min_k = _min_feasible_b(k_cand)
+            if b_min_k is None:
+                continue
+            rate_lb = self.lambda_rd * (total_wire_bits(k_cand, b_min_k, d) / norm_bits_denom)
+            if best is not None and rate_lb >= best[0]:
+                break
+            if k_cand == d:
+                _eval_candidate_k(d, np.arange(d, dtype=np.int64), r_np, abs_r, 0.0)
+            else:
+                t_p0 = time.perf_counter()
+                idx_k = np.argpartition(abs_r, -k_cand)[-k_cand:]
+                topk_ms += (time.perf_counter() - t_p0) * 1000.0
+                vals_k = r_np[idx_k]
+                kept_sq = float(np.dot(vals_k, vals_k))
+                _eval_candidate_k(
+                    k_cand, idx_k, vals_k, abs_r[idx_k], max(0.0, r_norm_sq - kept_sq)
+                )
 
-        chosen = suff_best[1:] if suff_best is not None else best
-        if chosen is None:
+        if best is None:
             next_e = self._cap_residual_np(self.staleness_decay * e_np, g_np)
             ms = (time.perf_counter() - t0) * 1000.0
             return (
@@ -309,7 +310,7 @@ class JointCompressionController:
                 torch.from_numpy(next_e).to(dev).reshape_as(residual),
             )
 
-        best_mse, best_k, best_b, best_idx, best_q, clip_a, alpha_guard, guard_triggered = chosen
+        _, best_mse, best_w_bits, best_k, best_b, best_idx, best_q, clip_a, alpha_guard, guard_triggered = best
         best_cand = np.zeros(d, dtype=np.float32)
         best_cand[best_idx] = best_q
         next_e = self._cap_residual_np(r_np - best_cand, g_np)
@@ -319,7 +320,7 @@ class JointCompressionController:
                 valid_update=True,
                 k=best_k,
                 bit_width=best_b,
-                wire_bits=total_wire_bits(best_k, best_b, d, guard_triggered=guard_triggered),
+                wire_bits=best_w_bits,
                 compressed_delta=torch.from_numpy(best_cand).to(dev).reshape_as(gradient),
                 scale_a=clip_a,
                 alpha_guard=alpha_guard,

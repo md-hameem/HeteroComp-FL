@@ -86,7 +86,9 @@ def resolve_dataset_dir(data_root: str | Path, ds_name: str) -> Path:
             ):
                 return child
             if ds_name == "wisdm" and (
-                (child / "wisdm-dataset").exists() or list(child.rglob("data_*_accel_phone.txt"))
+                (child / "wisdm-dataset").exists()
+                or list(child.rglob("data_*_accel_watch.txt"))
+                or list(child.rglob("data_*_accel_phone.txt"))
             ):
                 return child
     return primary
@@ -161,14 +163,22 @@ def load_uci_har(data_root: str | Path, seed: int = 13, download: bool = False) 
     )
 
 
-def _find_wisdm_phone_dir(ds_dir: Path) -> Path | None:
-    for candidate in (ds_dir / "wisdm-dataset" / "raw" / "phone", ds_dir / "raw" / "phone"):
+def _find_wisdm_sensor_dir(ds_dir: Path, sensor: str) -> Path | None:
+    for candidate in (ds_dir / "wisdm-dataset" / "raw" / sensor, ds_dir / "raw" / sensor):
         if (candidate / "accel").is_dir() and (candidate / "gyro").is_dir():
             return candidate
     for match in ds_dir.rglob("accel"):
-        if match.parent.name == "phone" and (match.parent / "gyro").is_dir():
+        if match.parent.name == sensor and (match.parent / "gyro").is_dir():
             return match.parent
     return None
+
+
+def _find_wisdm_phone_dir(ds_dir: Path) -> Path | None:
+    return _find_wisdm_sensor_dir(ds_dir, "phone")
+
+
+def _find_wisdm_watch_dir(ds_dir: Path) -> Path | None:
+    return _find_wisdm_sensor_dir(ds_dir, "watch")
 
 
 def _parse_wisdm_sensor_file(path: Path) -> pd.DataFrame:
@@ -198,50 +208,83 @@ def _window_wisdm_subject(
     act_to_idx: dict[str, int],
     window_samples: int = 200,
     stride_samples: int = 100,
+    dt_ns: int = 50_000_000,
+    max_gap_ns: int = 2_000_000_000,
 ) -> tuple[np.ndarray, np.ndarray]:
+    """Uniformly resample 20 Hz accel+gyro, mean-center accel per window, add |a_c|, |g|."""
     df_a = _parse_wisdm_sensor_file(accel_path)
     df_g = _parse_wisdm_sensor_file(gyro_path)
     if df_a.empty or df_g.empty:
-        return np.empty((0, 6, window_samples), dtype=np.float32), np.empty((0,), dtype=np.int64)
+        return np.empty((0, 8, window_samples), dtype=np.float32), np.empty((0,), dtype=np.int64)
 
     win_x: list[np.ndarray] = []
     win_y: list[int] = []
-    for act, grp_a in df_a.groupby("act"):
+    min_span_ns = (window_samples - 1) * dt_ns
+
+    for act, grp_a_raw in df_a.groupby("act"):
         act_str = str(act)
         if act_str not in act_to_idx:
             continue
-        grp_g = df_g[df_g["act"] == act_str]
-        if grp_g.empty:
+        grp_g_raw = df_g[df_g["act"] == act_str]
+        if grp_g_raw.empty:
             continue
-        merged = pd.merge_asof(
-            grp_a.sort_values("ts"),
-            grp_g.sort_values("ts"),
-            on="ts",
-            suffixes=("_a", "_g"),
-            direction="nearest",
-            tolerance=50_000_000,
-        ).dropna()
-        if len(merged) < window_samples:
+
+        grp_a = grp_a_raw.groupby("ts", as_index=False)[["x", "y", "z"]].mean().sort_values("ts")
+        grp_g = grp_g_raw.groupby("ts", as_index=False)[["x", "y", "z"]].mean().sort_values("ts")
+        ts_a = grp_a["ts"].to_numpy(dtype=np.int64)
+        ts_g = grp_g["ts"].to_numpy(dtype=np.int64)
+        if len(ts_a) < 2 or len(ts_g) < 2:
             continue
-        arr = merged[["x_a", "y_a", "z_a", "x_g", "y_g", "z_g"]].to_numpy(dtype=np.float32)
+
+        gap_splits = np.where(np.diff(ts_a) > max_gap_ns)[0] + 1
+        seg_starts = np.concatenate(([0], gap_splits))
+        seg_ends = np.concatenate((gap_splits, [len(ts_a)]))
         cls_idx = act_to_idx[act_str]
-        for start in range(0, len(arr) - window_samples + 1, stride_samples):
-            win_x.append(arr[start : start + window_samples].T)
-            win_y.append(cls_idx)
+
+        for s_i, e_i in zip(seg_starts, seg_ends, strict=True):
+            if e_i - s_i < 2:
+                continue
+            t0 = max(int(ts_a[s_i]), int(ts_g[0]))
+            t1 = min(int(ts_a[e_i - 1]), int(ts_g[-1]))
+            if t1 - t0 < min_span_ns:
+                continue
+
+            grid = np.arange(t0, t1 + 1, dt_ns, dtype=np.int64)
+            if len(grid) < window_samples:
+                continue
+
+            grid_f = grid.astype(np.float64)
+            ts_a_seg = ts_a[s_i:e_i].astype(np.float64)
+            ts_g_f = ts_g.astype(np.float64)
+            ax = np.interp(grid_f, ts_a_seg, grp_a["x"].to_numpy()[s_i:e_i])
+            ay = np.interp(grid_f, ts_a_seg, grp_a["y"].to_numpy()[s_i:e_i])
+            az = np.interp(grid_f, ts_a_seg, grp_a["z"].to_numpy()[s_i:e_i])
+            gx = np.interp(grid_f, ts_g_f, grp_g["x"].to_numpy())
+            gy = np.interp(grid_f, ts_g_f, grp_g["y"].to_numpy())
+            gz = np.interp(grid_f, ts_g_f, grp_g["z"].to_numpy())
+
+            seq = np.stack([ax, ay, az, gx, gy, gz], axis=0).astype(np.float32)
+            for start in range(0, seq.shape[1] - window_samples + 1, stride_samples):
+                w6 = seq[:, start : start + window_samples].copy()
+                w6[:3] -= w6[:3].mean(axis=1, keepdims=True)
+                mag_a = np.linalg.norm(w6[:3], axis=0, keepdims=True)
+                mag_g = np.linalg.norm(w6[3:6], axis=0, keepdims=True)
+                win_x.append(np.concatenate([w6, mag_a, mag_g], axis=0).astype(np.float32))
+                win_y.append(cls_idx)
 
     if not win_x:
-        return np.empty((0, 6, window_samples), dtype=np.float32), np.empty((0,), dtype=np.int64)
+        return np.empty((0, 8, window_samples), dtype=np.float32), np.empty((0,), dtype=np.int64)
     return np.stack(win_x, axis=0), np.array(win_y, dtype=np.int64)
 
 
 def ensure_wisdm(ds_dir: Path) -> Path:
-    """Ensure WISDM v2.0 raw phone files exist in `ds_dir`, downloading if absent."""
-    found = _find_wisdm_phone_dir(ds_dir)
+    """Ensure WISDM v2.0 raw watch files exist in `ds_dir`, downloading if absent."""
+    found = _find_wisdm_watch_dir(ds_dir)
     if found is None:
         download_and_extract(WISDM_URL, ds_dir)
-        found = _find_wisdm_phone_dir(ds_dir)
+        found = _find_wisdm_watch_dir(ds_dir)
     if found is None:
-        raise FileNotFoundError(f"Could not locate wisdm-dataset/raw/phone under {ds_dir}")
+        raise FileNotFoundError(f"Could not locate wisdm-dataset/raw/watch under {ds_dir}")
     return found
 
 
@@ -252,20 +295,20 @@ def load_wisdm(
     window_samples: int = 200,
     stride_samples: int = 100,
 ) -> DatasetBundle:
-    """Load WISDM-P (smartphone 6-ch) with 35/8/8 subject split before windowing."""
+    """Load WISDM-W (smartwatch 8-ch, 20 Hz resampled, orient-inv) with 35/8/8 subject split."""
     ds_dir = resolve_dataset_dir(data_root, "wisdm")
-    phone_dir = ensure_wisdm(ds_dir) if download else _find_wisdm_phone_dir(ds_dir)
-    if phone_dir is None:
-        raise FileNotFoundError(f"WISDM-P missing at {ds_dir}. Pass download=True or mount dataset.")
+    watch_dir = ensure_wisdm(ds_dir) if download else _find_wisdm_watch_dir(ds_dir)
+    if watch_dir is None:
+        raise FileNotFoundError(f"WISDM-W missing at {ds_dir}. Pass download=True or mount dataset.")
 
-    accel_files = sorted((phone_dir / "accel").glob("data_*_accel_phone.txt"))
+    accel_files = sorted((watch_dir / "accel").glob("data_*_accel_watch.txt"))
     subj_ids = sorted(
         int(p.name.split("_")[1])
         for p in accel_files
-        if (phone_dir / "gyro" / f"data_{p.name.split('_')[1]}_gyro_phone.txt").is_file()
+        if (watch_dir / "gyro" / f"data_{p.name.split('_')[1]}_gyro_watch.txt").is_file()
     )
     if len(subj_ids) < 51:
-        raise ValueError(f"Expected 51 WISDM smartphone subjects, found {len(subj_ids)}")
+        raise ValueError(f"Expected 51 WISDM smartwatch subjects, found {len(subj_ids)}")
 
     # 18 WISDM activities: A..M, O..S (excluding N)
     act_codes = [c for c in "ABCDEFGHIJKLMOPQRS"]
@@ -279,8 +322,8 @@ def load_wisdm(
         xs, ys = [], []
         for sid in sids:
             wx, wy = _window_wisdm_subject(
-                phone_dir / "accel" / f"data_{sid}_accel_phone.txt",
-                phone_dir / "gyro" / f"data_{sid}_gyro_phone.txt",
+                watch_dir / "accel" / f"data_{sid}_accel_watch.txt",
+                watch_dir / "gyro" / f"data_{sid}_gyro_watch.txt",
                 act_to_idx,
                 window_samples=window_samples,
                 stride_samples=stride_samples,
@@ -318,8 +361,8 @@ def load_wisdm(
 def load_edge_iiot(
     data_root: str | Path,
     seed: int = 13,
-    num_features: int = 61,
-    session_block_size: int = 2000,
+    num_features: int = 46,
+    session_block_size: int = 20000,
 ) -> DatasetBundle:
     """Load Edge-IIoTset CSV using pre-split ordering check and 10/2/3 stratified chunks."""
     ds_dir = resolve_dataset_dir(data_root, "edge_iiot")

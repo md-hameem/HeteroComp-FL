@@ -17,7 +17,12 @@ from torch import nn
 
 from heterocomp.compression.controller import JointCompressionController
 from heterocomp.compression.quantizer import uniform_quantize_sparse
-from heterocomp.compression.wire_bits import HEADER_BITS, max_feasible_k, total_wire_bits
+from heterocomp.compression.wire_bits import (
+    HEADER_BITS,
+    index_bit_width,
+    max_feasible_k,
+    total_wire_bits,
+)
 from heterocomp.data.loaders import DatasetBundle, build_track_clients
 from heterocomp.eval.metrics import evaluate_target_censoring, update_ema
 from heterocomp.fl.server import aggregate_active_updates
@@ -29,7 +34,9 @@ from heterocomp.types import ChannelSample, HardwareTier, NoUpdateReason
 
 RADIO_SPEED_KEYS = {
     "100kbps": ("nb_iot", 100_000.0),
+    "100kbps_tight": ("nb_iot", 100_000.0),
     "500kbps": ("lte_m", 500_000.0),
+    "500kbps_tight": ("lte_m", 500_000.0),
     "2mbps": ("wifi_halow", 2_000_000.0),
 }
 
@@ -124,6 +131,17 @@ def _local_train_step(
     return global_flat - local_flat
 
 
+def _eval_client_loss(
+    model: nn.Module,
+    x_client_t: torch.Tensor,
+    y_client_t: torch.Tensor,
+) -> float:
+    model.eval()
+    loss_fn = nn.CrossEntropyLoss()
+    with torch.no_grad():
+        return float(loss_fn(model(x_client_t), y_client_t).item())
+
+
 def run_fl_experiment(
     cfg: dict[str, Any],
     bundle: DatasetBundle,
@@ -135,9 +153,9 @@ def run_fl_experiment(
     radio_speed: str = "500kbps",
     lr: float | None = None,
     target_score: float | None = None,
-    sufficient_contraction_delta: float | None = _FROM_CFG,
+    lambda_rd: float | None = _FROM_CFG,
 ) -> dict[str, Any]:
-    """Execute one complete Spec v3.0 FL run and write all required artifacts."""
+    """Execute one complete Spec v3.1 FL run and write all required artifacts."""
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -149,13 +167,10 @@ def run_fl_experiment(
         if lr is not None
         else float(fed_cfg.get("dataset_lr", {}).get(bundle.name, 0.05))
     )
-    if sufficient_contraction_delta is _FROM_CFG:
-        raw_suff = comp_cfg.get("sufficient_contraction_delta", 0.85)
-        resolved_suff: float | None = None if raw_suff is None else float(raw_suff)
+    if lambda_rd is _FROM_CFG:
+        resolved_lambda = float(comp_cfg.get("lambda_rd", 2.5))
     else:
-        resolved_suff = (
-            None if sufficient_contraction_delta is None else float(sufficient_contraction_delta)
-        )
+        resolved_lambda = 0.0 if lambda_rd is None else float(lambda_rd)
 
     run_dir.mkdir(parents=True, exist_ok=True)
     with (run_dir / "config_resolved.yaml").open("w", encoding="utf-8") as fh:
@@ -168,7 +183,7 @@ def run_fl_experiment(
                 "alpha": alpha,
                 "radio_speed": radio_speed,
                 "lr": resolved_lr,
-                "sufficient_contraction_delta": resolved_suff,
+                "lambda_rd": resolved_lambda,
                 "device": str(device),
                 "cfg": cfg,
             },
@@ -212,16 +227,31 @@ def run_fl_experiment(
     param_shapes = [p.shape for p in global_model.parameters()]
     param_numels = [p.numel() for p in global_model.parameters()]
     d_total = sum(param_numels)
+    conv_mod_names = {
+        mname for mname, mod in global_model.named_modules() if isinstance(mod, nn.Conv1d | nn.Conv2d)
+    }
+    is_conv_param = torch.cat(
+        [
+            torch.full(
+                (p.numel(),),
+                any(pname == cm or pname.startswith(f"{cm}.") for cm in conv_mod_names),
+                dtype=torch.bool,
+            )
+            for pname, p in global_model.named_parameters()
+        ]
+    )
 
     # Keep compression state on CPU for O(1) zero-CUDA-sync controller execution
     residuals_cpu = [torch.zeros(d_total, dtype=torch.float32) for _ in range(num_clients)]
     c_global = torch.zeros(d_total, dtype=torch.float32, device=device)
     c_clients = [torch.zeros(d_total, dtype=torch.float32, device=device) for _ in range(num_clients)]
     ema_thresh = [0.0 for _ in range(num_clients)]
+    avg_var_prev = 0.0
+    global_loss_est = 0.0
     controller = JointCompressionController(
         bit_set=comp_cfg["bit_set"],
         delta_min=float(comp_cfg["delta_min"]),
-        sufficient_contraction_delta=resolved_suff,
+        lambda_rd=resolved_lambda,
         clipping_percentile=float(comp_cfg["clipping_percentile"]),
         staleness_decay=float(comp_cfg["residual_staleness_decay"]),
         residual_norm_cap_multiplier=float(comp_cfg["residual_norm_cap_multiplier"]),
@@ -254,6 +284,8 @@ def run_fl_experiment(
             active_counts: list[int] = []
             round_bytes = 0
             round_misses = 0
+            round_client_vars: list[float] = []
+            round_client_losses: list[float] = []
 
             for cid in selected.tolist():
                 tier = client_tiers[cid]
@@ -265,6 +297,11 @@ def run_fl_experiment(
                 )
                 b_max, infeasible_reason = compute_max_payload_bits(tier, channel, sim_comp_s)
 
+                client_loss_val = (
+                    _eval_client_loss(global_model, clients_x_t[cid], clients_y_t[cid])
+                    if method == "fedadaptq"
+                    else 0.0
+                )
                 scaffold_corr = (c_global - c_clients[cid]) if method == "scaffold" else None
                 delta_flat = _local_train_step(
                     global_model=global_model,
@@ -284,6 +321,7 @@ def run_fl_experiment(
                 t_ctrl0 = time.perf_counter()
                 valid_update = True
                 guard_triggered = False
+                alpha_guard: float | None = None
                 reason_str = "ok"
                 used_k = d_total
                 used_b = 32
@@ -316,6 +354,7 @@ def run_fl_experiment(
                     residuals_cpu[cid] = next_e if ef_enabled else torch.zeros_like(next_e)
                     valid_update = res.valid_update
                     guard_triggered = res.guard_triggered
+                    alpha_guard = res.alpha_guard
                     used_k = res.k
                     used_b = res.bit_width or 0
                     wire_bits = res.wire_bits
@@ -338,9 +377,23 @@ def run_fl_experiment(
                         )
                         wire_bits = d_total * q_bits + HEADER_BITS + 32
                         used_b = q_bits
-                    elif method == "topk4_ef":
-                        # G001 falsification baseline: Top-k (or B_max feasible at 4-bit) + fixed 4-bit + EF
-                        topk4_ratio = float(bl_cfg.get("topk", {}).get("ratio", 0.25))
+                    elif method == "topk4_fixed":
+                        topk4_ratio = float(
+                            bl_cfg.get("topk4_fixed", bl_cfg.get("topk4", {})).get("ratio", 0.25)
+                        )
+                        used_k = max(1, min(d_total, int(topk4_ratio * d_total)))
+                        _, top_idx = torch.topk(r_vec.abs(), k=used_k, sorted=False)
+                        q_sub, _ = uniform_quantize_sparse(
+                            r_vec[top_idx], bit_width=4, clip_percentile=99.9
+                        )
+                        q_vec = torch.zeros_like(r_vec)
+                        q_vec[top_idx] = q_sub
+                        used_b = 4
+                        wire_bits = total_wire_bits(used_k, 4, d_total)
+                    elif method in ("topk4_capped", "topk4_ef"):
+                        topk4_ratio = float(
+                            bl_cfg.get("topk4_capped", bl_cfg.get("topk4", {})).get("ratio", 0.25)
+                        )
                         cap_k4 = max_feasible_k(b_max, 4, d_total) if b_max > 0 else 1
                         used_k = max(1, min(int(topk4_ratio * d_total), cap_k4))
                         _, top_idx = torch.topk(r_vec.abs(), k=used_k, sorted=False)
@@ -351,17 +404,98 @@ def run_fl_experiment(
                         q_vec[top_idx] = q_sub
                         used_b = 4
                         wire_bits = total_wire_bits(used_k, 4, d_total)
+                    elif method == "fl_cate":
+                        # Vaishnav et al. (IEEE IoT-J 2025): argmax_B (||S_B(r)||^2/||r||^2) / Cost_B
+                        grid_ratios = bl_cfg.get("fl_cate", {}).get(
+                            "grid_ratios", [0.01, 0.02, 0.05, 0.10, 0.15, 0.25, 0.50, 1.0]
+                        )
+                        grid_b = sorted(
+                            {max(1, min(d_total, int(round(float(f) * d_total)))) for f in grid_ratios}
+                        )
+                        r_norm_sq = float(torch.dot(r_vec, r_vec).item())
+                        if r_norm_sq <= 1e-12:
+                            used_k = grid_b[0]
+                            q_vec = torch.zeros_like(r_vec)
+                        else:
+                            sorted_abs, sorted_idx = torch.sort(r_vec.abs(), descending=True)
+                            prefix_sq = torch.cumsum(sorted_abs.square(), dim=0)
+                            b_idx_t = torch.tensor(grid_b, dtype=torch.long) - 1
+                            gains = prefix_sq[b_idx_t] / (r_norm_sq + 1e-12)
+                            costs = torch.tensor(
+                                [
+                                    d_total * 32 + HEADER_BITS
+                                    if b >= d_total
+                                    else total_wire_bits(b, 32, d_total)
+                                    for b in grid_b
+                                ],
+                                dtype=torch.float32,
+                            )
+                            best_pos = int(torch.argmax(gains / costs).item())
+                            used_k = grid_b[best_pos]
+                            top_idx = sorted_idx[:used_k]
+                            q_vec = torch.zeros_like(r_vec)
+                            q_vec[top_idx] = r_vec[top_idx]
+                        used_b = 32
+                        wire_bits = (
+                            d_total * 32 + HEADER_BITS
+                            if used_k >= d_total
+                            else total_wire_bits(used_k, 32, d_total)
+                        )
                     elif method == "fedadaptq":
-                        # G001 falsification baseline: adaptive bit-width without EF or B_max cap
+                        # Hemmati et al. (IEEE DCHPC 2026): var+loss adaptive Top-K, 8b Conv / 4b FC
                         update_ef = False
                         r_vec = delta_cpu
-                        b_choice = 4 if b_max < d_total * 8 else 8
-                        q_vec, _ = uniform_quantize_sparse(
-                            r_vec, bit_width=b_choice, clip_percentile=99.9
+                        cur_var = float(torch.var(delta_cpu, unbiased=False).item())
+                        round_client_vars.append(cur_var)
+                        round_client_losses.append(client_loss_val)
+
+                        fq_cfg = bl_cfg.get("fedadaptq", {})
+                        alpha_fq = float(fq_cfg.get("alpha", 0.5))
+                        beta_fq = float(fq_cfg.get("beta", 0.5))
+                        min_r = float(fq_cfg.get("min_ratio", 0.15))
+                        max_r = float(fq_cfg.get("max_ratio", 1.0))
+
+                        var_ratio = (
+                            1.0 if r_idx == 1 or avg_var_prev <= 1e-12 else cur_var / avg_var_prev
                         )
-                        used_b = b_choice
-                        wire_bits = d_total * b_choice + HEADER_BITS + 32
-                    elif method in ("fedsparq", "fl_cate"):
+                        loss_ratio = (
+                            1.0
+                            if r_idx == 1 or global_loss_est <= 1e-12
+                            else client_loss_val / global_loss_est
+                        )
+                        keep_ratio = max(min_r, min(max_r, alpha_fq * var_ratio + beta_fq * loss_ratio))
+                        used_k = max(1, min(d_total, int(round(keep_ratio * d_total))))
+                        if used_k >= d_total:
+                            sel_mask = torch.ones(d_total, dtype=torch.bool)
+                        else:
+                            _, top_idx = torch.topk(r_vec.abs(), k=used_k, sorted=False)
+                            sel_mask = torch.zeros(d_total, dtype=torch.bool)
+                            sel_mask[top_idx] = True
+
+                        conv_sel = sel_mask & is_conv_param
+                        fc_sel = sel_mask & (~is_conv_param)
+                        k_conv = int(conv_sel.sum().item())
+                        k_fc = int(fc_sel.sum().item())
+                        q_vec = torch.zeros_like(r_vec)
+                        if k_conv > 0:
+                            q_c, _ = uniform_quantize_sparse(
+                                r_vec[conv_sel], bit_width=8, clip_percentile=99.9
+                            )
+                            q_vec[conv_sel] = q_c
+                        if k_fc > 0:
+                            q_f, _ = uniform_quantize_sparse(
+                                r_vec[fc_sel], bit_width=4, clip_percentile=99.9
+                            )
+                            q_vec[fc_sel] = q_f
+
+                        idx_bits = (
+                            0
+                            if used_k >= d_total
+                            else min(used_k * index_bit_width(d_total), d_total)
+                        )
+                        wire_bits = idx_bits + k_conv * 8 + k_fc * 4 + HEADER_BITS + 32
+                        used_b = 8 if k_conv >= k_fc else 4
+                    elif method == "fedsparq":
                         scale = float(bl_cfg.get("fedsparq", {}).get("threshold_scale", 1.0))
                         mean_abs = float(r_vec.abs().mean().item())
                         ema_thresh[cid] = 0.9 * ema_thresh[cid] + 0.1 * mean_abs
@@ -371,7 +505,7 @@ def run_fl_experiment(
                             mask[top_i] = True
                         q_vec = torch.where(mask, r_vec, torch.zeros_like(r_vec))
                         used_k = int(mask.sum().item())
-                        used_b = 32 if method == "fl_cate" else 16
+                        used_b = 16
                         wire_bits = used_k * (32 + used_b) + HEADER_BITS
                     else:
                         # topk (configurable ratio) or adamc (adaptive sparsity up to max_ratio)
@@ -455,11 +589,17 @@ def run_fl_experiment(
                             "k": used_k,
                             "bit_width": used_b,
                             "guard_triggered": guard_triggered,
+                            "alpha_guard": alpha_guard,
                             "reason_code": reason_str,
                         }
                     )
                     + "\n"
                 )
+
+            if round_client_vars:
+                avg_var_prev = sum(round_client_vars) / len(round_client_vars)
+            if round_client_losses:
+                global_loss_est = sum(round_client_losses) / len(round_client_losses)
 
             with torch.no_grad():
                 curr_weights = [p.detach().clone() for p in global_model.parameters()]

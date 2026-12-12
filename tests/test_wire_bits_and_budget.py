@@ -72,17 +72,17 @@ class TestWireBitsAndBudget(unittest.TestCase):
         )
         self.assertEqual(next_e.shape, g.shape)
 
-        # Sufficient contraction (delta=0.85) picks 2-bit or 4-bit over 8-bit when budget allows
-        ctrl_suff = JointCompressionController(sufficient_contraction_delta=0.85)
-        res_suff, _ = ctrl_suff.compress(g, e, b_max=80000)
-        self.assertTrue(res_suff.valid_update)
-        self.assertIn(res_suff.bit_width, (2, 4))
+        # Rate-distortion mode (lambda_rd=2.5) picks lower bitrate than greedy MSE (lambda_rd=0.0)
+        ctrl_rd = JointCompressionController(lambda_rd=2.5)
+        res_rd, _ = ctrl_rd.compress(g, e, b_max=80000)
+        self.assertTrue(res_rd.valid_update)
+        self.assertIn(res_rd.bit_width, (2, 4))
 
-        # Greedy MSE mode (sufficient_contraction_delta=None) picks 8-bit when budget allows
-        ctrl_greedy = JointCompressionController(sufficient_contraction_delta=None)
+        # Greedy MSE ablation (lambda_rd=0.0) minimizes MSE alone and picks 8-bit when budget allows
+        ctrl_greedy = JointCompressionController(lambda_rd=0.0)
         res_greedy, _ = ctrl_greedy.compress(g, e, b_max=80000)
         self.assertEqual(res_greedy.bit_width, 8)
-        self.assertLess(res_suff.wire_bits, res_greedy.wire_bits)
+        self.assertLess(res_rd.wire_bits, res_greedy.wire_bits)
 
         # Infeasible round emits 385-bit no_update and decays residual
         res_fail, decayed_e = ctrl.compress(
@@ -111,12 +111,35 @@ class TestWireBitsAndBudget(unittest.TestCase):
         rel_mse = float(((grad_like - q4) ** 2).sum() / (grad_like**2).sum())
         self.assertLess(rel_mse, 0.20)
 
-        # Joint (k_i, b_i) Pareto search picks sparse (k < d) on heavy-tailed gradients cleanly
-        ctrl = JointCompressionController(sufficient_contraction_delta=0.85)
+        # Rate-distortion grid spans index-list regime (k/d <= 0.067) on heavy-tailed gradients
+        ctrl = JointCompressionController(lambda_rd=2.5)
         res_sparse, _ = ctrl.compress(grad_like, torch.zeros_like(grad_like), b_max=800000)
         self.assertTrue(res_sparse.valid_update)
-        self.assertLess(res_sparse.k, grad_like.numel())
+        self.assertLessEqual(res_sparse.k, int(round(0.10 * grad_like.numel())))
         self.assertLess(res_sparse.wire_bits, total_wire_bits(grad_like.numel(), 4, grad_like.numel()))
+
+    def test_alpha_guard_scalar_recorded_only_when_triggered(self) -> None:
+        # At 2-bit (step = clip_a = 1.0), 0.501 rounds up to 1.0 -> unguarded rel_mse > 0.95
+        # Guard scales q down by alpha_guard ~ 0.501 so rel_mse drops well below 0.95
+        vec = torch.full((1000,), 0.501, dtype=torch.float32)
+        vec[0] = 1.0
+        ctrl = JointCompressionController(bit_set=(2,), lambda_rd=0.0, clipping_percentile=99.9)
+        res, _ = ctrl.compress(vec, torch.zeros_like(vec), b_max=5000)
+        self.assertTrue(res.valid_update)
+        self.assertTrue(res.guard_triggered)
+        self.assertIsNotNone(res.alpha_guard)
+        assert res.alpha_guard is not None
+        self.assertGreater(res.alpha_guard, 0.4)
+        self.assertLess(res.alpha_guard, 0.6)
+
+        # Mild Gaussian with 8-bit budget does not trigger guard -> alpha_guard is None
+        torch.manual_seed(1)
+        g_mild = torch.randn(2000)
+        res_clean, _ = JointCompressionController(lambda_rd=0.0).compress(
+            g_mild, torch.zeros_like(g_mild), b_max=100000
+        )
+        self.assertFalse(res_clean.guard_triggered)
+        self.assertIsNone(res_clean.alpha_guard)
 
 
 if __name__ == "__main__":

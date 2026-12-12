@@ -23,8 +23,15 @@ class TestConfigAndContracts(unittest.TestCase):
         self.assertEqual(cfg["project"]["spec_version"], "v3.0")
         self.assertEqual(cfg["seeds"], [13, 29, 47, 71, 101])
         self.assertEqual(cfg["compression"]["bit_set"], [2, 4, 8])
+        self.assertEqual(cfg["compression"]["selection_mode"], "rate_distortion")
         self.assertAlmostEqual(cfg["compression"]["delta_min"], 0.05)
-        self.assertAlmostEqual(cfg["compression"]["sufficient_contraction_delta"], 0.85)
+        self.assertAlmostEqual(cfg["compression"]["lambda_rd"], 2.5)
+        self.assertEqual(cfg["datasets"]["wisdm"]["sensor"], "smartwatch_only")
+        self.assertEqual(cfg["datasets"]["wisdm"]["channels"], 8)
+        self.assertEqual(cfg["datasets"]["edge_iiot"]["num_features"], 46)
+        self.assertEqual(cfg["datasets"]["edge_iiot"]["session_block_size"], 20000)
+        self.assertIn("100kbps_tight", cfg["deadlines"]["tier1_esp32s3"])
+        self.assertIn("500kbps_tight", cfg["deadlines"]["tier1_esp32s3"])
         for ds in ("uci_har", "wisdm", "edge_iiot"):
             self.assertIn(cfg["federated"]["dataset_lr"][ds], cfg["federated"]["lr_grid"])
 
@@ -35,13 +42,18 @@ class TestConfigAndContracts(unittest.TestCase):
         self.assertEqual(cfg["compression"]["bit_set"], [2, 4, 8])
 
     def test_all_models_under_25k_params(self) -> None:
-        shapes = {"uci_har": (2, 561), "wisdm": (2, 6, 200), "edge_iiot": (2, 61)}
+        shapes = {"uci_har": (2, 561), "wisdm": (2, 8, 200), "edge_iiot": (2, 46)}
         num_classes = {"uci_har": 6, "wisdm": 18, "edge_iiot": 15}
         for ds in ("uci_har", "wisdm", "edge_iiot"):
             model = build_model(ds)
             self.assertLessEqual(count_parameters(model), 25000)
             out = model(torch.randn(*shapes[ds]))
             self.assertEqual(tuple(out.shape), (2, num_classes[ds]))
+            if ds == "wisdm":
+                self.assertEqual(model.classifier[0].in_features, 64 * 4 + 2 * 8)
+                self.assertEqual(count_parameters(model), 24534)
+            elif ds == "edge_iiot":
+                self.assertEqual(count_parameters(model), 15247)
             if ds in ("uci_har", "wisdm"):
                 self.assertTrue(any(isinstance(m, nn.GroupNorm) for m in model.modules()))
                 # Zero-variance inputs must produce finite gradients (no sqrt(0) NaN)
@@ -58,14 +70,26 @@ class TestConfigAndContracts(unittest.TestCase):
             cfg = load_config(abl_dir / fname)
             self.assertEqual(cfg["project"]["spec_version"], "v3.0")
         self.assertTrue(load_config(abl_dir / "no_ef.yaml")["compression"]["disable_error_feedback"])
-        self.assertIsNone(
-            load_config(abl_dir / "greedy_mse.yaml")["compression"]["sufficient_contraction_delta"]
+        self.assertAlmostEqual(
+            load_config(abl_dir / "greedy_mse.yaml")["compression"]["lambda_rd"], 0.0
         )
 
-    def test_all_seven_baselines_registered(self) -> None:
+    def test_all_baselines_registered(self) -> None:
         self.assertEqual(
             list_baselines(),
-            ["fedavg", "fedprox", "scaffold", "topk", "qsgd", "fedsparq", "adamc"],
+            [
+                "fedavg",
+                "fedprox",
+                "scaffold",
+                "topk",
+                "qsgd",
+                "fedsparq",
+                "adamc",
+                "topk4_fixed",
+                "topk4_capped",
+                "fl_cate",
+                "fedadaptq",
+            ],
         )
 
     def test_edge_iiot_sorted_detection(self) -> None:

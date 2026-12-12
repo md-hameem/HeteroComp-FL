@@ -34,7 +34,7 @@ def make_fl_executor(
     lr: float | None = None,
     download_public: bool = False,
     skip_missing_datasets: bool = False,
-    sufficient_contraction_delta: float | None = _FROM_CFG,
+    lambda_rd: float | None = _FROM_CFG,
 ) -> Callable[[SweepJob, dict[str, Any], Path], None]:
     """Create a job executor that caches loaded DatasetBundles per (dataset, seed)."""
     cache: dict[tuple[str, int], DatasetBundle | None] = {}
@@ -70,7 +70,7 @@ def make_fl_executor(
             alpha=job.alpha,
             radio_speed=effective_speed,
             lr=lr,
-            sufficient_contraction_delta=sufficient_contraction_delta,
+            lambda_rd=lambda_rd,
         )
         print(
             f"[Done] {effective_speed}/{job.track}/{job.dataset}/{job.method}/seed_{job.seed} -> "
@@ -137,17 +137,21 @@ def main() -> None:
     parser.add_argument("--shard-index", type=int, default=0)
     parser.add_argument("--num-shards", type=int, default=1)
     parser.add_argument("--max-hours", type=float, default=None)
-    parser.add_argument("--radio-speed", default="500kbps", choices=["100kbps", "500kbps", "2mbps"])
+    parser.add_argument(
+        "--radio-speed",
+        default="500kbps",
+        choices=["100kbps", "100kbps_tight", "500kbps", "500kbps_tight", "2mbps"],
+    )
     parser.add_argument(
         "--radio-speeds",
         nargs="+",
         default=None,
-        choices=["100kbps", "500kbps", "2mbps"],
+        choices=["100kbps", "100kbps_tight", "500kbps", "500kbps_tight", "2mbps"],
         help="Optional list of radio profiles to sweep cleanly into separate subdirs.",
     )
     parser.add_argument("--lr", type=float, default=None)
-    parser.add_argument("--sufficient-contraction", type=float, default=None)
-    parser.add_argument("--no-sufficient-contraction", action="store_true")
+    parser.add_argument("--lambda-rd", type=float, default=None)
+    parser.add_argument("--greedy-mse", action="store_true")
     parser.add_argument("--download-public", action="store_true")
     parser.add_argument("--skip-missing-datasets", action="store_true")
     parser.add_argument("--no-resume", action="store_true")
@@ -183,17 +187,17 @@ def main() -> None:
     )
 
     guard = TimeBudgetGuard(max_hours=max_hours)
-    suff_delta: Any = (
-        None
-        if args.no_sufficient_contraction
-        else (args.sufficient_contraction if args.sufficient_contraction is not None else _FROM_CFG)
+    lambda_arg: Any = (
+        0.0
+        if args.greedy_mse
+        else (args.lambda_rd if args.lambda_rd is not None else _FROM_CFG)
     )
     executor = make_fl_executor(
         radio_speed=args.radio_speed,
         lr=args.lr,
         download_public=args.download_public,
         skip_missing_datasets=args.skip_missing_datasets,
-        sufficient_contraction_delta=suff_delta,
+        lambda_rd=lambda_arg,
     )
     stats = run_sweep(
         cfg=cfg,

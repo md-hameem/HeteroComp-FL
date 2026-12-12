@@ -638,11 +638,11 @@ def _run_edge_fl_eval(
     d_total = sum(param_numels)
 
     residuals_cpu = [torch.zeros(d_total, dtype=torch.float32) for _ in range(num_clients)]
-    raw_suff = comp_cfg.get("sufficient_contraction_delta", 0.85)
+    lambda_val = float(comp_cfg.get("lambda_rd", 2.5))
     controller = JointCompressionController(
         bit_set=comp_cfg["bit_set"],
         delta_min=float(comp_cfg["delta_min"]),
-        sufficient_contraction_delta=None if raw_suff is None else float(raw_suff),
+        lambda_rd=lambda_val,
         clipping_percentile=float(comp_cfg["clipping_percentile"]),
         staleness_decay=float(comp_cfg["residual_staleness_decay"]),
         residual_norm_cap_multiplier=float(comp_cfg["residual_norm_cap_multiplier"]),

@@ -1,5 +1,5 @@
-# Ablation: Disable sufficient contraction early-pick (always pick minimum MSE)
+# Ablation: Disable rate penalty (lambda_rd = 0.0, always pick minimum MSE)
 extends: ../base.yaml
 
 compression:
-  sufficient_contraction_delta: null
+  lambda_rd: 0.0

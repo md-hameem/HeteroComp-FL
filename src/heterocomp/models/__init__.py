@@ -12,11 +12,11 @@ def build_model(dataset_name: str) -> nn.Module:
     """Instantiate the Spec v3.0 <= 25k-parameter model for a target dataset."""
     model: nn.Module
     if dataset_name == "uci_har":
-        model = CNN1DTwoBlock(in_channels=1, num_classes=6)
+        model = CNN1DTwoBlock(in_channels=1, num_classes=6, include_mean_stat=True)
     elif dataset_name == "wisdm":
-        model = CNN1DTwoBlock(in_channels=6, num_classes=18)
+        model = CNN1DTwoBlock(in_channels=8, num_classes=18, include_mean_stat=False)
     elif dataset_name == "edge_iiot":
-        model = EdgeIIoTMLP(in_features=61, num_classes=15)
+        model = EdgeIIoTMLP(in_features=46, num_classes=15)
     else:
         raise ValueError(f"Unknown dataset_name: {dataset_name!r}")
 

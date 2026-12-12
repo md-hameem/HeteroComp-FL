@@ -14,8 +14,14 @@ def count_parameters(model: nn.Module) -> int:
 class CNN1DTwoBlock(nn.Module):
     """Lightweight 2-block GroupNorm 1D-CNN with physical amplitude stats (<= 25,000 params)."""
 
-    def __init__(self, in_channels: int, num_classes: int) -> None:
+    def __init__(
+        self,
+        in_channels: int,
+        num_classes: int,
+        include_mean_stat: bool = True,
+    ) -> None:
         super().__init__()
+        self.include_mean_stat = bool(include_mean_stat)
         self.features = nn.Sequential(
             nn.Conv1d(in_channels, 32, kernel_size=5, padding=2, bias=False),
             nn.GroupNorm(4, 32),
@@ -26,10 +32,11 @@ class CNN1DTwoBlock(nn.Module):
             nn.ReLU(inplace=True),
             nn.MaxPool1d(kernel_size=2),
         )
-        # Avg + max pooling over GroupNorm features + raw channel [mean, std, max_abs] stats
+        # Avg + max pooling over GroupNorm features + physical stats ([ch_mean], ch_std, ch_peak)
         self.avg_pool = nn.AdaptiveAvgPool1d(2)
         self.max_pool = nn.AdaptiveMaxPool1d(2)
-        in_classifier_dim = 64 * 4 + 3 * in_channels
+        n_stat_terms = 3 if self.include_mean_stat else 2
+        in_classifier_dim = 64 * 4 + n_stat_terms * in_channels
         self.classifier = nn.Sequential(
             nn.Linear(in_classifier_dim, 44),
             nn.ReLU(inplace=True),
@@ -39,18 +46,15 @@ class CNN1DTwoBlock(nn.Module):
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         if x.ndim == 2:
             x = x.unsqueeze(1)
-        ch_mean = x.mean(dim=-1)
         ch_std = torch.sqrt(x.var(dim=-1, unbiased=False) + 1e-6)
         ch_peak = x.abs().amax(dim=-1)
         feat = self.features(x)
-        pooled = torch.cat(
-            [
-                self.avg_pool(feat).flatten(1),
-                self.max_pool(feat).flatten(1),
-                ch_mean,
-                ch_std,
-                ch_peak,
-            ],
-            dim=1,
-        )
+        parts = [
+            self.avg_pool(feat).flatten(1),
+            self.max_pool(feat).flatten(1),
+        ]
+        if self.include_mean_stat:
+            parts.append(x.mean(dim=-1))
+        parts.extend([ch_std, ch_peak])
+        pooled = torch.cat(parts, dim=1)
         return self.classifier(pooled)

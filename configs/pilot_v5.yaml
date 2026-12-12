@@ -1,0 +1,7 @@
+# HeteroComp-FL Kill-Gate Pilot v5 Configuration (Spec v3.1, 1-Seed Validation)
+extends: kaggle.yaml
+
+seeds: [13]
+
+federated:
+  server_rounds: 150

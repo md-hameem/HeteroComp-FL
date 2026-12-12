@@ -20,16 +20,18 @@ DOUBLE_COLUMN_WIDTH_IN = 7.16
 
 METHOD_ORDER = [
     "heterocomp",
-    "fedavg",
-    "fedprox",
-    "scaffold",
-    "topk",
+    "topk4_capped",
+    "topk4_fixed",
     "qsgd",
-    "fedsparq",
+    "topk",
     "adamc",
-    "topk4_ef",
-    "fl_cate",
     "fedadaptq",
+    "fedsparq",
+    "fl_cate",
+    "scaffold",
+    "fedprox",
+    "fedavg",
+    "topk4_ef",
 ]
 
 
@@ -86,6 +88,22 @@ def summarize_runs(
         track_val = str(data.get("track", "unknown"))
         if not include_step0 and track_val == "step0_sanity":
             continue
+        t1_mean = float("nan")
+        t1_max = float("nan")
+        c_path = summary_path.parent / "client_metrics.jsonl"
+        if c_path.is_file():
+            t1_vals: list[float] = []
+            for cln in c_path.read_text(encoding="utf-8").splitlines():
+                if not cln:
+                    continue
+                crec = json.loads(cln)
+                if crec.get("tier") == "tier1_esp32s3":
+                    t1_vals.append(float(crec.get("sim_energy_j", 0.0)))
+            if t1_vals:
+                t1_mean = float(np.mean(t1_vals))
+                t1_max = float(np.max(t1_vals))
+
+        total_bytes = int(data.get("total_sim_bytes", 0))
         rows.append(
             {
                 "track": track_val,
@@ -97,15 +115,21 @@ def summarize_runs(
                 "lr": data.get("lr"),
                 "val_score": float(data.get("final_val_score", 0.0)),
                 "test_score": float(data.get("final_test_score", 0.0)),
-                "total_kb": float(data.get("total_sim_bytes", 0)) / 1024.0,
+                "total_sim_bytes": total_bytes,
+                "total_kb": float(total_bytes) / 1024.0,
                 "miss_pct": float(data.get("deadline_miss_rate", 0.0)) * 100.0,
                 "guard_pct": float(data.get("guard_trigger_rate", 0.0)) * 100.0,
                 "bit_2_pct": float(data.get("bit_2_pct", 0.0)),
                 "bit_4_pct": float(data.get("bit_4_pct", 0.0)),
                 "bit_8_pct": float(data.get("bit_8_pct", 0.0)),
+                "no_update_pct": float(data.get("no_update_pct", 0.0)),
                 "ctrl_ms": float(data.get("median_host_ctrl_ms", 0.0)),
                 "energy_j": float(data.get("mean_sim_energy_j", 0.0)),
+                "tier1_energy_mean_j": t1_mean,
+                "tier1_energy_max_j": t1_max,
                 "reached_target": bool(data.get("reached_target", False)),
+                "round_to_target": data.get("round_to_target"),
+                "bytes_to_target_bytes": int(data.get("bytes_to_target", total_bytes)),
                 "bytes_to_target": (
                     f"{data['bytes_to_target'] / 1024:.1f} KB"
                     if data.get("reached_target") and "bytes_to_target" in data
@@ -130,11 +154,14 @@ def summarize_runs(
         cum_b = [int(ln["sim_cum_bytes"]) for ln in lines]
         censor = evaluate_target_censoring(emas, cum_b, target_score=tau, consecutive_required=2)
         row["reached_target"] = bool(censor["reached_target"])
-        row["bytes_to_target"] = (
-            f"{int(censor['bytes_to_target']) / 1024:.1f} KB"  # type: ignore[call-overload]
-            if censor["reached_target"]
-            else "not reached"
-        )
+        if censor["reached_target"]:
+            row["round_to_target"] = int(censor["round_to_target"])  # type: ignore[call-overload]
+            row["bytes_to_target_bytes"] = int(censor["bytes_to_target"])  # type: ignore[call-overload]
+            row["bytes_to_target"] = f"{int(censor['bytes_to_target']) / 1024:.1f} KB"  # type: ignore[call-overload]
+        else:
+            row["round_to_target"] = int(censor["censored_at_round"])  # type: ignore[call-overload]
+            row["bytes_to_target_bytes"] = int(censor["censored_at_bytes"])  # type: ignore[call-overload]
+            row["bytes_to_target"] = "not reached"
 
     df = pd.DataFrame(rows)
     if not df.empty:
@@ -145,6 +172,47 @@ def summarize_runs(
         )
         df = df.reset_index(drop=True)
     return df
+
+
+def aggregate_summary_table(df: pd.DataFrame) -> pd.DataFrame:
+    """Build aggregated table with censored-LB bytes_to_target, rounds, and Tier-1 energy."""
+    if df.empty:
+        return pd.DataFrame()
+
+    group_cols = [c for c in ("radio_speed", "track", "alpha", "dataset", "method") if c in df.columns]
+    agg_rows: list[dict[str, Any]] = []
+    for keys, grp in df.groupby(group_cols, dropna=False, sort=False):
+        key_dict = dict(zip(group_cols, keys if isinstance(keys, tuple) else (keys,), strict=True))
+        n_runs = len(grp)
+        reached = int(grp["reached_target"].sum())
+        b_kb = grp["bytes_to_target_bytes"].astype(float) / 1024.0
+        b_med = float(b_kb.median())
+        b_iqr = float(b_kb.quantile(0.75) - b_kb.quantile(0.25))
+        r_vals = grp["round_to_target"].fillna(0).astype(float)
+        r_med = float(r_vals.median())
+        r_iqr = float(r_vals.quantile(0.75) - r_vals.quantile(0.25))
+        t1_mean = float(grp["tier1_energy_mean_j"].mean())
+        t1_max = float(grp["tier1_energy_max_j"].max())
+        agg_rows.append(
+            {
+                **key_dict,
+                "tau_d": grp["target_score"].iloc[0] if "target_score" in grp else None,
+                "reached": f"{reached}/{n_runs}",
+                "bytes_to_target_kb": f"{b_med:.1f} [{b_iqr:.1f}]",
+                "rounds_to_target": f"{r_med:.1f} [{r_iqr:.1f}]",
+                "total_kb": round(float(grp["total_kb"].mean()), 1),
+                "val_ema": round(float(grp["val_score"].mean()), 4),
+                "test_score": round(float(grp["test_score"].mean()), 4),
+                "miss_pct": round(float(grp["miss_pct"].mean()), 2),
+                "bits_2_4_8_no": (
+                    f"{grp['bit_2_pct'].mean():.1f}/{grp['bit_4_pct'].mean():.1f}/"
+                    f"{grp['bit_8_pct'].mean():.1f}/{grp['no_update_pct'].mean():.1f}"
+                ),
+                "tier1_energy_mean_max_j": f"{t1_mean:.3f} / {t1_max:.3f}",
+                "ctrl_ms": round(float(grp["ctrl_ms"].median()), 3),
+            }
+        )
+    return pd.DataFrame(agg_rows)
 
 
 def _filter_sub(
