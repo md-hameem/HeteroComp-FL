@@ -49,11 +49,10 @@ If a track needs to change a field in `types.py` or `configs/base.yaml`, open a 
 ## 3. Synchronized Milestone Gates
 
 1. **Gate 0 (Step 0 Sanity — Done):**
-   - Verified `pytest -q` (`21 passed`), $\le 25\text{k}$ models (`22,302` / `24,302` / `17,167`), all 3 dataset downloads/mount loaders, and 50-round 1-seed `FedAvg` sanity checks.
-2. **Gate 1 (6 Pilot Pass/Fail Gates — Pilot v4 Verified; Ready for Step D):**
-   - Pilot v4 (`seed=13`, `track_a`, `500kbps` + `100kbps`) confirmed **`#1` lowest uploaded bytes on 6/6 settings**, **`#1` `WISDM-P` test accuracy on both radios (`0.2945` / `0.2632`)**, `0.00%–0.29%` deadline misses, `0.00%–0.43%` guard rate, and `< 1.0 ms` dual-shard Kaggle controller on `Edge-IIoTset` (`0.933–0.940 ms`; `1.111–1.249 ms` on `UCI-HAR`/`WISDM` vs. `0.380 ms` local single-process).
-   - `G001` falsification baselines (`topk4_ef`, `fl_cate`, `fedadaptq`) and ablation YAMLs (`no_ef`, `greedy_mse`, `no_staleness_decay`, `snr_threshold`) are ready for Gate 2 sweeps. See [`docs/RESEARCH_LOG.md`](RESEARCH_LOG.md).
-3. **Gate 2 (Full 5-Seed Sweeps & Physical SBC Benchmark — Queued after Gate 1):**
-   - Run Track A + Track B sweeps on Kaggle `GPU T4 x2` (`configs/kaggle.yaml`, `notebooks/kaggle_runner.ipynb`, dual-GPU sharding via `scripts/run_kaggle_sweep.py`) across all 3 datasets, baselines, and ablations; collect real Pi Zero 2 W / Jetson profiling table (`scripts/profile_sbc.py`).
+   - Verified `pytest -q` (`22 passed`), $\le 25\text{k}$ models (`22,302` / `24,302` / `17,167`), all 3 dataset downloads/mount loaders, and 50-round 1-seed `FedAvg` sanity checks.
+2. **Gate 1 (6 Pilot Pass/Fail Gates — Pilots v1–v4 Complete; `delta_suff` Refinement Ready):**
+   - Pilot v4 (`seed=13`) & Step D Track A (`5` seeds, `450` runs) confirmed `0.04%–0.31%` misses, `0.00%–0.40%` guard rate, and `64%–71%` byte savings vs `greedy_mse`, while `topk4_ef` (`0.25d, 4-bit`) revealed `sufficient_contraction_delta = 0.85` over-selects `8-bit` (`72%–94%`). Track 2 tunes `delta_suff` (`0.78`) ahead of Track B.
+3. **Gate 2 (Full 5-Seed Sweeps & Physical SBC Benchmark — Track A + Ablations Done; Track B Next):**
+   - Completed `Track A` (`330` main runs across `11` methods) + `120` 5-seed Spec v3.0 ablations on Kaggle `GPU T4 x2` ([`experiments/STEP_D_TRACK_A_REPORT.md`](../experiments/STEP_D_TRACK_A_REPORT.md)). Next: `Track B` ($\alpha \in \{0.1, 0.5\}$), forced dropout stress, and real Pi Zero 2 W / Jetson profiling (`scripts/profile_sbc.py`). See [`docs/RESEARCH_LOG.md`](RESEARCH_LOG.md).
 4. **Gate 3 (8-Page IEEE IoT-J Manuscript Freeze — Weeks 6–8):**
    - Strict 8-page two-column IEEEtran PDF, $\le 30$ references, right-censored tables verified against `runs/` logs.

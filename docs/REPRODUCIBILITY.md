@@ -30,7 +30,7 @@ Controller + Top-$k$ + quantizer wall-clock latency (ms) and memory footprint ar
 ```bash
 python scripts/profile_sbc.py --dim 24302 --b-max 40000 --iters 50
 ```
-Host single-process verification measured `0.380 ms` on a trained `CNN1DTwoBlock` gradient (`0.548 ms` `b-max 40000` / `0.723 ms` `b-max 800000` Gaussian worst case), while 2-shard concurrent Kaggle execution in Pilot v4 measured `0.933–0.940 ms` (`Edge-IIoTset`, `PASS`) and `1.111–1.249 ms` (`UCI-HAR`/`WISDM-P`) (see [`docs/RESEARCH_LOG.md`](RESEARCH_LOG.md)); physical edge SBC runs remain queued for Gate 2.
+Host single-process verification measured `0.380 ms` on a trained `CNN1DTwoBlock` gradient (`0.548 ms` `b-max 40000` / `0.723 ms` `b-max 800000` Gaussian worst case), while 5-seed 2-shard concurrent Kaggle execution in Step D Track A measured `0.987–1.046 ms` on `Edge-IIoTset` (`0.620–0.810 ms` `greedy_mse`) and `1.238–1.395 ms` on `UCI-HAR`/`WISDM-P` (see [`docs/RESEARCH_LOG.md`](RESEARCH_LOG.md)); physical edge SBC runs remain queued for Gate 2 completion.
 
 ## 6. Baseline Parity & Falsification Audit (`G001`)
 Per [`docs/LITERATURE_EVIDENCE_REVIEW.md`](LITERATURE_EVIDENCE_REVIEW.md):
