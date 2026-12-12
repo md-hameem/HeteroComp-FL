@@ -1,30 +1,33 @@
-# HeteroComp-FL 3-Author Ownership Map
-# Maintainers: Mohammad Hamim (@md-hameem), Bishal Poudel (@theanxiuser), Vaskar Biswas (@Vaskar71)
+# HeteroComp-FL 4-Author Ownership Map
+# Maintainers: Mohammad Hamim (@md-hameem), Bishal Poudel (@theanxiuser), Vaskar Biswas (@Vaskar71), Nurul Hakim Asif (@Aatist)
 
 # Default & Shared Spec Contracts (cross-track review)
-*                                   @md-hameem @theanxiuser @Vaskar71
-/configs/base.yaml                  @md-hameem @theanxiuser @Vaskar71
-/configs/kaggle.yaml                @md-hameem @theanxiuser @Vaskar71
-/src/heterocomp/types.py            @md-hameem @theanxiuser @Vaskar71
-/src/heterocomp/config.py           @md-hameem @theanxiuser @Vaskar71
-/docs/                              @md-hameem @theanxiuser @Vaskar71
+*                                   @md-hameem @theanxiuser @Vaskar71 @Aatist
+/configs/base.yaml                  @md-hameem @theanxiuser @Vaskar71 @Aatist
+/configs/kaggle.yaml                @md-hameem @theanxiuser @Vaskar71 @Aatist
+/configs/pilot_v5.yaml              @md-hameem @theanxiuser @Vaskar71 @Aatist
+/src/heterocomp/types.py            @md-hameem @theanxiuser @Vaskar71 @Aatist
+/src/heterocomp/config.py           @md-hameem @theanxiuser @Vaskar71 @Aatist
+/docs/                              @md-hameem @theanxiuser @Vaskar71 @Aatist
+/PROJECT_HANDBOOK.md                @md-hameem @theanxiuser @Vaskar71 @Aatist
 
 # Track 1: Systems, Hardware Tiers, Radio Traces, Flower & Kaggle Runtime
 /src/heterocomp/systems/            @md-hameem
 /src/heterocomp/fl/                 @md-hameem
 /src/heterocomp/runtime/            @md-hameem
-/notebooks/                         @md-hameem
+/notebooks/                         @md-hameem @Aatist
 /scripts/kaggle_setup.py            @md-hameem
 /scripts/run_kaggle_sweep.py        @md-hameem
-/scripts/profile_sbc.py             @md-hameem
+/scripts/run_pilot_v5.py            @md-hameem
+/scripts/profile_sbc.py             @md-hameem @Aatist
 
-# Track 2: Joint (k_i, b_i) Compression, Contraction Guard, Error Feedback & Baselines
+# Track 2: Joint (k_i, b_i) Rate-Distortion Compression, Contraction Guard & Baselines
 /src/heterocomp/compression/        @theanxiuser
 /src/heterocomp/baselines/          @theanxiuser
 
-# Track 3: Datasets, Models, Evaluation, Right-Censoring, Plotting & IEEE IoT-J Paper
+# Track 3: Datasets, Models, Evaluation, Right-Censoring, Figures & IEEE IoT-J Manuscript
 /src/heterocomp/data/               @Vaskar71
 /src/heterocomp/models/             @Vaskar71
-/src/heterocomp/eval/               @Vaskar71
-/experiments/                       @Vaskar71
-/paper/                             @Vaskar71
+/src/heterocomp/eval/               @Vaskar71 @Aatist
+/experiments/                       @Vaskar71 @Aatist
+/paper/                             @Vaskar71 @Aatist @md-hameem

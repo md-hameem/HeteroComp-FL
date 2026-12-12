@@ -1,8 +1,10 @@
 # HeteroComp-FL Research Log, Findings & Experimental Audit
 
-**Authors:** Mohammad Hamim, Bishal Poudel, Vaskar Biswas  
-**Target Venue:** *IEEE Internet of Things Journal* (Spec v3.0)  
-**Purpose:** Chronological engineering and scientific record of everything implemented, tested, discovered, and diagnosed across local verification and Kaggle `2 × Tesla T4` sweeps. Every number traces directly to archived logs in [`experiments/`](../experiments/) and [`notebooks/archive/`](../notebooks/archive/).
+**Authors:** Mohammad Hamim, Bishal Poudel, Vaskar Biswas, Nurul Hakim Asif *(provisional order)*  
+**Target Venue:** *IEEE Internet of Things Journal* (Spec v3.0+ / Traditional \$0 APC Route, $\le 8$ Pages)  
+**Purpose:** Chronological engineering and scientific record of everything implemented, tested, discovered, and diagnosed across local verification and Kaggle `2 × Tesla T4` sweeps. Every number traces directly to archived logs in [`experiments/`](../experiments/) and [`notebooks/`](../notebooks/).
+
+> **Current Pause Point:** Paused cleanly after **Phase 11 (Step D2 + Pilot v5)** for 4-author onboarding (`PROJECT_HANDBOOK.md`), **before** any Step D3 code edits.
 
 ---
 
@@ -18,11 +20,15 @@
 | **6. Pilot v2 (`seed=13`)** | `867573e`, `dd1f271` | Re-ran 24-job sweep (`500kbps`) ([`PILOT_V2_SEED13_REPORT.md`](../experiments/PILOT_V2_SEED13_REPORT.md)). Verified `< 1 ms` controller, `SCAFFOLD`/`adamc` fixes, and proved mid-riser quantization (`no 0.0` level) caused 98% `8-bit` saturation. |
 | **7. Steps C1–C3 + Pilot v3** | `32af355`, `9b4da3b` | Implemented zero-centered mid-tread quantizer, true joint `(k_i, b_i)` Pareto search (`sufficient_contraction_delta=0.85`), `torch.kthvalue` `QSGD` clipping, `GroupNorm` + Avg/Max `CNN1DTwoBlock`, `dataset_lr`, and `500kbps + 100kbps` sweeps. Re-ran **48 runs** ([`PILOT_V3_SEED13_REPORT.md`](../experiments/PILOT_V3_SEED13_REPORT.md)): `#1` lowest bytes on 6/6 and `+13.1 pp` `UCI-HAR` EMA (`0.9314`). |
 | **8. Step D-Prep + Pilot v4** | `d616cc9`–`a273802` | Added zero-alloc ufunc controller (`0.380 ms` local grad), dual-shard thread guard, `[mean, std, max_abs]` kinematics branch, `fig4` spacing fix, `G001` baselines (`topk4_ef`, `fl_cate`, `fedadaptq`), and 4 ablation YAMLs ([`PILOT_V4_SEED13_REPORT.md`](../experiments/PILOT_V4_SEED13_REPORT.md)). |
-| **9. Step D Track A (5 Seeds + Ablations)** | `b9c8de2` | Executed **453 total runs** (`330` main runs across `5` seeds × `11` methods × `3` datasets × `2` radios + `120` 5-seed ablation runs + `3` Step 0 runs) in [`step_d_track_a_executed.ipynb`](../notebooks/archive/step_d_track_a_executed.ipynb) & [`STEP_D_TRACK_A_REPORT.md`](../experiments/STEP_D_TRACK_A_REPORT.md). Confirmed `< 0.31%` misses & `70%–89%` byte savings vs `FedAvg`, and surfaced the **`topk4_ef` (`0.25d, 4-bit`) falsification finding** + **`greedy_mse` 3× byte validation**. |
+| **9. Step D Track A (Archived Pre-D2)** | `b9c8de2` | Executed **453 runs** (`330` main + `120` ablations + `3` Step 0) on Kaggle ([`STEP_D_TRACK_A_REPORT.md`](../experiments/STEP_D_TRACK_A_REPORT.md)). Verified `0.04%–0.31%` misses, **`66.10%–86.00%` Total-KB reduction** (**`82.92%–93.15%` `bytes_to_target` reduction**) vs. `FedAvg`, and `64%–71%` byte savings vs. `greedy_mse`; later audited & superseded by Step D2. |
+| **10. Kaggle Data & Model Diagnostic** | `e4f3db1` | Audited `WISDM` (`20 Hz` 8-ch Watch vs. Phone) & `Edge-IIoTset` (`46` exact features vs. `61` zero-pad, `20k`-row chunks) in [`kaggle_wisdm_diagnostic.ipynb`](../notebooks/kaggle_wisdm_diagnostic.ipynb). Proved Watch (`WISDM-W`: **`0.7515`**) vs. Phone (`WISDM-P`: `0.2543`), exposing pocket-orientation invariance & tiny chunk instability. |
+| **11. Step D2 & Kill-Gate Pilot v5** | `6e5fa49` | Implemented `WISDM-W` (`24,534` params), `Edge-IIoTset` `46`-feat `20k`-chunk (`15,247`), Lagrangian Rate-Distortion controller, `alpha_guard` telemetry, fixed `11` baselines, and tight deadlines (`100kbps_tight`, `500kbps_tight`). Ran **68 `seed=13` Pilot v5 runs** (`Stage A/B/C`) on Kaggle `GPU T4 x2`: verified **`0.735–0.747` `WISDM-W`**, **`0.578–0.579` `Edge-IIoTset` Macro-F1**, and **`60.3%` Track B byte savings** (`5,389.6 KB` vs. `13,585.5 KB` `topk4_capped`). Paused here for 4-author onboarding before Step D3. |
 
 ---
 
-## 2. Dataset Inspection & Non-IID Visual Audit (`G003`)
+## 2. Archived Pre-Step-D2 Dataset Inspection & Visual Audit (`b9c8de2`, Superseded by Step D2)
+
+*(Note: The table and figures below reflect the archived pre-Step-D2 `WISDM-P` 6-ch and `Edge-IIoTset` 61-padded-feature / 2,000-row-chunk configuration used during Pilots v1–v4 and Step D Track A. Step D2 switched `WISDM` to `WISDM-W` 8-ch @ 20 Hz with `24,534` params and `Edge-IIoTset` to exact `46` features / `20,000`-row chunks with `15,247` params; see Sections 5–6 below.)*
 
 All three datasets were loaded and partitioned strictly without subject/session leakage using train-only normalization:
 
@@ -43,7 +49,9 @@ All three datasets were loaded and partitioned strictly without subject/session 
 
 ---
 
-## 3. Step D Track A 5-Seed Quantitative Summary (`330` Main + `120` Ablation Runs)
+## 3. Archived Pre-Step-D2 Track A Quantitative Summary (`330` Main + `120` Ablation Runs, `b9c8de2`)
+
+> **Forensic Reconciliation Note:** Pre-Step-D2 Track A is retained here strictly as an archived diagnostic milestone. Re-checking the raw 5-seed summary confirmed `heterocomp` achieved **`66.10%–86.00%` Total-KB reduction** and **`82.92%–93.15%` `bytes_to_target` reduction** vs. `fedavg`. However, forensic code audit (`commit 8644952`) revealed that `topk4_ef` silently used `0.10` ratio and clamped `k <= k_max(b)` without incurring deadline misses, while `WISDM-P` pocket phone signals plateaued near `0.23–0.25` and `Edge-IIoTset` zero-padded `46 -> 61` with tiny `2,000`-row chunks—triggering our Kaggle Data Diagnostic and Step D2 overhaul.
 
 Full per-method tables (Mean ± SD, Median [IQR], right-censored `bytes_to_tau` with `(k/5)` reached count, bit distribution, controller latency, and energy) and all 120 ablation rows are archived in [`STEP_D_TRACK_A_REPORT.md`](../experiments/STEP_D_TRACK_A_REPORT.md), [`step_d_track_a_summary.csv`](../experiments/step_d_track_a_summary.csv), and [`step_d_track_a_ablations.csv`](../experiments/step_d_track_a_ablations.csv).
 
@@ -83,15 +91,47 @@ Full per-method tables (Mean ± SD, Median [IQR], right-censored `bytes_to_tau` 
 
 ---
 
-## 5. Deep Scientific Findings & Critical `Step D2` Revisions Needed Before `Track B`
+## 5. Phase 10 — Kaggle Data & Model Diagnostic (`e4f3db1`, `seed=13`)
 
-1. **`G001` Falsification Alert — Why `topk4_ef` Beat `heterocomp` (`5.3 MB` vs `9.7 MB`):**
-   - Look at `bits_2_4_8` in Section 3: `heterocomp` chose **`8-bit`** in **`71.9%–93.9%`** of client rounds (typically `k = 0.25d`), sending **`3.0 * d` bits**, because **`sufficient_contraction_delta = 0.85`** required `rel_mse <= 0.15`.
-   - Meanwhile `(k = 0.25d, 4-bit)` has `rel_mse ~ 0.16–0.21`, just above `0.15`, yet **`topk4_ef` (`0.25d, 4-bit + EF`)** sends **`2.0 * d` bits** (`41%–50%` fewer bytes!), maintains `0.00%` misses, and achieves **equal or higher test accuracy on `5/6` settings**!
-   - **Action (`Step D2-Fix 1`):** Calibrate `sufficient_contraction_delta` to **`0.78`** (`rel_mse <= 0.22`) so `heterocomp` selects `(0.25d, 4-bit)` / `(0.10d, 4-bit)` / `(0.25d, 2-bit)` dynamically—cutting `heterocomp` bytes below `topk4_ef` while retaining `8-bit` fallback under extreme `Track B` non-IID tails! Also check a tighter-budget comparison (`32kbps`/`50kbps` NB-IoT edge or `k=0.25d` mismatch when `b_max < 2.0 * d`) where fixed `topk4_ef` suffers contraction collapse or forced `no_update`.
-2. **Sufficient Contraction Ablation Validated (`full_heterocomp` vs. `greedy_mse`):**
-   - Across all 6 settings, `sufficient_contraction` cuts uploaded bytes **`64%–71%`** vs. `greedy_mse` (`9.7 MB vs. 29.6 MB` on `uci_har`, `19.6 MB vs. 54.9 MB` on `wisdm`, `4.95 MB vs. 16.77 MB` on `edge_iiot`) with virtually identical accuracy (`0.833 vs. 0.838`, `0.235 vs. 0.236`, `0.542 vs. 0.545`).
-3. **`no_ef` vs. `full_heterocomp` Subtlety:**
-   - `full_heterocomp` beat `no_ef` on Val EMA on **all `6/6` regimes** (`+0.2 pp to +1.6 pp`), yet `no_ef` transmitted fewer bytes (`5.57 MB` vs. `9.72 MB`) because dropping residuals kept `r = g` free of accumulated tails (letting `no_ef` clear `0.85` at `4-bit` more often). Lowering `delta_suff` to `0.78` eliminates that artificial `8-bit` penalty on EF!
-4. **Next Execution Sequence (`Step D2 → D3`):**
-   - Tune `sufficient_contraction_delta` + verify parity on a fast check, then execute **`Track B` (`α = 0.1` and `α = 0.5`)**, **forced dropout stress (`10%`/`30%`)**, and **physical Raspberry Pi Zero 2 W / Jetson profiling (`scripts/profile_sbc.py`)** before freezing [`paper/main.tex`](../paper/main.tex).
+Executed via [`notebooks/kaggle_wisdm_diagnostic.ipynb`](../notebooks/kaggle_wisdm_diagnostic.ipynb) and [`scripts/run_data_diagnostic.py`](../scripts/run_data_diagnostic.py) on Kaggle GPU T4 (`30` centralized epochs for WISDM; `50` FL rounds for Edge-IIoTset):
+
+### 5.1 WISDM v2.0 4-Variant Centralized Diagnostic (`35/8/8` Disjoint Subjects)
+
+| Variant | Best Optimizer / LR | Params | Train/Val/Test Windows | Final Train Acc | Best Val Acc | Test Acc @ Best Val | Final Test Acc |
+| :--- | :--- | ---: | :---: | ---: | ---: | ---: | ---: |
+| **A: Legacy `WISDM-P` (6ch, `+ch_mean`)** | `Adam lr=1e-3` / `SGD 0.03` | `24,302` | `32,933 / 6,935 / 6,547` | `0.8477` / `0.6502` | `0.3306` / `0.3182` | `0.2510` / `0.2543` | `0.2493` / `0.2500` |
+| **B: Orient-Inv `WISDM-P` (20 Hz, 8ch)** | `Adam lr=1e-3` / `SGD 0.01` | `24,534` | `21,253 / 4,830 / 4,828` | `0.7638` / `0.6450` | `0.4663` / `0.4364` | `0.4169` / `0.3855` | `0.4012` / `0.3629` |
+| **C: Orient-Inv `WISDM-W` Watch (20 Hz, 8ch)** | `SGD lr=0.03` / `Adam 1e-3` | `24,534` | `21,187 / 4,766 / 4,898` | `0.8542` / `0.9506` | `0.6609` / `0.6563` | **`0.7515`** / `0.7262` | `0.6982` / **`0.7470`** |
+| **D: Orient-Inv `WISDM-P` Gross 6c (`A-E,M`)** | `Adam lr=1e-3` / `SGD 0.05` | `23,994` | `7,082 / 1,633 / 1,608` | `0.9825` / `0.9215` | `0.8102` / `0.8316` | `0.8557` / `0.8327` | `0.8520` / `0.8470` |
+
+- **Root Cause & Locked Decision:** 12 of WISDM's 18 activities (eating soup/chips/pasta, typing, writing, brushing teeth, clapping, folding clothes) are wrist/hand gestures undetectable from a phone in the pocket (`Variant A` memorized training subjects at `0.8477` train acc vs. `0.251` test). Resampling to uniform `20 Hz`, mean-centering accel per window, adding `[||a_c||_2, ||g||_2]`, dropping `ch_mean` stats, and using **Watch (`WISDM-W`)** lifted 18-class accuracy **3×** to **`0.7515`**.
+
+### 5.2 Edge-IIoTset Schema & Chunk Audit (`DNN-EdgeIIoT-dataset.csv`)
+
+- **Schema:** `2,219,201` rows × `63` columns; dropping `17` leaky/timestamp/label columns yields **exact `46` numeric features** (previously padded `+15` zeros to `61`).
+- **Tiny-Chunk Variance Exposed (`2,000` rows/chunk):** `Fingerprinting` had only `3` test samples and `MITM` had `4` (`0.40` F1 vs. `0.00` F1 on 1 sample swung overall Macro-F1 by `0.0267`). Step D2 increased `session_block_size` to **`20,000` rows** (`300,000` total stratified flows: `Test N=60,000`, `Fingerprinting=27`, `MITM=33`, `XSS=430`).
+
+---
+
+## 6. Phase 11 — Step D2 Upgrades & Kill-Gate Pilot v5 (`6e5fa49`, `seed=13`)
+
+Step D2 updated [`configs/base.yaml`](../configs/base.yaml) and the compression/baseline codebase to:
+- **Datasets & Models:** `UCI-HAR` (`22,302` params, `lr=0.05`), `WISDM-W` (`24,534` params, `8` ch @ `20 Hz`, `lr=0.02`), `Edge-IIoTset` (`15,247` params, `46` features, `20k`-row chunks, `lr=0.05`).
+- **Lagrangian Rate-Distortion Controller (`selection_mode: rate_distortion`):** Minimizes `rel_mse + lambda_rd * bits(k,b) / (32d)` subject to `bits(k,b) <= B_max` and `rel_mse <= 1 - delta_min` across index-list and bitmask grid ratios, logging exact `alpha_guard` scalars (`[0.634, 0.598, 0.6393, 0.7843]` observed on `WISDM-W 100kbps_tight`).
+- **Faithful `11` Baselines + Tight Deadlines:** Split `topk4_fixed` (`25%` 4-bit unconstrained) vs. `topk4_capped` (`min(0.25d, k_max(4))`), implemented vectorized `fl_cate` & `fedadaptq`, and calibrated `100kbps_tight` (`1.5s / 2.0s`) and `500kbps_tight` (`0.8s / 1.0s`).
+
+### 6.1 Pilot v5 Selected Highlights (`68` Runs on Kaggle `GPU T4 x2`, `seed=13`, `150` Rounds)
+
+- **Stage A (`uci_har @ 100kbps_tight`, Val-only $\lambda_{\text{rd}}$ sweep):** Selected $\lambda_{\text{rd}}^* = 2.5$ (`Val EMA 0.8968`, `Total KB 3,591.5`, `b2t 582.2 KB`, `0.0%` misses), whereas `4.0` gave `2,970.9 KB` (`0.8860` EMA) and `6.0` gave `2,513.1 KB` (`0.8850` EMA).
+- **Stage B (`Track A`, `48` runs):**
+  - `WISDM-W` Test reached **`0.7350–0.7356`** (`heterocomp`) and **`0.7356–0.7468`** (`topk4_capped`) vs. `0.6117–0.6997` (`fedavg`).
+  - `Edge-IIoTset` (`N=60,000` test, `500kbps_tight`): `heterocomp` reached **`0.5780` Macro-F1 / `0.9387` Acc** (`MITM 0.6531`, `XSS 0.3333`, `SQL_injection 0.2957`) vs. `fedavg 0.5705` (`XSS 0.1146`, `SQL_injection 0.1598`), `topk4_fixed 0.5792`, `topk4_capped 0.5786`.
+  - `heterocomp` maintained **`0.00%–0.06%` misses** and Tier-1 energy well below `3.0 J` (`mean 0.354–1.415 J`, `max 0.630–1.685 J`); `topk4_fixed` hit **`10.0%–30.72%`** misses, `qsgd` **`15.73%–48.61%`**, and `fedavg` **`60.67%–93.44%`**.
+- **Stage C (`Track B`, `N=100, K=20, alpha=0.1, 100kbps_tight`, `16` runs):**
+  - `fedavg` (`92.43%–93.23%` misses) and `fedsparq` (`50.2%–54.9%` misses) collapsed to **`0.1783 / 0.1930`** (`UCI-HAR`) and **`0.0557 / 0.0555`** (`WISDM-W`).
+  - On `UCI-HAR`, `heterocomp` uploaded **`5,389.6 KB` (`-60.3%` vs. `topk4_capped` `13,585.5 KB`)** by switching to `0.02d, 8-bit` index-list payloads, achieving `0.4697` Test (`0.00%` misses).
+- **Remaining Gaps Triggering Step D3 (Current Pause Point):**
+  1. At `lambda_rd = 2.5`, `heterocomp` still trailed `topk4_capped` Total-KB in 6/6 Stage B runs (`0%–0.2%` `2-bit` selection due to `2-bit` symmetric mid-tread zero-deadzone distortion) and controller runtime sat at `1.157–1.826 ms` (slightly above `1.0 ms` gate).
+  2. Deadlocked `fedavg` (`61%–93%` misses) pulled target $\tau_{d,\alpha}$ down (`0.171` Track B `UCI-HAR`, `0.040` Track B `WISDM-W`, `0.609` Stage A), inflating baseline pass rates.
+  3. **`fl_cate` degeneracy:** Locked at `k/d = 0.01` on `13,600/13,600` (`100%`) rounds (`-4 to -8 pp` Track A accuracy loss).
+  4. **Paused Next Step (Step D3 + Pilot v6):** Implement zero-deadzone 2-bit symmetric 2-centroid quantizer (`+32` header bits), sub-`1.0 ms` no-sort sub-argpartition controller, zero-miss `fedavg_ref` target anchor $\tau_{d,\alpha}$, and single-dataset `uci_har` validation sweep over `lambda_rd in [3.5, 5.0, 6.5, 8.0]` before launching full 5-seed sweeps.

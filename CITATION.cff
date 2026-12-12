@@ -2,8 +2,8 @@ cff-version: 1.2.0
 message: "If you use this codebase or benchmark configuration in your research, please cite the HeteroComp-FL paper and software repository."
 type: software
 title: "HeteroComp-FL: Deadline- and Energy-Aware Joint Sparsification and Quantization for Non-IID Federated IoT"
-version: 0.3.0
-date-released: 2026-12-10
+version: 0.3.1
+date-released: 2026-12-12
 license: MIT
 repository-code: "https://github.com/md-hameem/HeteroComp-FL"
 keywords:
@@ -24,6 +24,10 @@ authors:
   - family-names: "Biswas"
     given-names: "Vaskar"
     email: "vaskarstudy@gmail.com"
+  - family-names: "Asif"
+    given-names: "Nurul Hakim"
+    email: "3820261038@bit.edu.cn"
+    affiliation: "Beijing Institute of Technology (BIT)"
 preferred-citation:
   type: article
   title: "HeteroComp-FL: Deadline- and Energy-Aware Joint Sparsification and Quantization for Non-IID Federated IoT"
@@ -34,6 +38,9 @@ preferred-citation:
       given-names: "Bishal"
     - family-names: "Biswas"
       given-names: "Vaskar"
+    - family-names: "Asif"
+      given-names: "Nurul Hakim"
+      affiliation: "Beijing Institute of Technology (BIT)"
   journal: "IEEE Internet of Things Journal"
   year: 2026
-  notes: "Manuscript in preparation / under submission (Spec v3.0)"
+  notes: "Manuscript in preparation (Author order provisional pending team confirmation before submission; Spec v3.0/v3.1)"

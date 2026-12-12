@@ -12,6 +12,7 @@ authors = [
   {name = "Mohammad Hamim", email = "hamimmd555@gmail.com"},
   {name = "Bishal Poudel", email = "bishalpoudel607@gmail.com"},
   {name = "Vaskar Biswas", email = "vaskarstudy@gmail.com"},
+  {name = "Nurul Hakim Asif", email = "3820261038@bit.edu.cn"},
 ]
 requires-python = ">=3.10"
 dependencies = [

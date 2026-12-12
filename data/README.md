@@ -8,9 +8,9 @@ Raw datasets are **not** committed to this repository. Download the three public
 
 ```text
 data/
-├── uci_har/          # UCI Human Activity Recognition Using Smartphones
-├── wisdm/            # WISDM Smartphone & Smartwatch Activity & Biometrics (UCI ID 507)
-└── edge_iiot/        # Edge-IIoTset Cyber Security Dataset (61 selected features CSV)
+├── uci_har/          # UCI Human Activity Recognition Using Smartphones (561 features)
+├── wisdm/            # WISDM Smartwatch & Smartphone Activity & Biometrics (UCI ID 507; Step D2 uses watch/accel & watch/gyro)
+└── edge_iiot/        # Edge-IIoTset Cyber Security Dataset (46 exact features after dropping 17 leaky/label cols)
 ```
 
 ---
@@ -20,8 +20,8 @@ data/
 | Dataset | License | Split Rule | Normalization | Track A ($N_{\text{train}}, K$) | Track B ($N_{\text{train}}, K$) |
 | :--- | :--- | :--- | :--- | :---: | :---: |
 | **UCI-HAR** | CC BY 4.0 | Disjoint subject-wise: **21 train / 4 val / 5 test** (30 total) | Train-only statistics | $(21, 7)$ | $(100, 20)$, Dirichlet $\alpha \in \{0.1, 0.5\}$ |
-| **WISDM v2.0 (`WISDM-P`)** | CC BY 4.0 | Smartphone-only (6 ch @ 20 Hz); window (200 samples, stride 100) **after** disjoint **35 train / 8 val / 8 test** subject split | Train-only statistics | $(35, 12)$ | $(100, 20)$, Dirichlet $\alpha \in \{0.1, 0.5\}$ |
-| **Edge-IIoTset** | CC BY 4.0 | Pre-split inspection via `inspect_edge_iiot_ordering()`; if `frame.time` is absent or rows are sorted by `Attack_type`, build **15 disjoint stratified capture chunks** (2,000 flows each $\rightarrow$ **10 train / 2 val / 3 test**) | Train-only statistics | $(10, 5)$ | $(100, 20)$, Dirichlet $\alpha \in \{0.1, 0.5\}$ |
+| **WISDM v2.0 (`WISDM-W`)** | CC BY 4.0 | Smartwatch-only (`watch/accel` + `watch/gyro`), uniform **20 Hz** (`50 ms`) resampling, per-window mean-centered accel + `[||a_c||_2, ||g||_2]` (**8 ch**), window 200 / stride 100 **after** disjoint **35 train / 8 val / 8 test** subject split | Train-only statistics | $(35, 12)$ | $(100, 20)$, Dirichlet $\alpha \in \{0.1, 0.5\}$ |
+| **Edge-IIoTset** | CC BY 4.0 | Pre-split inspection via `inspect_edge_iiot_ordering()`; exact **46** numeric features (17 leaky/timestamp/label cols dropped); **15 disjoint stratified chunks** (`20,000` flows each = `300,000` total $\rightarrow$ **10 train / 2 val / 3 test**) | Train-only statistics | $(10, 5)$ | $(100, 20)$, Dirichlet $\alpha \in \{0.1, 0.5\}$ |
 
 ---
 
