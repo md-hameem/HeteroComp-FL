@@ -32,8 +32,16 @@ def dirichlet_partition(
     min_samples_per_client: int = 1,
 ) -> list[np.ndarray]:
     """Partition held-in training indices into `num_clients` Dirichlet(alpha) shards."""
+    if len(labels) < num_clients * min_samples_per_client:
+        raise ValueError(
+            f"Cannot allocate {min_samples_per_client} samples to {num_clients} clients "
+            f"with only {len(labels)} total samples"
+        )
+
     rng = np.random.default_rng(seed)
     classes = np.unique(labels)
+    best_bins: list[list[int]] | None = None
+    best_deficits = num_clients + 1
 
     for _ in range(100):
         client_bins: list[list[int]] = [[] for _ in range(num_clients)]
@@ -48,9 +56,22 @@ def dirichlet_partition(
                     client_bins[cid].extend(cls_idx[offset : offset + cnt].tolist())
                     offset += cnt
 
-        if all(len(b) >= min_samples_per_client for b in client_bins):
+        deficits = sum(1 for b in client_bins if len(b) < min_samples_per_client)
+        if deficits == 0:
             return [np.array(sorted(b), dtype=np.int64) for b in client_bins]
+        if deficits < best_deficits:
+            best_deficits = deficits
+            best_bins = client_bins
 
-    raise RuntimeError(
-        f"Failed to satisfy min_samples_per_client={min_samples_per_client} for alpha={alpha}"
-    )
+    # Rebalance only empty/under-minimum clients from the richest donors (e.g. alpha=0.1, N=100, C=6)
+    assert best_bins is not None
+    for cid in range(num_clients):
+        while len(best_bins[cid]) < min_samples_per_client:
+            donor = max(range(num_clients), key=lambda k: len(best_bins[k]))
+            if len(best_bins[donor]) <= min_samples_per_client:
+                raise RuntimeError(
+                    f"Failed to satisfy min_samples_per_client={min_samples_per_client} for alpha={alpha}"
+                )
+            best_bins[cid].append(best_bins[donor].pop())
+
+    return [np.array(sorted(b), dtype=np.int64) for b in best_bins]

@@ -5,12 +5,13 @@ from __future__ import annotations
 import unittest
 from pathlib import Path
 
+import numpy as np
 import torch
 from torch import nn
 
 from heterocomp.baselines import list_baselines
 from heterocomp.config import load_config
-from heterocomp.data.splits import inspect_edge_iiot_ordering
+from heterocomp.data.splits import dirichlet_partition, inspect_edge_iiot_ordering
 from heterocomp.eval.metrics import evaluate_target_censoring, update_ema
 from heterocomp.models import build_model, count_parameters
 
@@ -100,6 +101,16 @@ class TestConfigAndContracts(unittest.TestCase):
         self.assertFalse(sorted_report["has_frame_time"])
         self.assertTrue(sorted_report["is_sorted_by_label"])
         self.assertEqual(sorted_report["recommended_split"], "stratified_session_chunks")
+
+    def test_dirichlet_alpha01_100_clients_non_empty(self) -> None:
+        # Mimic UCI-HAR scale: 7,234 train samples across 6 classes, 100 clients, alpha=0.1
+        labels = np.repeat(np.arange(6, dtype=np.int64), 1206)[:7234]
+        shards = dirichlet_partition(
+            labels=labels, num_clients=100, alpha=0.1, seed=13, min_samples_per_client=1
+        )
+        self.assertEqual(len(shards), 100)
+        self.assertTrue(all(len(s) >= 1 for s in shards))
+        self.assertEqual(sum(len(s) for s in shards), len(labels))
 
     def test_right_censoring_protocol(self) -> None:
         ema = None
