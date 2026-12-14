@@ -6,19 +6,21 @@ This guide keeps all four co-authors productive in parallel without breaking Spe
 
 ## 1. Co-Author Roster & Ownership Matrix
 
-**Provisional Author Roster** *(author order to be confirmed jointly prior to IEEE IoT-J submission)*:
+**Author Roster** (`Hamim -> Asif -> Poudel -> Biswas`):
 
-| Track / Role | Owner | Email & GitHub | Primary Modules | Core Responsibilities |
+| Track / Role | Owner (Order) | Email, ORCID & GitHub | Primary Modules | Core Responsibilities |
 | :--- | :--- | :--- | :--- | :--- |
-| **Track 1 — Systems, Runtime & Edge Hardware** | **Mohammad Hamim** *(BIT)* | `hamimmd555@gmail.com` • [`@md-hameem`](https://github.com/md-hameem) | `src/heterocomp/systems/`, `fl/`, `runtime/`, `scripts/`, `configs/` | Hardware tiers, wireless fading traces, exact $B_i^{\max}$ solver, Flower `1.45.0` orchestration, Kaggle dual-T4 runner, real Raspberry Pi Zero 2 W / Jetson SBC profiling (`profile_sbc.py`). |
-| **Track 2 — Compression, Theory & Baselines** | **Bishal Poudel** *(BIT)* | `bishalpoudel607@gmail.com` • [`@theanxiuser`](https://github.com/theanxiuser) | `src/heterocomp/compression/`, `baselines/` | Wire-bit accounting, Lagrangian Rate-Distortion controller, zero-deadzone 2-bit quantizer, contractive EF + non-convex $O(1/\sqrt{T})$ proof, `11` registered baselines & parity checks. |
-| **Track 3 — Data, Models, Eval & Manuscript** | **Vaskar Biswas** *(BIT)* | `vaskarstudy@gmail.com` • [`@Vaskar71`](https://github.com/Vaskar71) | `src/heterocomp/data/`, `models/`, `eval/`, `experiments/` | Leakage-free `UCI-HAR` / `WISDM-W` / `Edge-IIoTset` loaders, Track A/B splits, $\le 25\text{k}$ models, right-censoring & target $\tau_{d,\alpha}$, publication plots & tables. |
-| **Track 4 — Writing, Figures & IEEE IoT-J Package** | **Nurul Hakim Asif** *(BIT)* | `3820261038@bit.edu.cn` • [`@Aatist`](https://github.com/Aatist) | `paper/`, `docs/`, `experiments/` | IEEE IoT-J 8-page LaTeX drafting/tightening, architecture schematics & figure polish, 28–30 BibTeX verification, ablation & artifact packaging, pre-submission audit. |
+| **Track 1 — Systems, Runtime & Edge Hardware** | **1. Mohammad Hamim** *(CS, BIT)* | `3820261041@bit.edu.cn` • [`0000-0002-2503-4202`](https://orcid.org/0000-0002-2503-4202) • [`@md-hameem`](https://github.com/md-hameem) | `src/heterocomp/systems/`, `fl/`, `runtime/`, `scripts/`, `configs/` | Hardware tiers, wireless fading traces, exact $B_i^{\max}$ solver, Flower `1.45.0` orchestration, Kaggle dual-T4 runner, real Raspberry Pi Zero 2 W / Jetson SBC profiling (`profile_sbc.py`). |
+| **Track 4 — Writing, Figures & IEEE IoT-J Package** | **2. Nurul Hakim Asif** *(CS, BIT)* | `3820261038@bit.edu.cn` • [`0009-0000-8415-0716`](https://orcid.org/0009-0000-8415-0716) • [`@Aatist`](https://github.com/Aatist) | `paper/`, `docs/`, `experiments/` | IEEE IoT-J 8-page LaTeX drafting/tightening, architecture schematics & figure polish, 28–30 BibTeX verification, ablation & artifact packaging, pre-submission audit. |
+| **Track 2 — Compression, Theory & Baselines** | **3. Bishal Poudel** *(Cyberspace, BIT)* | `bishalpoudel607@gmail.com` • [`0009-0008-5169-9604`](https://orcid.org/0009-0008-5169-9604) • [`@theanxiuser`](https://github.com/theanxiuser) | `src/heterocomp/compression/`, `baselines/` | Wire-bit accounting, Lagrangian Rate-Distortion controller, zero-deadzone 2-bit quantizer, contractive EF + non-convex $O(1/\sqrt{T})$ proof, baselines & parity checks. |
+| **Track 3 — Data, Models, Eval & Manuscript** | **4. Vaskar Biswas** *(CS, BIT)* | `vaskarstudy@gmail.com` • [`0009-0007-7881-5663`](https://orcid.org/0009-0007-7881-5663) • [`@Vaskar71`](https://github.com/Vaskar71) | `src/heterocomp/data/`, `models/`, `eval/`, `experiments/` | Leakage-free `UCI-HAR` / `WISDM-W` / `Edge-IIoTset` loaders, Track A/B splits, $\le 25\text{k}$ models, right-censoring & target $\tau_{d,\alpha}$, publication plots & tables. |
+
+*(Affiliations: Hamim, Asif, and Biswas — **School of Computer Science and Technology, Beijing Institute of Technology, Beijing, China**; Poudel — **School of Cyberspace Science and Technology, Beijing Institute of Technology, Beijing, China**.)*
 
 ### IEEE Internet of Things Journal (IoT-J) Submission Guardrails
 - **Target Route:** **Traditional Subscription ($0 APC)** submission (backup venue: *Elsevier Ad Hoc Networks*).
 - **Strict Page Budget:** **$\le 8$ pages** in two-column IEEEtran format (excess page charges apply beyond 8 pages).
-- **Mandatory Author ORCIDs:** Every co-author must supply a valid **ORCID iD** in `paper/main.tex` and the IEEE ScholarOne portal before submission.
+- **Author ORCIDs (`DONE — 4/4 Verified`):** All 4 verified ORCIDs and distinct BIT school affiliations are embedded in [`paper/main.tex`](../paper/main.tex) and [`CITATION.cff`](../CITATION.cff).
 - **IEEE PSPB AI Disclosure:** Any AI-assisted coding/editing assistance must be disclosed transparently in the manuscript Acknowledgments per IEEE PSPB policy.
 
 ### Module Deliverables by Track
@@ -68,4 +70,4 @@ If a track needs to change a field in `types.py` or `configs/base.yaml`, open a 
 3. **Gate 2 (Step D3 Pilot v6 + Full 5-Seed Sweeps & Physical SBC Benchmark — Next After Onboarding):**
    - Land Step D3 + pass Pilot v6 kill-gate, then execute full 5-seed `Track A`, `Track B` ($\alpha \in \{0.1, 0.5\}$), 9 ablations, forced dropout stress (`10%`/`30%`), and real Raspberry Pi Zero 2 W / Jetson profiling (`scripts/profile_sbc.py`).
 4. **Gate 3 (8-Page IEEE IoT-J Manuscript Freeze & Submission):**
-   - Finalize author order + all 4 ORCIDs, complete non-convex $O(1/\sqrt{T})$ proof, build $\le 8$-page two-column IEEEtran PDF with $\le 30$ verified BibTeX references, and submit via Traditional ($0 APC) route.
+   - Complete non-convex $O(1/\sqrt{T})$ proof, build $\le 8$-page two-column IEEEtran PDF (all 4 author ORCIDs & BIT schools already verified in `paper/main.tex`) with $\le 30$ verified BibTeX references, and submit via Traditional ($0 APC) route.

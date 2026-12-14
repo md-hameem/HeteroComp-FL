@@ -1,6 +1,6 @@
 # HeteroComp-FL — Project Handbook & Co-Author Onboarding Guide
 
-> **Purpose of This Document:** Standalone all-in-one reference for the **HeteroComp-FL** team (**Mohammad Hamim, Bishal Poudel, Vaskar Biswas, Nurul Hakim Asif**). Reading this single file gives every co-author the complete research context, exact technical architecture, verified experiment numbers through **Kill-Gate Pilot v5**, our exact pause point, and the step-by-step plan from **Step D3 → 5-Seed Sweeps → IEEE IoT-J Submission**.
+> **Purpose of This Document:** Standalone all-in-one reference for the **HeteroComp-FL** team (**Mohammad Hamim, Nurul Hakim Asif, Bishal Poudel, Vaskar Biswas**). Reading this single file gives every co-author the complete research context, exact technical architecture, verified experiment numbers through **Kill-Gate Pilot v5**, our exact pause point, and the step-by-step plan from **Step D3 → 5-Seed Sweeps → IEEE IoT-J Submission**.
 
 ---
 
@@ -24,14 +24,14 @@
 - **GitHub Repository:** [`https://github.com/md-hameem/HeteroComp-FL`](https://github.com/md-hameem/HeteroComp-FL) (`main` branch, MIT License for code, CC BY 4.0 datasets).
 - **Publication Guardrails:** Mandatory **ORCID iD** for all 4 co-authors in ScholarOne & [`paper/main.tex`](paper/main.tex), transparent **IEEE PSPB AI-use disclosure** in Acknowledgments, and zero hallucinated metrics (every number traced to `runs/` & archived reports).
 
-### Co-Author Roster *(Provisional Author Order — Confirm Jointly Before Submission)*
+### Co-Author Roster
 
-| Author | Affiliation | Email | GitHub | Primary Track & Ownership | ORCID Status |
-| :--- | :--- | :--- | :--- | :--- | :---: |
-| **Mohammad Hamim** | Beijing Institute of Technology (BIT) | `hamimmd555@gmail.com` | [`@md-hameem`](https://github.com/md-hameem) | **Track 1:** Systems, Wireless, Flower `1.45.0` Runtime, Kaggle T4 x2 Runner, Real SBC Profiling | Add in `paper/main.tex` |
-| **Bishal Poudel** | Beijing Institute of Technology (BIT) | `bishalpoudel607@gmail.com` | [`@theanxiuser`](https://github.com/theanxiuser) | **Track 2:** Compression Algorithm, Wire-Bit Accounting, RD Controller, Theory (`O(1/sqrt(T))`), 11 Baselines | Add in `paper/main.tex` |
-| **Vaskar Biswas** | Beijing Institute of Technology (BIT) | `vaskarstudy@gmail.com` | [`@Vaskar71`](https://github.com/Vaskar71) | **Track 3:** Leakage-Free Datasets (`UCI-HAR`, `WISDM-W`, `Edge-IIoTset`), Models (`<=25k`), Eval & Plots | Add in `paper/main.tex` |
-| **Nurul Hakim Asif** | Beijing Institute of Technology (BIT) | `3820261038@bit.edu.cn` | [`@Aatist`](https://github.com/Aatist) | **Track 4:** IEEE IoT-J 8-Page Manuscript, Schematics/Figures, 28–30 BibTeX Audit & Submission Pack | Add in `paper/main.tex` |
+| Order | Author | Affiliation | Email | GitHub | Primary Track & Ownership | ORCID Status |
+| :---: | :--- | :--- | :--- | :--- | :--- | :---: |
+| **1** | **Mohammad Hamim** | School of Computer Science and Technology, Beijing Institute of Technology, Beijing, China | `3820261041@bit.edu.cn` | [`@md-hameem`](https://github.com/md-hameem) | **Track 1:** Systems, Wireless, Flower `1.45.0` Runtime, Kaggle T4 x2 Runner, Real SBC Profiling | **DONE:** [`0000-0002-2503-4202`](https://orcid.org/0000-0002-2503-4202) |
+| **2** | **Nurul Hakim Asif** | School of Computer Science and Technology, Beijing Institute of Technology, Beijing, China | `3820261038@bit.edu.cn` | [`@Aatist`](https://github.com/Aatist) | **Track 4:** IEEE IoT-J 8-Page Manuscript, Schematics/Figures, 28–30 BibTeX Audit & Submission Pack | **DONE:** [`0009-0000-8415-0716`](https://orcid.org/0009-0000-8415-0716) |
+| **3** | **Bishal Poudel** | School of Cyberspace Science and Technology, Beijing Institute of Technology, Beijing, China | `bishalpoudel607@gmail.com` | [`@theanxiuser`](https://github.com/theanxiuser) | **Track 2:** Compression Algorithm, Wire-Bit Accounting, RD Controller, Theory (`O(1/sqrt(T))`), Baselines | **DONE:** [`0009-0008-5169-9604`](https://orcid.org/0009-0008-5169-9604) |
+| **4** | **Vaskar Biswas** | School of Computer Science and Technology, Beijing Institute of Technology, Beijing, China | `vaskarstudy@gmail.com` | [`@Vaskar71`](https://github.com/Vaskar71) | **Track 3:** Leakage-Free Datasets (`UCI-HAR`, `WISDM-W`, `Edge-IIoTset`), Models (`<=25k`), Eval & Plots | **DONE:** [`0009-0007-7881-5663`](https://orcid.org/0009-0007-7881-5663) |
 
 ---
 
@@ -235,15 +235,15 @@ Run across frozen seeds `[13, 29, 47, 71, 101]` on Kaggle `GPU T4 x2`:
 ### Phase 4 — 8-Page IEEE IoT-J Manuscript & Submission
 - Populate [`paper/main.tex`](paper/main.tex) strictly within **$\le 8$ IEEEtran two-column pages** (Tables I–IV, Figs. 1–4, zero unverified metrics).
 - Audit [`paper/references.bib`](paper/references.bib) (`28–30` verified, non-hallucinated references aligned with `LITERATURE_EVIDENCE_REVIEW.md`).
-- Confirm final author order, insert all **4 ORCIDs**, include **IEEE PSPB AI disclosure** in Acknowledgments, run final Artifact Evaluation check, and submit via **Traditional ($0 APC)** route.
+- Author order (`Hamim -> Asif -> Poudel -> Biswas`) and all **4 ORCIDs** verified in [`paper/main.tex`](paper/main.tex) and [`CITATION.cff`](CITATION.cff); include **IEEE PSPB AI disclosure** in Acknowledgments, run final Artifact Evaluation check, and submit via **Traditional ($0 APC)** route.
 
 ---
 
 ## 8. Co-Author Onboarding Checklist
 
-Before we start Step D3 edits, every co-author should complete these 5 quick actions:
+Before we start Step D3 edits, every co-author should complete these quick actions:
 1. **Clone & Run Checks Locally:** Clone `https://github.com/md-hameem/HeteroComp-FL`, install `requirements-dev.txt`, and verify `ruff check src tests scripts`, `mypy src`, and `pytest -q` pass locally.
 2. **Read Core Anchors:** Read this `PROJECT_HANDBOOK.md`, skim [`docs/TEAM_WORKFLOW.md`](docs/TEAM_WORKFLOW.md) and [`configs/base.yaml`](configs/base.yaml), and inspect [`docs/LITERATURE_EVIDENCE_REVIEW.md`](docs/LITERATURE_EVIDENCE_REVIEW.md) Sections 4C & 5.
-3. **Confirm Profile Details:** Verify your exact **name spelling, email, GitHub access (`CODEOWNERS`), Track assignment**, and send your **16-digit ORCID iD** so we can update [`paper/main.tex`](paper/main.tex) and [`CITATION.cff`](CITATION.cff).
-4. **Confirm Author Order Policy:** Agree on final author ordering rules (contribution-based confirmation before submission).
-5. **Review Step D3 Design:** Check Section 7 Phase 1 above and [`docs/RESEARCH_LOG.md`](docs/RESEARCH_LOG.md) Section 6 so the whole team agrees on Step D3 before touching `src/` or `configs/`.
+3. **Profile Details, Schools & ORCIDs (`DONE — 4/4 Verified`):** Exact author order (`1. Mohammad Hamim`, `2. Nurul Hakim Asif`, `3. Bishal Poudel`, `4. Vaskar Biswas`), BIT school affiliations (`School of Computer Science and Technology` for Hamim, Asif, Biswas; `School of Cyberspace Science and Technology` for Poudel), emails, and all 4 ORCID iDs are updated in [`paper/main.tex`](paper/main.tex) and [`CITATION.cff`](CITATION.cff).
+4. **GitHub Access (`CODEOWNERS`):** Confirm all 4 handles (`@md-hameem`, `@Aatist`, `@theanxiuser`, `@Vaskar71`) have repo collaborator permissions.
+5. **Review Step D3 Design:** Check Section 7 Phase 1 above and [`docs/RESEARCH_LOG.md`](docs/RESEARCH_LOG.md) Section 6 so the whole team agrees on Step D3 before launching 5-seed sweeps.

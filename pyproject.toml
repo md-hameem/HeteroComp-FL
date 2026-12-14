@@ -9,10 +9,10 @@ description = "HeteroComp-FL: Deadline- and Energy-Aware Joint Sparsification an
 readme = "README.md"
 license = {text = "MIT"}
 authors = [
-  {name = "Mohammad Hamim", email = "hamimmd555@gmail.com"},
+  {name = "Mohammad Hamim", email = "3820261041@bit.edu.cn"},
+  {name = "Nurul Hakim Asif", email = "3820261038@bit.edu.cn"},
   {name = "Bishal Poudel", email = "bishalpoudel607@gmail.com"},
   {name = "Vaskar Biswas", email = "vaskarstudy@gmail.com"},
-  {name = "Nurul Hakim Asif", email = "3820261038@bit.edu.cn"},
 ]
 requires-python = ">=3.10"
 dependencies = [

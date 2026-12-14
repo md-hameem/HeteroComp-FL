@@ -1,6 +1,6 @@
 # Contributing to HeteroComp-FL (4-Author Team Rules)
 
-This repository follows **Spec v3.0/v3.1** (`docs/specs/heterocomp-fl-blueprint-v3.0.md` and `PROJECT_HANDBOOK.md`). All four co-authors share `src/heterocomp/types.py` and `configs/base.yaml` as strict contracts so work proceeds in parallel with minimal merge conflicts.
+Maintainers: Mohammad Hamim (`@md-hameem`), Nurul Hakim Asif (`@Aatist`), Bishal Poudel (`@theanxiuser`), Vaskar Biswas (`@Vaskar71`). This repository follows **Spec v3.0/v3.2** (`docs/specs/heterocomp-fl-blueprint-v3.0.md` and `PROJECT_HANDBOOK.md`). All four co-authors share `src/heterocomp/types.py` and `configs/base.yaml` as strict contracts so work proceeds in parallel with minimal merge conflicts.
 
 ## 1. Ownership & Branching
 

@@ -10,7 +10,7 @@
 [![Spec v3.0](https://img.shields.io/badge/Spec-v3.0%20Audit--Hardened-blueviolet.svg)](configs/base.yaml)
 
 **Official reference implementation and reproducibility package for *HeteroComp-FL***  
-Mohammad Hamim, Bishal Poudel, Vaskar Biswas, Nurul Hakim Asif *(provisional author order)*  
+Mohammad Hamim, Nurul Hakim Asif, Bishal Poudel, Vaskar Biswas  
 *Target Venue: IEEE Internet of Things Journal (Manuscript in Preparation, Traditional \$0 APC Route, $\le 8$ Pages)*
 
 > **New Co-Authors / Reviewers Start Here:** Read **[`PROJECT_HANDBOOK.md`](PROJECT_HANDBOOK.md)** — the all-in-one onboarding guide covering our problem statement, 122-paper audit, current Step D2/Pilot v5 architecture, verified results, pause point, and Step D3 → Paper roadmap.
@@ -213,11 +213,11 @@ If you find this repository or benchmark specification useful in your research, 
 
 ```bibtex
 @article{hamim2026heterocompfl,
-  author  = {Hamim, Mohammad and Poudel, Bishal and Biswas, Vaskar and Asif, Nurul Hakim},
+  author  = {Hamim, Mohammad and Asif, Nurul Hakim and Poudel, Bishal and Biswas, Vaskar},
   title   = {HeteroComp-FL: Deadline- and Energy-Aware Joint Sparsification and Quantization for Non-IID Federated IoT},
   journal = {IEEE Internet of Things Journal},
   year    = {2026},
-  note    = {Manuscript in preparation (provisional author order); code available at \url{https://github.com/md-hameem/HeteroComp-FL}}
+  note    = {Manuscript in preparation; code available at \url{https://github.com/md-hameem/HeteroComp-FL}}
 }
 ```
 

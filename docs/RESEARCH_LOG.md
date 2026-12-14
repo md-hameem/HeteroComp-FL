@@ -1,6 +1,6 @@
 # HeteroComp-FL Research Log, Findings & Experimental Audit
 
-**Authors:** Mohammad Hamim, Bishal Poudel, Vaskar Biswas, Nurul Hakim Asif *(provisional order)*  
+**Authors:** Mohammad Hamim, Nurul Hakim Asif, Bishal Poudel, Vaskar Biswas  
 **Target Venue:** *IEEE Internet of Things Journal* (Spec v3.0+ / Traditional \$0 APC Route, $\le 8$ Pages)  
 **Purpose:** Chronological engineering and scientific record of everything implemented, tested, discovered, and diagnosed across local verification and Kaggle `2 × Tesla T4` sweeps. Every number traces directly to archived logs in [`experiments/`](../experiments/) and [`notebooks/`](../notebooks/).
 
