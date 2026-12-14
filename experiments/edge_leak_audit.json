@@ -1,0 +1,929 @@
+{
+  "rows_total": 2219201,
+  "rows_after_dedup": 1885728,
+  "dedup_removed": 333473,
+  "num_features": 46,
+  "cross_split_exact_duplicates_after": 0,
+  "majority_baseline_val_before": 0.7279954003449741,
+  "majority_baseline_val_after": 0.7233861693084654,
+  "mixed_absence_cols_before_count": 7,
+  "mixed_absence_cols_after_count": 0,
+  "canary_gnb_46f_before": 0.6019548533859961,
+  "canary_gnb_46f_after": 0.2736386819340967,
+  "max_single_col_acc_after": 0.8232161608080404,
+  "leak_free_passed": true,
+  "top5_before": [
+    {
+      "column": "dns.qry.name.len",
+      "absence_spellings_before": [
+        "0",
+        "0.0"
+      ],
+      "mixed_absence_before": true,
+      "absence_purity_before": 1.0,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.9992500562457816,
+      "nb_acc_before": 0.9999000074994375,
+      "stump_acc_after": 0.7233361668083405,
+      "nb_acc_after": 0.7233361668083405
+    },
+    {
+      "column": "mqtt.protoname",
+      "absence_spellings_before": [
+        "0",
+        "0.0"
+      ],
+      "mixed_absence_before": true,
+      "absence_purity_before": 1.0,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.9631277654175937,
+      "nb_acc_before": 1.0,
+      "stump_acc_after": 0.7233861693084654,
+      "nb_acc_after": 0.3330166508325416
+    },
+    {
+      "column": "mqtt.conack.flags",
+      "absence_spellings_before": [
+        "0",
+        "0.0"
+      ],
+      "mixed_absence_before": true,
+      "absence_purity_before": 1.0,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.9626028047896408,
+      "nb_acc_before": 1.0,
+      "stump_acc_after": 0.7233861693084654,
+      "nb_acc_after": 0.3330666533326666
+    },
+    {
+      "column": "mqtt.topic",
+      "absence_spellings_before": [
+        "0",
+        "0.0"
+      ],
+      "mixed_absence_before": true,
+      "absence_purity_before": 1.0,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.9619028572857036,
+      "nb_acc_before": 1.0,
+      "stump_acc_after": 0.7233861693084654,
+      "nb_acc_after": 0.3330416520826041
+    },
+    {
+      "column": "tcp.checksum",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.9558922545818268,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.833112516561258,
+      "nb_acc_before": 0.7279954003449741,
+      "stump_acc_after": 0.8232161608080404,
+      "nb_acc_after": 0.7233861693084654
+    }
+  ],
+  "top5_after": [
+    {
+      "column": "tcp.checksum",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.9558922545818268,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.833112516561258,
+      "nb_acc_before": 0.7279954003449741,
+      "stump_acc_after": 0.8232161608080404,
+      "nb_acc_after": 0.7233861693084654
+    },
+    {
+      "column": "tcp.flags",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.9559172680071305,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.833112516561258,
+      "nb_acc_before": 0.7560432967527435,
+      "stump_acc_after": 0.8232161608080404,
+      "nb_acc_after": 0.8050152507625381
+    },
+    {
+      "column": "tcp.flags.ack",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.5540973999672518,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.7560432967527435,
+      "nb_acc_before": 0.7560432967527435,
+      "stump_acc_after": 0.8050152507625381,
+      "nb_acc_after": 0.8050152507625381
+    },
+    {
+      "column": "udp.stream",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.7699777513283822,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.782466315026373,
+      "nb_acc_before": 0.7819663525235607,
+      "stump_acc_after": 0.7866893344667233,
+      "nb_acc_after": 0.7874143707185359
+    },
+    {
+      "column": "tcp.ack",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.5218419102222173,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.7389445791565633,
+      "nb_acc_before": 0.7226957978151639,
+      "stump_acc_after": 0.7846642332116606,
+      "nb_acc_after": 0.7425621281064053
+    }
+  ],
+  "per_column": [
+    {
+      "column": "arp.opcode",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.7285671880640496,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.7283953703472239,
+      "nb_acc_before": 0.7275454340924431,
+      "stump_acc_after": 0.7233861693084654,
+      "nb_acc_after": 0.7233861693084654
+    },
+    {
+      "column": "arp.hw.size",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.7285671880640496,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.7279954003449741,
+      "nb_acc_before": 0.7275454340924431,
+      "stump_acc_after": 0.7233861693084654,
+      "nb_acc_after": 0.7233861693084654
+    },
+    {
+      "column": "icmp.checksum",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.768550271074064,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.7807414443916706,
+      "nb_acc_before": 0.7807414443916706,
+      "stump_acc_after": 0.7597129856492825,
+      "nb_acc_after": 0.7597129856492825
+    },
+    {
+      "column": "icmp.seq_le",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.7726378884726222,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.7857160712946529,
+      "nb_acc_before": 0.7857160712946529,
+      "stump_acc_after": 0.764063203160158,
+      "nb_acc_after": 0.7640382019100955
+    },
+    {
+      "column": "icmp.unused",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.7280291420200333,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.7279954003449741,
+      "nb_acc_before": 0.7279954003449741,
+      "stump_acc_after": 0.7233861693084654,
+      "nb_acc_after": 0.7233861693084654
+    },
+    {
+      "column": "http.content_length",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.7428708185891164,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.747843911706622,
+      "nb_acc_before": 0.747843911706622,
+      "stump_acc_after": 0.7473373668683434,
+      "nb_acc_after": 0.7473373668683434
+    },
+    {
+      "column": "http.request.method",
+      "absence_spellings_before": [
+        "0",
+        "0.0"
+      ],
+      "mixed_absence_before": true,
+      "absence_purity_before": 0.8405972436736265,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.8286628502862285,
+      "nb_acc_before": 0.8428867834912381,
+      "stump_acc_after": 0.740462023101155,
+      "nb_acc_after": 0.740462023101155
+    },
+    {
+      "column": "http.referer",
+      "absence_spellings_before": [
+        "0",
+        "0.0"
+      ],
+      "mixed_absence_before": true,
+      "absence_purity_before": 0.7802149163155117,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.7801164912631553,
+      "nb_acc_before": 0.7802664800139989,
+      "stump_acc_after": 0.723611180559028,
+      "nb_acc_after": 0.723611180559028
+    },
+    {
+      "column": "http.request.version",
+      "absence_spellings_before": [
+        "0",
+        "0.0"
+      ],
+      "mixed_absence_before": true,
+      "absence_purity_before": 0.8411523130481539,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.829212809039322,
+      "nb_acc_before": 0.8434367422443316,
+      "stump_acc_after": 0.740462023101155,
+      "nb_acc_after": 0.740462023101155
+    },
+    {
+      "column": "http.response",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.7388843308189251,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.7426692998025148,
+      "nb_acc_before": 0.7426692998025148,
+      "stump_acc_after": 0.74021201060053,
+      "nb_acc_after": 0.74021201060053
+    },
+    {
+      "column": "http.tls_port",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.7280291420200333,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.7279954003449741,
+      "nb_acc_before": 0.7279954003449741,
+      "stump_acc_after": 0.7233861693084654,
+      "nb_acc_after": 0.7233861693084654
+    },
+    {
+      "column": "tcp.ack",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.5218419102222173,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.7389445791565633,
+      "nb_acc_before": 0.7226957978151639,
+      "stump_acc_after": 0.7846642332116606,
+      "nb_acc_after": 0.7425621281064053
+    },
+    {
+      "column": "tcp.ack_raw",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.5218419102222173,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.7389195810314226,
+      "nb_acc_before": 0.7279954003449741,
+      "stump_acc_after": 0.7846642332116606,
+      "nb_acc_after": 0.7233861693084654
+    },
+    {
+      "column": "tcp.checksum",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.9558922545818268,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.833112516561258,
+      "nb_acc_before": 0.7279954003449741,
+      "stump_acc_after": 0.8232161608080404,
+      "nb_acc_after": 0.7233861693084654
+    },
+    {
+      "column": "tcp.connection.fin",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.7151761652687176,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.7279954003449741,
+      "nb_acc_before": 0.7279954003449741,
+      "stump_acc_after": 0.7233861693084654,
+      "nb_acc_after": 0.7233861693084654
+    },
+    {
+      "column": "tcp.connection.rst",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.7210946082185961,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.7279954003449741,
+      "nb_acc_before": 0.7279954003449741,
+      "stump_acc_after": 0.7233861693084654,
+      "nb_acc_after": 0.7242862143107155
+    },
+    {
+      "column": "tcp.connection.syn",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.7424118348370756,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.7279954003449741,
+      "nb_acc_before": 0.7219458540609455,
+      "stump_acc_after": 0.7233861693084654,
+      "nb_acc_after": 0.7248862443122156
+    },
+    {
+      "column": "tcp.connection.synack",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.7216127588960565,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.7279954003449741,
+      "nb_acc_before": 0.7279954003449741,
+      "stump_acc_after": 0.7233861693084654,
+      "nb_acc_after": 0.7233861693084654
+    },
+    {
+      "column": "tcp.flags",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.9559172680071305,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.833112516561258,
+      "nb_acc_before": 0.7560432967527435,
+      "stump_acc_after": 0.8232161608080404,
+      "nb_acc_after": 0.8050152507625381
+    },
+    {
+      "column": "tcp.flags.ack",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.5540973999672518,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.7560432967527435,
+      "nb_acc_before": 0.7560432967527435,
+      "stump_acc_after": 0.8050152507625381,
+      "nb_acc_after": 0.8050152507625381
+    },
+    {
+      "column": "tcp.len",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.6978035124352902,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.7279954003449741,
+      "nb_acc_before": 0.6648001399895008,
+      "stump_acc_after": 0.7233861693084654,
+      "nb_acc_after": 0.7233861693084654
+    },
+    {
+      "column": "tcp.seq",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.6448908875002434,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.7946654000949929,
+      "nb_acc_before": 0.36379771517136217,
+      "stump_acc_after": 0.7757887894394719,
+      "nb_acc_after": 0.26848842442122106
+    },
+    {
+      "column": "udp.stream",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.7699777513283822,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.782466315026373,
+      "nb_acc_before": 0.7819663525235607,
+      "stump_acc_after": 0.7866893344667233,
+      "nb_acc_after": 0.7874143707185359
+    },
+    {
+      "column": "udp.time_delta",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.7278764345686899,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.7279954003449741,
+      "nb_acc_before": 0.2728295377846662,
+      "stump_acc_after": 0.7224111205560279,
+      "nb_acc_after": 0.7224111205560279
+    },
+    {
+      "column": "dns.qry.name",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.731690464596895,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.7331450141239407,
+      "nb_acc_before": 0.7331200159988001,
+      "stump_acc_after": 0.7275613780689034,
+      "nb_acc_after": 0.7279613980699035
+    },
+    {
+      "column": "dns.qry.name.len",
+      "absence_spellings_before": [
+        "0",
+        "0.0"
+      ],
+      "mixed_absence_before": true,
+      "absence_purity_before": 1.0,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.9992500562457816,
+      "nb_acc_before": 0.9999000074994375,
+      "stump_acc_after": 0.7233361668083405,
+      "nb_acc_after": 0.7233361668083405
+    },
+    {
+      "column": "dns.qry.qu",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.7278773585118412,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.7280703947203959,
+      "nb_acc_before": 0.7273454490913182,
+      "stump_acc_after": 0.723511175558778,
+      "nb_acc_after": 0.7233361668083405
+    },
+    {
+      "column": "dns.qry.type",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.7280291420200333,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.7279954003449741,
+      "nb_acc_before": 0.7279954003449741,
+      "stump_acc_after": 0.7233861693084654,
+      "nb_acc_after": 0.7233861693084654
+    },
+    {
+      "column": "dns.retransmission",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.7278028426648675,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.7279954003449741,
+      "nb_acc_before": 0.2727545434092443,
+      "stump_acc_after": 0.7233861693084654,
+      "nb_acc_after": 0.7233861693084654
+    },
+    {
+      "column": "dns.retransmit_request",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.7280231367657556,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.7279954003449741,
+      "nb_acc_before": 0.2720045996550259,
+      "stump_acc_after": 0.7233861693084654,
+      "nb_acc_after": 0.7233861693084654
+    },
+    {
+      "column": "dns.retransmit_request_in",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.7280242397915249,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.7279954003449741,
+      "nb_acc_before": 0.2720045996550259,
+      "stump_acc_after": 0.7233861693084654,
+      "nb_acc_after": 0.7233861693084654
+    },
+    {
+      "column": "mqtt.conack.flags",
+      "absence_spellings_before": [
+        "0",
+        "0.0"
+      ],
+      "mixed_absence_before": true,
+      "absence_purity_before": 1.0,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.9626028047896408,
+      "nb_acc_before": 1.0,
+      "stump_acc_after": 0.7233861693084654,
+      "nb_acc_after": 0.3330666533326666
+    },
+    {
+      "column": "mqtt.conflag.cleansess",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.7174573511609117,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.7279954003449741,
+      "nb_acc_before": 0.3088768342374322,
+      "stump_acc_after": 0.7233861693084654,
+      "nb_acc_after": 0.3330166508325416
+    },
+    {
+      "column": "mqtt.conflags",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.7174573511609117,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.7279954003449741,
+      "nb_acc_before": 0.3088768342374322,
+      "stump_acc_after": 0.7233861693084654,
+      "nb_acc_after": 0.3330166508325416
+    },
+    {
+      "column": "mqtt.hdrflags",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.6801694435642074,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.7279954003449741,
+      "nb_acc_before": 0.42106841986850985,
+      "stump_acc_after": 0.7233861693084654,
+      "nb_acc_after": 0.5023251162558128
+    },
+    {
+      "column": "mqtt.len",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.6936460634891147,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.7279954003449741,
+      "nb_acc_before": 0.3843711721620878,
+      "stump_acc_after": 0.7233861693084654,
+      "nb_acc_after": 0.4458972948647432
+    },
+    {
+      "column": "mqtt.msg_decoded_as",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.7280291420200333,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.7279954003449741,
+      "nb_acc_before": 0.7279954003449741,
+      "stump_acc_after": 0.7233861693084654,
+      "nb_acc_after": 0.7233861693084654
+    },
+    {
+      "column": "mqtt.msgtype",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.6801694435642074,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.7279954003449741,
+      "nb_acc_before": 0.42106841986850985,
+      "stump_acc_after": 0.7233861693084654,
+      "nb_acc_after": 0.5023251162558128
+    },
+    {
+      "column": "mqtt.proto_len",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.7174573511609117,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.7279954003449741,
+      "nb_acc_before": 0.3088768342374322,
+      "stump_acc_after": 0.7233861693084654,
+      "nb_acc_after": 0.3330166508325416
+    },
+    {
+      "column": "mqtt.protoname",
+      "absence_spellings_before": [
+        "0",
+        "0.0"
+      ],
+      "mixed_absence_before": true,
+      "absence_purity_before": 1.0,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.9631277654175937,
+      "nb_acc_before": 1.0,
+      "stump_acc_after": 0.7233861693084654,
+      "nb_acc_after": 0.3330166508325416
+    },
+    {
+      "column": "mqtt.topic",
+      "absence_spellings_before": [
+        "0",
+        "0.0"
+      ],
+      "mixed_absence_before": true,
+      "absence_purity_before": 1.0,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.9619028572857036,
+      "nb_acc_before": 1.0,
+      "stump_acc_after": 0.7233861693084654,
+      "nb_acc_after": 0.3330416520826041
+    },
+    {
+      "column": "mqtt.topic_len",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.7174598641971552,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.7279954003449741,
+      "nb_acc_before": 0.3101017423693223,
+      "stump_acc_after": 0.7233861693084654,
+      "nb_acc_after": 0.3330416520826041
+    },
+    {
+      "column": "mqtt.ver",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.7174573511609117,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.7279954003449741,
+      "nb_acc_before": 0.3088768342374322,
+      "stump_acc_after": 0.7233861693084654,
+      "nb_acc_after": 0.3330166508325416
+    },
+    {
+      "column": "mbtcp.len",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.7280107577518498,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.7279954003449741,
+      "nb_acc_before": 0.2720295977801665,
+      "stump_acc_after": 0.7233861693084654,
+      "nb_acc_after": 0.7233861693084654
+    },
+    {
+      "column": "mbtcp.trans_id",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.7280107577518498,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.7279954003449741,
+      "nb_acc_before": 0.2720295977801665,
+      "stump_acc_after": 0.7233861693084654,
+      "nb_acc_after": 0.7233861693084654
+    },
+    {
+      "column": "mbtcp.unit_id",
+      "absence_spellings_before": [
+        "0.0"
+      ],
+      "mixed_absence_before": false,
+      "absence_purity_before": 0.7280107577518498,
+      "absence_spellings_after": [
+        "0.0"
+      ],
+      "mixed_absence_after": false,
+      "stump_acc_before": 0.7279954003449741,
+      "nb_acc_before": 0.2720295977801665,
+      "stump_acc_after": 0.7233861693084654,
+      "nb_acc_after": 0.7233861693084654
+    }
+  ],
+  "csv_path": "/kaggle/input/datasets/sibasispradhan/edge-iiotset-dataset/DNN-EdgeIIoT-dataset.csv"
+}

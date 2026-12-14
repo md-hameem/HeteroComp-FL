@@ -135,20 +135,14 @@ All methods run under identical $(T_{\max}, E_{\max,i})$ deadline and energy che
 | **Phases 1–3: Spec v3.0 & Literature Audit** | `bd6df86`–`9f6af50` | Reconciled 122 papers (`LITERATURE_EVIDENCE_REVIEW.md`), locked `G001`/`G003`, built modular 3-track repo + Flower `1.45.0` runner + Kaggle dual-T4 sweep infra. |
 | **Phases 4–8: Pilots v1–v4 (`seed=13`)** | `3d07cd2`–`a273802` | Fixed controller latency (`2.5 ms → 0.38–0.86 ms`), `SCAFFOLD`/`adamc` bugs, mid-riser zero-deadzone (`2-bit MSE 10.13 → 0.61` mid-tread), `GroupNorm` CNNs, & `QSGD` speed (`3.5×`). |
 | **Phase 9: Archived Track A + Forensic Audit** | `b9c8de2` → `8644952` | Ran 453 pre-D2 runs (`66.10%–86.00%` Total-KB / `82.92%–93.15%` `bytes_to_target` savings vs. `FedAvg`; `64%–71%` byte reduction vs. `greedy_mse`). **Forensic audit** exposed: (i) `topk4_ef` silently used `0.10` + `b_max` clamping, (ii) `sufficient_contraction_delta=0.85` over-picked `8-bit` (`72%–94%`), (iii) `WISDM-P` plateaued at `~0.23–0.25`, and (iv) `Edge-IIoTset` zero-padded `46 -> 61` on tiny `2,000`-row chunks. |
-| **Phase 10: Kaggle Data Diagnostic** | `e4f3db1` | Ran `kaggle_wisdm_diagnostic.ipynb` (`GPU T4`): proved `WISDM-P` (`0.251–0.254` Test) failed because 12/18 activities are wrist gestures unrecognizable from a pocket phone; switching to **`WISDM-W` Watch (`20 Hz`, `8ch`, orient-invariant)** jumped accuracy 3× to **`0.7515`** (`SGD 0.03`) / **`0.7470`** (`Adam`). Audited `Edge-IIoTset` (`2,219,201 × 63`, exact `46` features, `Fingerprinting N=3` / `MITM N=4` tiny-chunk instability). |
-| **Phase 11: Step D2 & Kill-Gate Pilot v5** | `6e5fa49` | Implemented `WISDM-W`, `Edge-IIoTset` `46`-feat `20k`-chunk, Lagrangian RD controller, fixed `11` baselines, `alpha_guard` logging, and `100kbps_tight` / `500kbps_tight` deadlines. Executed **68 `seed=13` runs** across Stages A, B (`Track A 150r`), and C (`Track B alpha=0.1, N=100, K=20`). |
+| **Phases 10–11: Diagnostic & Pilot v5** | `e4f3db1`–`6e5fa49` | `kaggle_wisdm_diagnostic.ipynb` solved `WISDM-P -> WISDM-W` (`0.251 -> 0.7515`); Pilot v5 (`68` runs) verified `WISDM-W` (`0.735–0.747`) and Track B `60.3%` byte advantage. |
+| **Phase 12: Leak Fix & `bakeoff_v1`** | `83bf58c`–`c6945f7` | Eliminated `F5` `Edge-IIoTset` serialization leak (`333,473` exact dupes removed, `7 -> 0` mixed `'0'`/`'0.0'` columns, `dns.qry.name.len` `0.9999 -> 0.7233`, realistic `fedavg_ref` Val `0.408–0.418` Track A / `0.346–0.364` Track B), implemented real Golomb-Rice + Dual-Init 2-bit codec, and ran `65` Validation-only `bakeoff_v1` runs ([`BAKEOFF_V1_REPORT.md`](experiments/BAKEOFF_V1_REPORT.md)). |
 
-### Verified Pilot v5 Highlights (`seed=13`, `150` Rounds, `lambda_rd* = 2.5`)
-
-- **Stage A (`uci_har @ 100kbps_tight`, 100r, $\tau_d = 0.609$):** `lambda_rd = 2.5` picked automatically (`Val EMA 0.8968`, `3,591.5 KB`, `b2t 582.2 KB`, `0.0%` miss); higher `4.0` / `6.0` cut Total KB to `2,970.9 KB` / `2,513.1 KB` (`Val EMA 0.886` / `0.885`).
-- **Stage B (`Track A` Tight Deadlines, 48 runs):**
-  - **`WISDM-W` Fixed!** `heterocomp` hit **`0.7350`** (`100k_tight`) / **`0.7356`** (`500k_tight`) Test Accuracy (`topk4_capped 0.7356 / 0.7468`, vs. `fedavg 0.6117 / 0.6997`).
-  - **`Edge-IIoTset` Improved!** (`Test N=60,000`, `46` exact features @ `500k_tight`): `heterocomp` reached **`0.5780` Macro-F1 / `0.9387` Acc** (`MITM 0.6531`, `XSS 0.3333`, `SQL_injection 0.2957`) vs. `fedavg 0.5705` (`XSS 0.1146`), `topk4_fixed 0.5792`, `topk4_capped 0.5786` (`Fingerprinting N=27` stayed `0.0000`).
-  - **Deadline & Energy Safety:** `heterocomp` had **`0.00%–0.06%`** misses and Tier-1 energy **`mean 0.354–1.415 J / max 0.630–1.685 J`** (`< 3.0 J` cap), vs. `topk4_fixed` **`10.0%–30.72%`** misses, `qsgd` **`15.73%–48.61%`**, and `fedavg` **`60.67%–93.44%`**.
-  - **Telemetry & Runtime:** `alpha_guard` logged scalar triggers on `WISDM-W 100k_tight` (`[0.634, 0.598, 0.6393, 0.7843]`); host controller time was `1.157–1.826 ms`.
-- **Stage C (`Track B` `N=100, K=20, alpha=0.1, 100kbps_tight`):**
-  - `fedavg` (`92.4%–93.2%` misses) and `fedsparq` (`50.2%–54.9%` misses) collapsed (`0.1783 / 0.1930` on `UCI-HAR`, `0.0557 / 0.0555` on `WISDM-W`).
-  - On `UCI-HAR`, `heterocomp` uploaded **`5,389.6 KB` (`-60.3%` vs. `topk4_capped` `13,585.5 KB`)** by switching dynamically to sparse `0.02d, 8-bit` index-lists (`0.4697` Test, `0.00%` misses).
+### Verified Validation-Only `bakeoff_v1` Findings (`100kbps_tight`, `120` Rounds, `seed=13`, Zero Test Access)
+- **`stc_golomb_ef` (`Top-5%` 1-bit + Golomb-Rice):** Won `bytes_to_target` on **`6/6` regimes** (`1.7×–5.5×` fewer bytes) at `4.25%–8.29%` misses (with `min_realized_delta < 0.05` on `3/6`).
+- **`topk2_capped_gr` (Dual-Init 2-bit + Golomb-Rice + `k_cap`):** Hit **`0.00%` misses on `6/6`** and beat `topk4_capped_gr` on `5/6` regimes in `bytes_to_target`/bytes (`4/6` in Val EMA, **`+21.9 pp`** on `UCI-HAR` Track B: `0.5177` vs. `0.2990`).
+- **Why `unified_rd_v1` Needed Refinement:** Omitted `k_cap(b)` below `0.02d` (causing `2.1%–4.5%` `contraction_infeasible` drops on deep fades) and omitted sparse `1-bit` ternary (`sp_1b`), while winning `Edge-IIoTset` (`0.4246` Track A best Val EMA; `929.6 KB` Track B `b2t`).
+- **Energy & CSI Audits (`F3`, `F11`):** `Energy-Bind % = 0.0%` across all `60` runs (confirming deadline-constrained uplink budgets with measured energy as secondary outcome); `±15%` CSI noise broke `0%` misses without backoff (`topk2_capped_gr`: `0.00% -> 10.60%`; `unified_rd_lam2`: `4.05% -> 6.31%`).
 
 ---
 
@@ -213,14 +207,11 @@ python scripts/profile_sbc.py --dim 24534 --b-max 40000 --iters 50
 
 ## 7. Exact Pause Point & Step-by-Step Roadmap ("Where We Stopped & What We Do Next")
 
-- **CURRENT PAUSE POINT:** The repository is paused cleanly right after **Step D2 + Pilot v5 (`commit 6e5fa49`)**, **BEFORE** any Step D3 edits to `src/` or `configs/`. All four co-authors are reviewing this handbook and aligning roles first.
+- **CURRENT STATUS (`bakeoff_v1` Archived → `bakeoff_v2` Decision Gate Next):** `Edge-IIoTset` serialization leak fixed and `bakeoff_v1` archived (`experiments/BAKEOFF_V1_REPORT.md`, `experiments/edge_leak_audit.json`, `notebooks/archive/bakeoff_v1_executed.ipynb`). Next is the fast Validation-only **`bakeoff_v2`** check (`stc_capped_gr` vs. `topk2_capped_gr` vs. upgraded `unified_rd_v2` across `lambda_rd in {2.0, 5.0, 10.0}`) before freezing Step D3 & launching 5-seed sweeps.
 
-### Phase 1 — Step D3 & Pilot v6 *(Immediate Next Engineering Step)*
-Four targeted fixes directly diagnosed from Pilot v5 (`seed=13`):
-1. **Zero-Deadzone 2-Bit Symmetric 2-Centroid Quantizer (`+32` header bits):** Eliminates the zero-bucket deadzone in symmetric `2-bit` mid-tread quantization (`0%–0.2%` usage in Pilot v5) so dense/semi-dense updates can use `2-bit` cleanly.
-2. **Sub-`1.0 ms` Sub-Argpartition Controller:** Replace full sort in the RD controller to push Kaggle host controller latency from `1.16–1.83 ms` back strictly `< 1.0 ms`.
-3. **Zero-Miss `fedavg_ref` Target Anchor ($\tau_{d,\alpha}$):** Compute $\tau_{d,\alpha}$ from an unconstrained/zero-miss reference `FedAvg` run instead of deadline-starved `fedavg` (`61%–93%` misses collapsed Track B `tau_d` to `0.171` / `0.040`). Also fix `fl_cate`'s `0.01d` degeneracy diagnosis/fairness reporting.
-4. **Strict Single-Dataset Validation Calibration + Pilot v6:** Tune `lambda_rd in [3.5, 5.0, 6.5, 8.0]` strictly on **`uci_har` Val EMA**, freeze `lambda_rd*`, and pass a **1-seed Kill-Gate Pilot v6** on Kaggle `GPU T4 x2` confirming `heterocomp` beats `topk4_capped` / `topk4_fixed` on `bytes_to_target`, `Total KB`, and `deadline_miss_rate`.
+### Phase 1 — `bakeoff_v2` & Final Step D3 Freeze *(Immediate Next Step)*
+1. Upgrade `UnifiedRDController` with sparse **`sp_1b`**, **`k_cap(b)`** below `0.02d` (eliminating `contraction_infeasible` fades), and **`csi_backoff_factor`** (`0.85` under `±15%` CSI noise).
+2. Add budget-capped **`stc_capped_gr`** (`min(0.05d, k_cap(1))` + 1-bit ternary + Golomb-Rice) and run Validation-only `notebooks/kaggle_bakeoff_v2.ipynb` (`seed=13`, `120` rounds, `100kbps_tight`, Track A & Track B `alpha=0.1` + `±15%` CSI check on `uci_har`), freezing `Path A` vs. `Path B` cleanly before Step D3 + 5-seed runs.
 
 ### Phase 2 — Full 5-Seed Paper Sweeps
 Run across frozen seeds `[13, 29, 47, 71, 101]` on Kaggle `GPU T4 x2`:
