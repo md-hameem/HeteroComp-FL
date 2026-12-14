@@ -38,6 +38,7 @@ SCRIPTS_DIR = ROOT_DIR / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
+from run_bakeoff_v2 import BakeoffV2Spec, generate_bakeoff_v2_report  # noqa: E402
 from run_kaggle_sweep import run_sweep  # noqa: E402
 from run_validation_bakeoff import (  # noqa: E402
     BakeoffSpec,
@@ -331,6 +332,7 @@ class TestFLRunnerAndLoadersE2E(unittest.TestCase):
                 "dense_2bit_ef",
                 "sparse_02_8b_ef",
                 "stc_golomb_ef",
+                "stc_capped_gr",
                 "topk4_capped_gr",
                 "topk2_capped_gr",
                 "anycost_rate_map",
@@ -428,6 +430,62 @@ class TestFLRunnerAndLoadersE2E(unittest.TestCase):
             self.assertIn("Part 2B", md_text)
             self.assertIn("unified_rd_lam2", md_text)
             self.assertNotIn("test_score", md_text.lower())
+
+            # Verify csi_backoff_factor=0.85 eliminates ±15% CSI overflow & v2 report generates cleanly
+            v2_csi_dir = BakeoffV2Spec(
+                label="stc_capped_gr_csi15_bo85",
+                method="stc_capped_gr",
+                lambda_rd=0.0,
+                rate_est_error_frac=0.15,
+                csi_backoff_factor=0.85,
+                track="track_a",
+                dataset="uci_har",
+                seed=13,
+                radio_speed="100kbps_tight",
+                subdir="csi_noise_15pct_backoff85",
+            ).run_dir(Path(tmp))
+            s_v2 = run_fl_experiment(
+                cfg=cfg,
+                bundle=bundle,
+                track="track_a",
+                method="stc_capped_gr",
+                seed=13,
+                run_dir=v2_csi_dir,
+                radio_speed="100kbps_tight",
+                rate_est_error_frac=0.15,
+                csi_backoff_factor=0.85,
+                skip_test_eval=True,
+            )
+            self.assertEqual(s_v2["deadline_miss_rate"], 0.0)
+            v2_main_dir = BakeoffV2Spec(
+                label="unified_rd_v2_lam5",
+                method="unified_rd_controller",
+                lambda_rd=5.0,
+                track="track_a",
+                dataset="uci_har",
+                seed=13,
+                radio_speed="100kbps_tight",
+                subdir="main",
+            ).run_dir(Path(tmp))
+            s_v2_rd = run_fl_experiment(
+                cfg=cfg,
+                bundle=bundle,
+                track="track_a",
+                method="unified_rd_controller",
+                seed=13,
+                run_dir=v2_main_dir,
+                radio_speed="100kbps_tight",
+                lambda_rd=5.0,
+                skip_test_eval=True,
+            )
+            self.assertIn("arm_sp_1b_pct", s_v2_rd)
+            out_v2_md = Path(tmp) / "bakeoff_v2_report.md"
+            v2_text = generate_bakeoff_v2_report(
+                cfg=cfg, seed=13, radio_speed="100kbps_tight", report_path=out_v2_md
+            )
+            self.assertTrue(out_v2_md.is_file())
+            self.assertIn("unified_rd_v2_lam5", v2_text)
+            self.assertNotIn("test_score", v2_text.lower())
 
 
 if __name__ == "__main__":

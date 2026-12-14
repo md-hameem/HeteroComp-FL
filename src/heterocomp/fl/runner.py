@@ -156,6 +156,7 @@ def run_fl_experiment(
     target_score: float | None = None,
     lambda_rd: float | None = _FROM_CFG,
     rate_est_error_frac: float = 0.0,
+    csi_backoff_factor: float = 1.0,
     skip_test_eval: bool = False,
 ) -> dict[str, Any]:
     """Execute one complete FL run and write all required artifacts."""
@@ -188,6 +189,7 @@ def run_fl_experiment(
                 "lr": resolved_lr,
                 "lambda_rd": resolved_lambda,
                 "rate_est_error_frac": rate_est_error_frac,
+                "csi_backoff_factor": csi_backoff_factor,
                 "skip_test_eval": skip_test_eval,
                 "device": str(device),
                 "cfg": cfg,
@@ -277,6 +279,7 @@ def run_fl_experiment(
     arm_counts: dict[str, int] = {
         "dense_1b": 0,
         "dense_2b": 0,
+        "sp_1b": 0,
         "sp_2b": 0,
         "sp_4b": 0,
         "sp_8b": 0,
@@ -311,9 +314,10 @@ def run_fl_experiment(
                 rate_bps = sample_rayleigh_rate_bps(median_bps, rng)
                 if rate_est_error_frac > 0.0:
                     est_noise = float(rng.uniform(-rate_est_error_frac, rate_est_error_frac))
-                    est_rate_bps = max(1e3, rate_bps * (1.0 + est_noise))
+                    raw_est_bps = max(1e3, rate_bps * (1.0 + est_noise))
                 else:
-                    est_rate_bps = rate_bps
+                    raw_est_bps = rate_bps
+                est_rate_bps = max(1e3, raw_est_bps * float(csi_backoff_factor))
 
                 est_channel = ChannelSample(
                     rate_bps=est_rate_bps, access_delay_s=access_delay_s, deadline_s=deadline_s
@@ -775,6 +779,7 @@ def run_fl_experiment(
         "lr": resolved_lr,
         "lambda_rd": resolved_lambda,
         "rate_est_error_frac": rate_est_error_frac,
+        "csi_backoff_factor": csi_backoff_factor,
         "final_val_score": ema_history[-1] if ema_history else 0.0,
         "final_test_score": test_score,
         "total_sim_bytes": cum_bytes,
@@ -790,6 +795,7 @@ def run_fl_experiment(
         "no_update_pct": 100.0 * bit_counts[0] / total_cnt,
         "arm_dense_1b_pct": 100.0 * arm_counts["dense_1b"] / total_cnt,
         "arm_dense_2b_pct": 100.0 * arm_counts["dense_2b"] / total_cnt,
+        "arm_sp_1b_pct": 100.0 * arm_counts["sp_1b"] / total_cnt,
         "arm_sp_2b_pct": 100.0 * arm_counts["sp_2b"] / total_cnt,
         "arm_sp_4b_pct": 100.0 * arm_counts["sp_4b"] / total_cnt,
         "arm_sp_8b_pct": 100.0 * arm_counts["sp_8b"] / total_cnt,

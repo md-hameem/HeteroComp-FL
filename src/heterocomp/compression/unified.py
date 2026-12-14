@@ -31,6 +31,7 @@ BAKEOFF_METHODS: tuple[str, ...] = (
     "dense_2bit_ef",
     "sparse_02_8b_ef",
     "stc_golomb_ef",
+    "stc_capped_gr",
     "topk4_capped_gr",
     "topk2_capped_gr",
     "anycost_rate_map",
@@ -148,7 +149,7 @@ class UnifiedRDController:
         lambda_rd: float = 2.0,
         delta_min: float = 0.05,
         sparse_ratios: Sequence[float] = _BAKEOFF_SPARSE_RATIOS,
-        sparse_bits: Sequence[int] = (2, 4, 8),
+        sparse_bits: Sequence[int] = (1, 2, 4, 8),
         clipping_percentile: float = 99.9,
         staleness_decay: float = 0.9,
         eps: float = 1e-12,
@@ -274,11 +275,11 @@ class UnifiedRDController:
             q_d2, _, c2_d2 = dual_init_2bit_quantize_np(r_np, clip_percentile=self.clipping_percentile)
             _consider_arm("dense_2b", d, 2, w_d2, 0.0, r_np, q_d2, c2_d2, None)
 
-        # 3. Sparse arms across k/d in {0.02, 0.05, 0.10, 0.25} x b in {2, 4, 8}
+        # 3. Sparse arms across k/d in {0.02, 0.05, 0.10, 0.25} union {k_cap(b)} x b in {1, 2, 4, 8}
         t_top0 = time.perf_counter()
         abs_r = np.abs(r_np)
-        k_list = sorted({max(1, min(d, int(round(ratio * d)))) for ratio in self.sparse_ratios})
-        k_max_sparse = k_list[-1]
+        base_k_list = sorted({max(1, min(d, int(round(ratio * d)))) for ratio in self.sparse_ratios})
+        k_max_sparse = base_k_list[-1]
         if k_max_sparse < d:
             part = np.argpartition(abs_r, -k_max_sparse)[-k_max_sparse:]
             desc_idx = part[np.argsort(abs_r[part])[::-1]]
@@ -287,14 +288,30 @@ class UnifiedRDController:
         topk_ms = (time.perf_counter() - t_top0) * 1000.0
         desc_vals_sq = np.cumsum(r_np[desc_idx].astype(np.float64) ** 2)
 
-        for k_cand in k_list:
+        # Include exact Golomb-Rice budget-capped k_cap(b) so deep fades adapt smoothly to k < 0.02d
+        cand_pairs: dict[int, list[int]] = {k: list(self.sparse_bits) for k in base_k_list}
+        for b_cand in self.sparse_bits:
+            extra_bits = 32 if b_cand == 2 else 0
+            k_cap_b, _ = _max_feasible_k_golomb(
+                desc_idx,
+                d=d,
+                bit_width=b_cand,
+                total_bit_budget=total_bit_budget,
+                extra_scale_bits=extra_bits,
+            )
+            if k_cap_b > 0:
+                bits_for_k = cand_pairs.setdefault(k_cap_b, [])
+                if b_cand not in bits_for_k:
+                    bits_for_k.append(b_cand)
+
+        for k_cand in sorted(cand_pairs):
             trunc_mse = 0.0 if k_cand == d else max(0.0, r_norm_sq - float(desc_vals_sq[k_cand - 1]))
             if trunc_mse > max_allowed_mse:
                 continue
             sorted_idx = np.sort(desc_idx[:k_cand])
             gr_bits = golomb_rice_index_bits(sorted_idx, d) if k_cand < d else 0
             vals_k = r_np[sorted_idx]
-            for b_cand in self.sparse_bits:
+            for b_cand in sorted(cand_pairs[k_cand]):
                 extra_bits = 32 if b_cand == 2 else 0
                 w_sp = actual_sparse_wire_bits(
                     sorted_idx,
@@ -459,10 +476,18 @@ def compress_bakeoff_compressor(
         arm = "sp_8b" if b_val == 8 else "stc_1b"
         return _finish_active(q_full, k_val, b_val, w_bits, scale_a, arm, topk_ms=topk_ms)
 
-    if method in ("topk4_capped_gr", "topk2_capped_gr"):
-        b_val = 4 if method == "topk4_capped_gr" else 2
+    if method in ("topk4_capped_gr", "topk2_capped_gr", "stc_capped_gr"):
+        if method == "topk4_capped_gr":
+            b_val = 4
+            ratio = 0.25
+        elif method == "topk2_capped_gr":
+            b_val = 2
+            ratio = 0.25
+        else:
+            b_val = 1
+            ratio = 0.05
         extra_bits = 32 if b_val == 2 else 0
-        k_target = max(1, min(d, int(0.25 * d)))
+        k_target = max(1, min(d, int(ratio * d)))
         t_top0 = time.perf_counter()
         abs_r = np.abs(r_np)
         if k_target < d:

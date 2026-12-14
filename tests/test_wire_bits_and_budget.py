@@ -196,14 +196,34 @@ class TestWireBitsAndBudget(unittest.TestCase):
         self.assertGreaterEqual(res.realized_delta, 0.05)
         self.assertTrue(torch.allclose(next_e, g_t - res.compressed_delta, atol=1e-6))
 
-        # Tight budget cannot fit dense arms but fits sparse 2% 8-bit arm cleanly
-        tight_budget = 2500
-        res_tight, _ = ctrl.compress(g_t, e_t, total_bit_budget=tight_budget)
+        # Tight budget below 0.02d (100 coords) smoothly adapts down to k_cap(b) instead of dropping!
+        very_tight_budget = 950
+        res_tight, _ = ctrl.compress(g_t, e_t, total_bit_budget=very_tight_budget)
         self.assertTrue(res_tight.valid_update)
-        self.assertLessEqual(res_tight.wire_bits, tight_budget)
-        self.assertIn(res_tight.arm_name, ("sp_2b", "sp_4b", "sp_8b"))
+        self.assertLess(res_tight.k, 100)
+        self.assertLessEqual(res_tight.wire_bits, very_tight_budget)
+        self.assertIn(res_tight.arm_name, ("sp_1b", "sp_2b", "sp_4b", "sp_8b"))
 
-        # Verify all 8 bake-off compressors satisfy wire budget contract
+        # Verify UnifiedRD selects sp_1b when 1-bit ternary captures more heavy tails under budget
+        sparse_bin = (rng.normal(0.0, 0.02, size=5000)).astype(np.float32)
+        spread_idx = np.linspace(10, 4990, 55, dtype=np.int64)
+        sparse_bin[spread_idx] = np.where(np.arange(55) % 2 == 0, 3.0, -3.0).astype(np.float32)
+        sparse_bin_t = torch.from_numpy(sparse_bin)
+        res_sp1, _ = UnifiedRDController(lambda_rd=5.0).compress(
+            sparse_bin_t, e_t, total_bit_budget=920
+        )
+        self.assertTrue(res_sp1.valid_update)
+        self.assertEqual(res_sp1.arm_name, "sp_1b")
+
+        stc_res, _ = compress_bakeoff_compressor(
+            "stc_capped_gr", sparse_bin_t, e_t, total_bit_budget=very_tight_budget
+        )
+        self.assertTrue(stc_res.valid_update)
+        self.assertEqual(stc_res.arm_name, "sp_1b")
+        self.assertLess(stc_res.k, int(0.05 * 5000))
+        self.assertLessEqual(stc_res.wire_bits, very_tight_budget)
+
+        # Verify all 9 bake-off compressors satisfy wire budget contract
         for m in BAKEOFF_METHODS:
             bm_res, _ = compress_bakeoff_compressor(m, g_t, e_t, total_bit_budget=25000, lambda_rd=2.0)
             self.assertTrue(bm_res.valid_update, msg=f"{m} failed under 25k budget")
