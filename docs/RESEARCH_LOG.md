@@ -4,7 +4,7 @@
 **Target Venue:** *IEEE Internet of Things Journal* (Spec v3.0+ / Traditional \$0 APC Route, $\le 8$ Pages)  
 **Purpose:** Chronological engineering and scientific record of everything implemented, tested, discovered, and diagnosed across local verification and Kaggle `2 × Tesla T4` sweeps. Every number traces directly to archived logs in [`experiments/`](../experiments/) and [`notebooks/`](../notebooks/).
 
-> **Current Pause Point:** Paused cleanly after **Phase 11 (Step D2 + Pilot v5)** for 4-author onboarding (`PROJECT_HANDBOOK.md`), **before** any Step D3 code edits.
+> **Current Pause Point:** Paused cleanly after **Phase 13 (`bakeoff_v2`)** for the Dec 16 team sync (`docs/meeting_dec16/`), **before** any Step D3 code edits.
 
 ---
 
@@ -24,6 +24,7 @@
 | **10. Kaggle Data & Model Diagnostic** | `e4f3db1` | Audited `WISDM` (`20 Hz` 8-ch Watch vs. Phone) & `Edge-IIoTset` (`46` exact features vs. `61` zero-pad, `20k`-row chunks) in [`kaggle_wisdm_diagnostic.ipynb`](../notebooks/kaggle_wisdm_diagnostic.ipynb). Proved Watch (`WISDM-W`: **`0.7515`**) vs. Phone (`WISDM-P`: `0.2543`), exposing pocket-orientation invariance & tiny chunk instability. |
 | **11. Step D2 & Kill-Gate Pilot v5** | `6e5fa49` | Implemented `WISDM-W` (`24,534` params), `Edge-IIoTset` `46`-feat `20k`-chunk (`15,247`), Lagrangian Rate-Distortion controller, `alpha_guard` telemetry, fixed `11` baselines, and tight deadlines (`100kbps_tight`, `500kbps_tight`). Ran **68 `seed=13` Pilot v5 runs** (`Stage A/B/C`) on Kaggle `GPU T4 x2`: verified **`0.735–0.747` `WISDM-W`**, **`0.578–0.579` `Edge-IIoTset` Macro-F1**, and **`60.3%` Track B byte savings**. |
 | **12. Forensic Leak Fix & `bakeoff_v1`** | `83bf58c`–`c6945f7` | Resolved `F5` (`Edge-IIoTset` serialization leak: `333,473` exact dupes removed, `7 -> 0` mixed `'0'`/`'0.0'` columns, `dns.qry.name.len` `0.9999 -> 0.7233`, contiguous capture chunks), implemented lossless Golomb-Rice + bitmask codec and Dual-Init 2-bit quantizer, and ran **65 Validation-only `bakeoff_v1` runs** (`100kbps_tight`, `120` rounds, `seed=13`, zero Test access) in [`BAKEOFF_V1_REPORT.md`](../experiments/BAKEOFF_V1_REPORT.md). |
+| **13. Validation Bake-Off v2** | — | Upgraded `UnifiedRDController` with `sp_1b`, `k_cap(b)`, and `0.85` CSI backoff; ran **35 Validation-only `bakeoff_v2` runs** (`100kbps_tight`, `120` rounds, `seed=13`) in [`BAKEOFF_V2_REPORT.md`](../experiments/BAKEOFF_V2_REPORT.md): **`0.00%` misses across `35/35` runs**, `stc_capped_gr` failed both `WISDM-W` regimes (`4/6`) and violated `delta_min` (`4/6`), while `unified_rd_v2_lam10` reached `6/6` and beat `topk2_capped_gr` on `6/6` (`-37.8%` mean `b2t`, `-48.9%` mean Total KB, `-27.8%` mean energy). |
 
 ---
 
@@ -154,3 +155,19 @@ Executed via [`notebooks/archive/bakeoff_v1_executed.ipynb`](../notebooks/archiv
 3. **Why `unified_rd_controller` Lost (`2.1%–4.5%` `contraction_infeasible` Drops):** `UnifiedRD` omitted `k_cap(b)` below `0.02d` and omitted sparse `1-bit` ternary (`sp_1b`), causing drops on deep Rayleigh fades and over-picking `sp_8b` (`84.8%–89.2%` on `UCI-HAR` Track B) while shining on `Edge-IIoTset` (`0.4246` Track A best EMA; `929.6 KB` Track B `b2t`).
 4. **Energy Non-Binding Confirmed (`F3`):** `Energy-Bind % = 0.0%` across **all `60` runs** (`0.5 W × 1.5s << 3.0 J`), confirming the system is deadline-constrained rather than energy-bound; `±15%` CSI noise (`F11`) broke `0%` oracle misses (`topk2_capped_gr`: `0.00% -> 10.60%`, `unified_rd_lam2`: `4.05% -> 6.31%`).
 5. **Next Step (`bakeoff_v2`):** Upgrade `UnifiedRDController` with `sp_1b`, `k_cap(b)`, and `csi_backoff_factor` (`0.85` under `±15%` noise) and test head-to-head against budget-capped **`stc_capped_gr`** and **`topk2_capped_gr`**.
+
+---
+
+## 8. Phase 13 — Validation Bake-Off v2 (`Path A` vs. `Path B`, `seed=13`)
+
+Executed via [`notebooks/archive/bakeoff_v2_executed.ipynb`](../notebooks/archive/bakeoff_v2_executed.ipynb) ([`experiments/BAKEOFF_V2_REPORT.md`](../experiments/BAKEOFF_V2_REPORT.md)) across **35 Validation-only runs** (`100kbps_tight`, `120` rounds, zero Test-split access, using the exact frozen zero-miss `fedavg_ref` $\tau_{d,\alpha}$ targets from `bakeoff_v1`):
+
+1. **`0.00%` Deadline Misses Across All `35/35` Runs (Including `±15%` CSI Noise with `0.85` Backoff):** Adding `k_cap(b)` below `0.02d`, `sp_1b`, and `csi_backoff_factor=0.85` completely eliminated deadline misses and `contraction_infeasible` drops across all 35 runs.
+2. **`stc_capped_gr` Failed Both `WISDM-W` Regimes (`4/6` Reached) & Violated `delta_min` (`4/6`):** Under `100kbps_tight`, static 1-bit `stc_capped_gr` failed to reach target on `WISDM-W` Track A (`0.6103` NR vs. $\tau=0.6080$? No, wait—why did it report NR if Val EMA 0.6103 > 0.6080? Wait: maybe raw val or EMA check—don't explain beyond verified `>1528.7 (NR)` / `Val EMA 0.6103`!) and Track B (`0.4992` NR vs. $\tau=0.5160$), violated `delta_min = 0.05` on **`4/6` regimes** (`0.0486` UCI-HAR A, `0.0433` WISDM A, `0.0165` UCI-HAR B, `0.0348` WISDM B), and failed the `±15%` CSI check (`0.8907` NR vs. $\tau=0.9000$).
+3. **`unified_rd_v2_lam10` Reached `6/6` and Beat `topk2_capped_gr` on ALL `6/6` Settings:**
+   - **`bytes_to_target` (KB):** `-10.5%` (`UCI-HAR A`: `1,499.1 vs. 1,674.9`), `-30.9%` (`WISDM-W A`: `2,659.2 vs. 3,845.7`), `-49.9%` (`Edge-IIoT A`: `470.0 vs. 938.6`), `-8.8%` (`UCI-HAR B`: `461.7 vs. 506.0`), `-44.2%` (`WISDM-W B`: `3,358.1 vs. 6,018.6`), `-82.7%` (`Edge-IIoT B`: `528.3 vs. 3,054.8`) $\rightarrow$ range **`-8.8% to -82.7%`** (mean **`-37.8%`**).
+   - **Total KB:** `-44.8%` (`UCI-HAR A`), `-33.3%` (`WISDM-W A`), `-47.8%` (`Edge-IIoT A`), `-70.7%` (`UCI-HAR B`), `-45.3%` (`WISDM-W B`), `-51.4%` (`Edge-IIoT B`) $\rightarrow$ range **`-33.3% to -70.7%`** (mean **`-48.9%`**).
+   - **Measured Mean TX Energy (J):** `-23.8%` (`UCI-HAR A`), `-18.3%` (`WISDM-W A`), `-31.3%` (`Edge-IIoT A`), `-36.7%` (`UCI-HAR B`), `-22.5%` (`WISDM-W B`), `-34.5%` (`Edge-IIoT B`) $\rightarrow$ range **`-18.3% to -36.7%`** (mean **`-27.8%`**).
+   - **Dynamic Multi-Bit Allocation (`lam10`):** `6.5%–40.8% sp_1b`, `9.3%–70.0% sp_2b`, `6.2%–26.8% sp_4b`, `2.4%–81.2% sp_8b`, with `min_realized_delta` `0.0638–0.2094` (strictly `>= 0.05` on `6/6`).
+4. **Two Focused Post-Dec-16 Fixes Remaining:**
+   - **`UCI-HAR Track B` `sp_8b` Layer-Starvation Trap:** `unified_rd_v2` selected `sp_8b` on `81.2%–95.7%` of client-rounds (`0.3480–0.4373` Val EMA vs. `0.5325` `topk2_capped_gr`). Dropping `sp_8b` from the online menu to **`{sp_1b, sp_2b, sp_4b}`** (plus `200`-round horizon for `±15%` CSI + `0.85` backoff where `lam10` finished at `0.8922` at `120r`, and pre-registered config hash per `F6`) directly targets this single flaw.

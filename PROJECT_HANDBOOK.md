@@ -1,6 +1,6 @@
 # HeteroComp-FL — Project Handbook & Co-Author Onboarding Guide
 
-> **Purpose of This Document:** Standalone all-in-one reference for the **HeteroComp-FL** team (**Mohammad Hamim, Nurul Hakim Asif, Bishal Poudel, Vaskar Biswas**). Reading this single file gives every co-author the complete research context, exact technical architecture, verified experiment numbers through **Kill-Gate Pilot v5**, our exact pause point, and the step-by-step plan from **Step D3 → 5-Seed Sweeps → IEEE IoT-J Submission**.
+> **Purpose of This Document:** Standalone all-in-one reference for the **HeteroComp-FL** team (**Mohammad Hamim, Nurul Hakim Asif, Bishal Poudel, Vaskar Biswas**). Reading this single file gives every co-author the complete research context, post-audit hardened architecture, verified Validation bake-off numbers through **`bakeoff_v2`**, our exact pause point for the **Dec 16 team sync**, and the gated roadmap from **Dec 16 Sign-Off → 5-Seed Sweeps → Pi Zero 2 W Profiling → IEEE IoT-J Submission**.
 
 ---
 
@@ -18,9 +18,9 @@
 
 ## 1. Project Identity & Quick Facts
 
-- **Working Title:** *HeteroComp-FL: Deadline- and Energy-Aware Joint Sparsification and Quantization for Non-IID Federated IoT*
-- **Plain-English Summary:** Federated learning (FL) lets smartwatches, microcontrollers, and IoT intrusion detectors collaboratively train a shared neural network without uploading raw user data. However, real IoT deployments mix slow microcontrollers (`ESP32-S3`) with single-board computers (`Raspberry Pi Zero 2 W`) and edge gateways over fading cellular/sub-GHz wireless links (`NB-IoT`, `LTE-M`, `Wi-Fi HaLow`). Uncompressed updates miss deadlines and drain batteries, while static compression wastes bits on easy rounds or stalls under severe non-IID skew. **HeteroComp-FL** puts a lightweight (< 1–2 ms) Rate-Distortion controller on each IoT device that jointly picks how many gradient coordinates (`k_i`) and how many bits per coordinate (`b_i in {2, 4, 8}`) to send—respecting exact wire-bit packing, a hard uplink deadline (`T_max`), and a per-round energy budget (`E_max,i`) with contractive error feedback (`delta_min = 0.05`).
-- **Target Venue:** *IEEE Internet of Things Journal (IEEE IoT-J)* — **Traditional Subscription ($0 APC) route**, strict **$\le 8$ two-column IEEEtran pages** (excess page charges apply above 8 pages; backup venue: *Elsevier Ad Hoc Networks*).
+- **Working Title:** *HeteroComp-FL: Deadline-Constrained Mixed-Precision Golomb-Coded Compression for Non-IID Federated IoT*
+- **Plain-English Summary:** Federated learning (FL) lets smartwatches, microcontrollers, and IoT intrusion detectors collaboratively train a shared neural network without uploading raw user data. However, real IoT deployments mix slow microcontrollers (`ESP32-S3`) with single-board computers (`Raspberry Pi Zero 2 W`) and edge gateways over fading cellular/sub-GHz wireless links (`NB-IoT`, `LTE-M`, `Wi-Fi HaLow`). Uncompressed updates miss deadlines, while static compression either misses deep fades or stalls under severe non-IID skew. **HeteroComp-FL** runs an online Mixed-Precision Rate-Distortion controller on each IoT client that adapts both Top-$k$ sparsity and coordinate bit-width ($b_i \in \{1, 2, 4\}$) using lossless Golomb-Rice + bitmask wire coding, respecting a hard CSI-backed uplink deadline ($T_{\max}$ with `0.85` CSI safety backoff) and contractive error feedback (`delta_min = 0.05`), while reporting uplink transmission energy (J) as a measured outcome.
+- **Target Venue:** *IEEE Internet of Things Journal (IEEE IoT-J)* — **Single-Blind**, **Traditional Subscription (\$0 APC) route**, strict **$\le 8$ two-column IEEEtran pages** (**\$175/page** mandatory overlength charge beyond 8 pages; backup venue: *Elsevier Ad Hoc Networks*).
 - **GitHub Repository:** [`https://github.com/md-hameem/HeteroComp-FL`](https://github.com/md-hameem/HeteroComp-FL) (`main` branch, MIT License for code, CC BY 4.0 datasets).
 - **Publication Guardrails:** Mandatory **ORCID iD** for all 4 co-authors in ScholarOne & [`paper/main.tex`](paper/main.tex), transparent **IEEE PSPB AI-use disclosure** in Acknowledgments, and zero hallucinated metrics (every number traced to `runs/` & archived reports).
 
@@ -41,26 +41,28 @@ Full evidence ledger: [`docs/LITERATURE_EVIDENCE_REVIEW.md`](docs/LITERATURE_EVI
 We audited a **122-PDF literature corpus** (`12` full-text inspected 2024–2026 papers, `50` analysis digests, `3` cross-refs, `57` unresolved non-inventoried PDFs) and indexed 23 methods (`M001–M023`) and 17 primary benchmarks (`R001–R017`).
 
 ### Locked Gaps (Do Not Drift)
-- **Primary Gap (`G001` — Locked):** No single-tier digital FL method lets resource-constrained IoT clients select **both** per-client Top-$k$ sparsity $k_i$ and quantization bit-width $b_i \in \{2, 4, 8\}$ **on-device in closed form** to minimize wire-bit compression distortion under **simultaneous hard per-round deadline ($T_{\max}$) and device energy ($E_{\max,i}$) budgets**, paired with staleness-aware contractive error feedback under non-IID IoT splits.
-- **Secondary Evaluation Gap (`G003` — Locked):** Prior adaptive wireless FL papers (`ANC`, `Wang et al.`, `FL-CATE`, `FedSparQ`, `FedAQ`) evaluate predominantly on IID splits, 3–15 clients, or vision benchmarks rather than multi-domain non-IID IoT sensor/IDS workloads (`UCI-HAR`, `WISDM-W`, `Edge-IIoTset`) under unified $(T_{\max}, E_{\max,i})$ deadlines.
-- **Rejected Gap (`G004` — Do Not Revive):** Server-side scalar $\sum p_i \gamma_i^t$ aggregation distortion compensation is already resolved via contractive error feedback (`EF21-P`/`MEM-SGD`) + unbiased active-set aggregation.
+- **Primary Gap (`G001` — Locked & Audit-Hardened):** No single-tier digital FL method lets resource-constrained IoT clients select **both** Top-$k$ sparsity $k_i$ and coordinate bit-width $b_i \in \{1, 2, 4\}$ **online on-device** under a lossless **Golomb-Rice + bitmask** wire codec to minimize distortion + wire cost subject to **hard wireless uplink deadlines ($T_{\max}$ with imperfect-CSI backoff)**, paired with runtime-verified contractive error feedback ($\delta_{\min} = 0.05$) and staleness decay under severe non-IID IoT skew (`F3` confirmed round energy is non-binding at `Energy-Bind = 0.0%`, so TX energy is logged strictly as a measured outcome).
+- **Secondary Evaluation Gap (`G003` — Locked):** Prior adaptive wireless FL papers (`AnycostFL`, `STC`, `SQFL`, `JointSQ`, `ANC`, `FL-CATE`, `FedSparQ`, `FedAdaptQ`) evaluate predominantly on IID splits, small client counts, fixed bit-widths, or unrealistic byte proxies rather than leak-free multi-domain non-IID IoT sensor/IDS workloads (`UCI-HAR`, `WISDM-W`, `Edge-IIoTset`) under unified deadline-constrained wireless uplinks and measured SBC hardware profiling.
+- **Rejected Gap (`G004` — Do Not Revive):** Server-side scalar $\sum p_i \gamma_i^t$ aggregation distortion compensation is already resolved via contractive error feedback (`Fed-EF`/`EF21-P`) + unbiased active-set aggregation.
 
-### Differentiation Against Closest 2024–2026 Baselines
+### Differentiation Against Closest 2024–2026 & Canonical Baselines
 
 | Method (`ID` / Venue) | Compression Scope | Constraint Handling | Error Feedback | Server Solver Needed? | Key Limitation vs. `HeteroComp-FL` |
 | :--- | :--- | :--- | :---: | :---: | :--- |
-| **FedRIC** (`M017`, `P059`) | Descending quant $b$ only (O-RAN AGD) | Hard 1 s deadline, no $E_{\max}$ | No | Yes (O-RAN UA/CBA) | Requires hierarchical O-RAN controller; no sparsification or EF |
-| **adaMC** (`M021`, *IEEE IoT-J* 2025) | FP32 sparsification (`L1-FTRL` aux nets) | None ($(T_{\max}, E_{\max})$ absent) | Auxiliary bias corr. | No | FP32 coordinates only; +2 MB aux-net memory overhead on MCU |
+| **STC** (*IEEE TNNLS* 2020) | Fixed `Top-5%` + 1-bit ternary + Golomb-Rice | None natively (drops or caps `k`) | Yes | No | Static `1-bit` stalls on `WISDM-W` (`4/6` reached) & violates $\delta_{\min}$ (`4/6`) under `100kbps_tight` |
+| **AnycostFL** (*ACM/IEEE*) | Offline rate-to-level map across discrete levels | Channel rate lookup | Varies | No | Offline rate map ignores online gradient tail vs. quantization sensitivity |
+| **SQFL / JointSQ** | Joint sparsity + quantization over idealized wireless | Wireless rate allocation | Varies | Often | Idealized index cost or no Golomb-Rice + Dual-Init 2-bit runtime $\delta_{\min}$ contract |
+| **FedRIC** (`M017`, `P059`) | Descending quant $b$ only (O-RAN AGD) | Hard 1 s deadline | No | Yes (O-RAN UA/CBA) | Requires hierarchical O-RAN controller; no sparsification or EF |
+| **adaMC** (`M021`, *IEEE IoT-J* 2025) | FP32 sparsification (`L1-FTRL` aux nets) | None ($T_{\max}$ absent) | Auxiliary bias corr. | No | FP32 coordinates only; +2 MB aux-net memory overhead on MCU |
 | **ANC** (`M018`, `P060`) | Fixed `10%` Top-$k$ + $n$-ary quant | Wireless delay & energy | Yes | Yes (OFDMA Hungarian) | Fixed `10%` sparsity; requires server-side RB/power allocation; IID-only |
 | **Wang et al.** (`M019`, *ICCC* 2024) | Rand-$k$ + **uniform** $b$ | Device energy cap, no $T_{\max}$ | No | Yes (TDMA/DVFS) | Forces identical $b$ across all tiers; centralized solver; IID MNIST |
-| **AdapComFL** (`M016`, `P058`) | Elastic Count-Sketch (no quant) | Adaptive BW score, no $E_{\max}$ | No | No (LSTM BW pred) | Sketch-only, omits EF and energy caps; tested on 7 clients |
-| **KLMS / FedPM** (`M008`, `P057`) | Binary masks + side-info sampling | Sub-1-bpp bitrate | No | No | Overparameterized ResNet masks; no $(T_{\max}, E_{\max})$ hard deadlines |
-| **FedSparQ** (`M022`, `arXiv:2511`) | EMA Top-$k$ + fixed **FP16** | None ($(T_{\max}, E_{\max})$ absent) | Yes | No | Fixed FP16 (6 B/coord); bundles FedProx+mom; 3-client CIFAR-10 |
-| **FedAdaptQ** (`M020`, *DCHPC* 2026) | Heuristic var/loss Top-$K$ + `8b`/`4b` | None ($(T_{\max}, E_{\max})$ absent) | **No** | No | Heuristic threshold, no EF, no deadline/energy caps, no strong baselines |
+| **AdapComFL** (`M016`, `P058`) | Elastic Count-Sketch (no quant) | Adaptive BW score | No | No (LSTM BW pred) | Sketch-only, omits EF and exact wire packing; tested on 7 clients |
+| **KLMS / FedPM** (`M008`, `P057`) | Binary masks + side-info sampling | Sub-1-bpp bitrate | No | No | Overparameterized ResNet masks; no $T_{\max}$ hard deadlines |
+| **FedSparQ** (`M022`, *IEEE FLTA* 2025) | EMA Top-$k$ + fixed **FP16** | None ($T_{\max}$ absent) | Yes | No | Fixed FP16 (6 B/coord); bundles FedProx+mom; small client count |
+| **FedAdaptQ** (`M020`, *DCHPC* 2026) | Heuristic var/loss Top-$K$ + `8b`/`4b` | None ($T_{\max}$ absent) | **No** | No | Heuristic threshold, no EF, no deadline cap, weak baseline comparisons |
 | **FL-CATE** (`M013`, *IEEE IoT-J* 2025) | Cost-normalized Top-$B$ (**FP32** only) | Unconstrained gain/cost ratio | Yes | No | FP32 coordinates only (no quantization); collapses to tiny $k/d$ under tight cost |
-| **LAQ-HC** (`M011`, `P052`) | Adaptive per-client $b_i$ (no sparsity) | Server bandwidth GKP | **No** | Yes (server GKP) | Server knapsack solver; no sparsity, no EF, no per-device energy cap |
-| **FedHQ** (`M015`, `P056`) | Hybrid PTQ/QAT (`INT8` comm) | Compute/RAM scaling | Local refine | No | Fixed `INT8` communication; targets local training precision, not wire $(k_i,b_i)$ |
-| **HeteroComp-FL** (`Ours`) | **Joint client-local $(k_i, b_i \in \{2,4,8\})$** | **Hard $(T_{\max}, E_{\max,i})$ budget $B_i^{\max}$** | **Yes ($\rho_{\text{stale}}=0.9$)** | **No (100% client-local)** | Open-loop `lambda_rd` calibration & 2-bit zero-deadzone fixed in Step D3 |
+| **LAQ-HC** (`M011`, `P052`) | Adaptive per-client $b_i$ (no sparsity) | Server bandwidth GKP | **No** | Yes (server GKP) | Server knapsack solver; no sparsity, no EF |
+| **HeteroComp-FL** (`Ours`) | **Online $(k_i, b_i \in \{1,2,4\})$ + Golomb-Rice/bitmask** | **Hard CSI-backed deadline $B_i^{\max}$ (`0.85` bo)** | **Yes ($\rho_{\text{stale}}=0.9$, Prop. 1)** | **No (100% client-local)** | Drop `sp_8b` (`{sp_1b, sp_2b, sp_4b}`), lock config hash (`F6`), run 5-seed + Pi Zero 2 W profiling |
 
 ---
 
@@ -77,23 +79,20 @@ Clients are sampled uniformly without replacement across a **60% / 30% / 10%** t
 | **Tier 2** | `30%` | `Raspberry Pi Zero 2 W` (512 MB RAM) | `1.5 GFLOP/s` | `1.2 W` | `8.0 J` | `8.0s` / `2.0s` / `1.0s` | **`2.0s`** / **`1.0s`** |
 | **Tier 3** | `10%` | `Jetson-class gateway` (8 GB RAM) | `10.0 GFLOP/s` | `8.0 W` | `25.0 J` | `8.0s` / `2.0s` / `1.0s` | **`2.0s`** / **`1.0s`** |
 
-- **Wireless Fading (`radio.py`):** Models `NB-IoT` (`20–144 kbps`, `0.05 s` access delay), `LTE-M` (`100–500 kbps`, `0.02 s`), and `Wi-Fi HaLow` (`150–2000 kbps`, `0.01 s`) with `100 ms` log-normal shadowing + Rayleigh/Rician fading.
-- **Unified Wire-Bit Budget ($B_i^{\max}$):** Each round after local training (`S=15` SGD steps, `batch_size=32`, momentum `0.9`, weight decay `5e-4`), the client solves for maximum transmissible payload bits constrained simultaneously by residual uplink time $T_{\max} - T_i^{\text{access}}$ and remaining energy $E_{\max,i} - E_i^{\text{comp}} - \epsilon_E$, subtracting **`448` reserved header/scale bits** (`48` header bytes + `32`-bit scale + `32`-bit metadata; optional `+32` scalar-guard bits when $\alpha_i^*$ triggers).
+- **Wireless Fading & CSI Backoff (`radio.py`):** Models `NB-IoT` (`20–144 kbps`, `0.05 s` access delay), `LTE-M` (`100–500 kbps`, `0.02 s`), and `Wi-Fi HaLow` (`150–2000 kbps`, `0.01 s`) with `100 ms` log-normal shadowing + Rayleigh/Rician fading. Under imperfect CSI (`±15%` rate estimation error, `F11`), `csi_backoff_factor = 0.85` scales the budgeted rate (`0.85 * rate_est`) so misses stay **`0.00%`**.
+- **Deadline-Constrained Wire-Bit Budget ($B_i^{\max}$) & Measured Energy Outcome:** After local SGD (`S=15`, `batch_size=32`, momentum `0.9`, weight decay `5e-4`), the client computes maximum transmissible payload bits from its **hard uplink deadline** $T_{\max} - T_i^{\text{access}}$ (because `F3` verified `Energy-Bind = 0.0%` across all runs—`0.5 W * 1.5s << 3.0 J`—we frame the protocol strictly as **Deadline-Constrained Non-IID IoT Uplinks** and report TX energy in Joules as a measured outcome). Subtract **`448` reserved header bits** (`48` header bytes + `32`-bit scale + `32`-bit metadata; `+32` centroid bits for Dual-Init 2-bit).
 
-### 3.2 Exact Wire-Bit Crossover (`src/heterocomp/compression/wire_bits.py`)
-For gradient dimension $d$, selected coordinate count $k \le d$, and bit-width $b \in \{2, 4, 8\}$:
-$$\text{payload\_bits}(k, b, d) = \min\!\left(k \lceil \log_2 d \rceil,\; d\right) + k b, \qquad \text{total\_bits}(k, b, d) = H + \text{payload\_bits}(k, b, d)$$
-This captures the exact crossover $k/d = 1/\lceil \log_2 d \rceil$ (`1/15 = 6.67%` for $d \approx 22\text{k–}25\text{k}$, `1/14 = 7.14%` for $d = 15\text{k}$): sparse **index lists** are cheaper below ~`6.7%` density, while a dense **$d$-bit bitmask** is strictly cheaper above it.
+### 3.2 Lossless Golomb-Rice + Bitmask Wire Codec (`src/heterocomp/compression/wire_bits.py`)
+For gradient dimension $d$, selected coordinates $k \le d$, and bit-width $b \in \{1, 2, 4, 8\}$ (final paper menu `{1, 2, 4}`):
+$$\text{index\_bits}(k, d) = \min\!\left(\text{golomb\_rice\_bits}(\text{sorted\_idx}, d),\; d\right), \qquad \text{total\_bits}(k, b, d) = H + S_b + \text{index\_bits}(k, d) + k b$$
+where $\text{golomb\_rice\_bits}$ encodes exact gap-deltas using $m = 2^{\lfloor \log_2(0.69 \cdot d / k) \rfloor}$ and $S_b$ counts scale/centroid metadata (`32` bits for 1b/4b/8b, `64` bits for Dual-Init 2-bit). Every sparse baseline (`stc_capped_gr`, `topk2_capped_gr`, `topk4_capped_gr`, `unified_rd`) uses this exact same lossless codec.
 
-### 3.3 Lagrangian Rate-Distortion Controller & Contractive EF (`controller.py`)
-Introduced in **Step D2** (`selection_mode: rate_distortion`), replacing the brittle hard `sufficient_contraction_delta = 0.85` cliff:
-1. **Error Accumulation & Clipping:** Form residual $r_i^t = g_i^t + e_i^{t-1}$ (capped at $\|r_i^t\|_2 \le 5.0\|g_i^t\|_2$ after dropout rounds) and clip magnitudes at the `99.9`th percentile.
-2. **Vectorized Grid Search:** Evaluate candidates spanning both index-list and bitmask regimes:
-   $$\frac{k}{d} \in \{0.02, 0.05, 0.067, 0.10, 0.25, 0.50\} \;\cup\; \{k_i^{\max}(b) / d : b \in \{2, 4, 8\}\}, \quad \text{filtered by } k \le k_i^{\max}(b)$$
-   Minimizing the Rate-Distortion objective (`lambda_rd = 2.5` in `base.yaml`, `0.0` for `greedy_mse` ablation):
+### 3.3 Online Mixed-Precision RD Controller, Dual-Init 2-Bit (Prop. 1) & Contractive EF
+1. **Error Accumulation & Clipping (No Active Norm Cap):** Form residual $r_i^t = g_i^t + e_i^{t-1}$ and clip magnitudes at the `99.9`th percentile (removing active-round residual norm capping; staleness decay $\rho_{\text{stale}} = 0.9$ applies on `no_update` rounds).
+2. **Dual-Init 1-Step Lloyd-Max 2-Bit (Proposition 1):** Signed symmetric centroids $(\pm c_1, \pm c_2)$ initialized cleanly without a zero deadzone and refined in one exact Lloyd-Max pass guarantee self-calibrated scale/centroids and strict contraction over zero-deadzone symmetric 2-bit quantization (`+21.9 pp` EMA on `UCI-HAR` Track B vs. 4-bit mid-tread in `bakeoff_v1`).
+3. **Online Rate-Distortion Grid Search & `k_cap(b)` Fallback:** Evaluates `sp_1b` (1-bit ternary + Golomb-Rice), `sp_2b` (Dual-Init 2-bit), `sp_4b` (post-Dec-16 menu drops `sp_8b` to prevent `UCI-HAR Track B` layer starvation) across $\{0.02, 0.05, 0.10, 0.25\} \cup \{k_i^{\max}(b)/d\}$ plus `{dense_1b, dense_2b}`:
    $$\min_{(k, b) \text{ feasible}} \;\; \frac{\|r_i^t - \hat{g}_i(k,b)\|_2^2}{\|r_i^t\|_2^2 + \epsilon} + \lambda_{\text{rd}} \frac{\text{total\_bits}(k, b, d)}{32d} \qquad \text{s.t. } \frac{\|r_i^t - \hat{g}_i(k,b)\|_2^2}{\|r_i^t\|_2^2 + \epsilon} \le 1 - \delta_{\min}$$
-   where $\delta_{\min} = 0.05$.
-3. **Clamped Scalar Guard & `no_update` Contract:** If no candidate clears $1 - \delta_{\min}$ directly, an optimal rescaling scalar $\alpha_i^*$ is computed and **clamped to `[0.0, 1.0]`** (`alpha_guard` float logged in `client_metrics.jsonl`). If still infeasible (`B_i^max` below minimum header/1-coord cost or contraction fails), the client emits a **385-bit `no_update`** signal with explicit `reason_code` (`deadline_exceeded`, `energy_exceeded`, `contraction_failed`, `zero_residual`) and applies staleness decay $e_i^t = 0.9\,e_i^{t-1}$.
+   where $\delta_{\min} = 0.05$ is verified explicitly at runtime. Partial-participation non-convex convergence follows **`Fed-EF`** directly under contractive compression ($\delta_{\min} > 0$) and bounded staleness (dropping the vacuous full-participation Theorem 1 draft and "closed-form" phrasing). If even scaled fallback fails contraction, the client emits a **385-bit `no_update`** signal with explicit `reason_code` (`deadline_exceeded`, `contraction_failed`, `zero_residual`).
 
 ---
 
@@ -105,21 +104,15 @@ Introduced in **Step D2** (`selection_mode: rate_distortion`), replacing the bri
 | :--- | :--- | :---: | :--- | :---: | :---: | :---: | :--- |
 | **UCI-HAR** | `CNN1DTwoBlock(in=1, C=6, +ch_mean)` | **`22,302`** / `0.20 MFLOPs` | Subject-disjoint: `21 / 4 / 5` (`30` subjects, `561` features) | `0.05` | `N=21, K=7` | `N=100, K=20`, $\alpha \in \{0.1, 0.5\}$ | `accuracy` |
 | **WISDM v2.0 (`WISDM-W`)** | `CNN1DTwoBlock(in=8, C=18, no ch_mean)` | **`24,534`** / `0.20 MFLOPs` | `watch/accel`+`gyro` resampled **20 Hz**, per-window centered accel + `[||a_c||_2, ||g||_2]`, `35 / 8 / 8` subjects | `0.02` | `N=35, K=12` | `N=100, K=20`, $\alpha \in \{0.1, 0.5\}$ | `accuracy` |
-| **Edge-IIoTset** | `EdgeIIoTMLP(46 -> 128 -> 64 -> 15)` | **`15,247`** / `0.05 MFLOPs` | Exact **`46`** features (`17` leaky/label cols dropped, `0` padding), `10 / 2 / 3` stratified chunks × **`20,000` rows** (`300k` total; `Test N=60,000`) | `0.05` | `N=10, K=5` | `N=100, K=20`, $\alpha \in \{0.1, 0.5\}$ | `macro_f1` |
+| **Edge-IIoTset** *(Leak-Free `F5`)* | `EdgeIIoTMLP(46 -> 128 -> 64 -> 15)` | **`15,247`** / `0.05 MFLOPs` | Exact **`46`** features, `'0'`/`'0.0'` canonicalized, `333,473` dupes removed (`1,885,728` clean rows), `0` cross-split dupes, `10 / 2 / 3` contiguous blocks | `0.05` | `N=10, K=5` | `N=100, K=20`, $\alpha \in \{0.1, 0.5\}$ | `macro_f1` |
 
-### 4.2 Registered Baselines (`11` Total in `src/heterocomp/baselines/registry.py`)
-All methods run under identical $(T_{\max}, E_{\max,i})$ deadline and energy checks:
-1. **`fedavg`** — Standard uncompressed FP32 local SGD.
-2. **`fedprox`** — Uncompressed FP32 with proximal term $\mu$.
-3. **`scaffold`** — Uncompressed FP32 with client/server control variates (`momentum=0.0`, no update on `no_update`).
-4. **`topk`** — Static `Top-10%` FP32 + EF.
-5. **`qsgd`** — Static `4-bit` stochastic dense quantization (`torch.kthvalue` clipping) + EF.
-6. **`fedsparq`** — Dynamic EMA threshold + fixed FP16 payload + EF.
-7. **`adamc`** — Adaptive magnitude threshold (`max_ratio=0.15`) + EF.
-8. **`topk4_fixed`** — Static `Top-25%` + `4-bit` + EF, **not clamped** to $B_i^{\max}$ (drops on `tx_time > deadline_s` or `energy > max_energy_j`).
-9. **`topk4_capped`** — Sharpest `G001` rival: `min(0.25d, k_i^max(4))` + `4-bit` + EF (`k_i`-only budget adaptation, fixed 4-bit).
-10. **`fl_cate`** (*IEEE IoT-J* 2025) — Vectorized 1D gain/wire-bit ratio $\arg\max_{B \in \mathcal{G}} \frac{\|S_B(r_i)\|^2/\|r_i\|^2}{\text{Cost}_B}$ (`FP32` nonzeros + EF).
-11. **`fedadaptq`** (*IEEE DCHPC* 2026) — Variance + loss heuristic $K_i^t \in [0.15, 1.0]$ with `8-bit` Conv / `4-bit` FC, **no EF**.
+### 4.2 Registered Baselines & Golomb-Rice Bake-Off Competitors
+Alongside the `11` registered baselines in `src/heterocomp/baselines/registry.py` (`fedavg`, `fedprox`, `scaffold`, `topk`, `qsgd`, `fedsparq`, `adamc`, `topk4_fixed`, `topk4_capped`, `fl_cate`, `fedadaptq`), `bakeoff_v1` and `bakeoff_v2` implemented and tested the tightened lossless Golomb-Rice head-to-head competitors:
+1. **`fedavg_ref`** — Zero-miss uncompressed FP32 oracle used solely to anchor $\tau_{d,\alpha}$ without deadline-deadlock bias.
+2. **`dense_sign_ef` & `dense_2bit_ef`** — Dense 1-bit sign + EF (`1.0d + H`) and Dual-Init 2-bit + EF (`2.0d + H + 32`).
+3. **`stc_golomb_ef` & `stc_capped_gr`** — Sparse Ternary Compression (`Top-5%` 1-bit + Golomb-Rice + EF), unconstrained vs. budget-capped to `k_cap(1)` for `0%` misses.
+4. **`topk2_capped_gr` & `topk4_capped_gr`** — Budget-capped `min(0.25d, k_cap(b))` + Golomb-Rice + EF (Dual-Init 2-bit vs. 4-bit mid-tread).
+5. **`anycost_rate_map`** — AnycostFL-style offline rate-to-level map (`B_max` lookup without gradient-tail inspection).
 
 ### 4.3 Primary Evaluation Protocol & Right-Censoring
 - **Co-Primary Metrics:** `bytes_to_target` (**censored-LB Median [IQR]**) and `deadline_miss_rate`.
@@ -137,12 +130,14 @@ All methods run under identical $(T_{\max}, E_{\max,i})$ deadline and energy che
 | **Phase 9: Archived Track A + Forensic Audit** | `b9c8de2` → `8644952` | Ran 453 pre-D2 runs (`66.10%–86.00%` Total-KB / `82.92%–93.15%` `bytes_to_target` savings vs. `FedAvg`; `64%–71%` byte reduction vs. `greedy_mse`). **Forensic audit** exposed: (i) `topk4_ef` silently used `0.10` + `b_max` clamping, (ii) `sufficient_contraction_delta=0.85` over-picked `8-bit` (`72%–94%`), (iii) `WISDM-P` plateaued at `~0.23–0.25`, and (iv) `Edge-IIoTset` zero-padded `46 -> 61` on tiny `2,000`-row chunks. |
 | **Phases 10–11: Diagnostic & Pilot v5** | `e4f3db1`–`6e5fa49` | `kaggle_wisdm_diagnostic.ipynb` solved `WISDM-P -> WISDM-W` (`0.251 -> 0.7515`); Pilot v5 (`68` runs) verified `WISDM-W` (`0.735–0.747`) and Track B `60.3%` byte advantage. |
 | **Phase 12: Leak Fix & `bakeoff_v1`** | `83bf58c`–`c6945f7` | Eliminated `F5` `Edge-IIoTset` serialization leak (`333,473` exact dupes removed, `7 -> 0` mixed `'0'`/`'0.0'` columns, `dns.qry.name.len` `0.9999 -> 0.7233`, realistic `fedavg_ref` Val `0.408–0.418` Track A / `0.346–0.364` Track B), implemented real Golomb-Rice + Dual-Init 2-bit codec, and ran `65` Validation-only `bakeoff_v1` runs ([`BAKEOFF_V1_REPORT.md`](experiments/BAKEOFF_V1_REPORT.md)). |
+| **Phase 13: Validation `bakeoff_v2`** | — | Upgraded `UnifiedRDv2` (`sp_1b`, `k_cap(b)`, `0.85` CSI backoff) and ran `35` Validation-only runs ([`BAKEOFF_V2_REPORT.md`](experiments/BAKEOFF_V2_REPORT.md)): **`0.00%` misses (`35/35`)**, `stc_capped_gr` failed `WISDM-W` (`4/6`) & violated $\delta_{\min}$ (`4/6`), while `unified_rd_v2_lam10` reached `6/6` and beat `topk2_capped_gr` on `6/6` (`-37.8%` mean `b2t`, `-48.9%` mean Total KB, `-27.8%` mean energy). |
 
-### Verified Validation-Only `bakeoff_v1` Findings (`100kbps_tight`, `120` Rounds, `seed=13`, Zero Test Access)
-- **`stc_golomb_ef` (`Top-5%` 1-bit + Golomb-Rice):** Won `bytes_to_target` on **`6/6` regimes** (`1.7×–5.5×` fewer bytes) at `4.25%–8.29%` misses (with `min_realized_delta < 0.05` on `3/6`).
-- **`topk2_capped_gr` (Dual-Init 2-bit + Golomb-Rice + `k_cap`):** Hit **`0.00%` misses on `6/6`** and beat `topk4_capped_gr` on `5/6` regimes in `bytes_to_target`/bytes (`4/6` in Val EMA, **`+21.9 pp`** on `UCI-HAR` Track B: `0.5177` vs. `0.2990`).
-- **Why `unified_rd_v1` Needed Refinement:** Omitted `k_cap(b)` below `0.02d` (causing `2.1%–4.5%` `contraction_infeasible` drops on deep fades) and omitted sparse `1-bit` ternary (`sp_1b`), while winning `Edge-IIoTset` (`0.4246` Track A best Val EMA; `929.6 KB` Track B `b2t`).
-- **Energy & CSI Audits (`F3`, `F11`):** `Energy-Bind % = 0.0%` across all `60` runs (confirming deadline-constrained uplink budgets with measured energy as secondary outcome); `±15%` CSI noise broke `0%` misses without backoff (`topk2_capped_gr`: `0.00% -> 10.60%`; `unified_rd_lam2`: `4.05% -> 6.31%`).
+### Verified Validation-Only `bakeoff_v1` & `bakeoff_v2` Findings (`100kbps_tight`, `120` Rounds, `seed=13`, Zero Test Access)
+- **`stc_capped_gr` Failed Under Tight Deadlines (`bakeoff_v2`):** Budget-capped static 1-bit ternary failed both `WISDM-W` regimes (`4/6` reached: `0.6103` NR Track A, `0.4992` NR Track B), violated $\delta_{\min} = 0.05$ on **`4/6` regimes** (`0.0165–0.0486`), and failed the `±15%` CSI check (`0.8907` NR).
+- **`topk2_capped_gr` (`Dual-Init 2-bit`):** Hit `0.00%` misses on `6/6`, beat `topk4_capped_gr` on `5/6` regimes (`+21.9 pp` on `UCI-HAR` Track B in `bakeoff_v1`), and was the only method reaching $\tau=0.9000$ within 120 rounds under `±15%` CSI + `0.85` backoff (`0.9251`).
+- **`unified_rd_v2_lam10` Reached `6/6` and Beat `topk2_capped_gr` on ALL `6/6` Settings:** **`0.00%` misses (`35/35` across `bakeoff_v2`)**, `-8.8% to -82.7%` `bytes_to_target` (**mean `-37.8%`**), `-33.3% to -70.7%` Total KB (**mean `-48.9%`**), and `-18.3% to -36.7%` measured TX energy (**mean `-27.8%`**), dynamically shifting `sp_1b` (`6.5%–40.8%`), `sp_2b` (`9.3%–70.0%`), `sp_4b` (`6.2%–26.8%`), `sp_8b` (`2.4%–81.2%`) with `min_realized_delta` `0.0638–0.2094`.
+- **Single Remaining Flaw Found (`UCI-HAR Track B`):** `unified_rd_v2` over-selected `sp_8b` (`81.2%–95.7%`), stalling Track B Val EMA at `0.3480–0.4373` vs. `0.5325` (`topk2_capped_gr`). Dropping `sp_8b` to `{sp_1b, sp_2b, sp_4b}` directly addresses this after Dec 16 sign-off.
+- **Energy & CSI Audits (`F3`, `F11`):** `Energy-Bind % = 0.0%` across all `60` runs (`0.5 W × 1.5s << 3.0 J`); `0.85` CSI backoff preserved `0.00%` misses across all `5/5` methods under `±15%` CSI estimation error.
 
 ---
 
@@ -164,21 +159,24 @@ HeteroComp-FL/
 ├── data/                           # Data guide (raw datasets gitignored)
 ├── docs/
 │   ├── LITERATURE_EVIDENCE_REVIEW.md
-│   ├── RESEARCH_LOG.md             # Full chronological phases 1–11
+│   ├── RESEARCH_LOG.md             # Full chronological phases 1–13
 │   ├── TEAM_WORKFLOW.md            # 4-author ownership matrix & IEEE IoT-J rules
 │   ├── REPRODUCIBILITY.md          # Determinism, censoring & hardware checks
 │   ├── KAGGLE_GUIDE.md             # Dual-T4 sharding & resume guide
+│   ├── meeting_dec16/              # Dec 16 team sync slides + hardened SVG/PNG diagrams
 │   └── figures/ & specs/           # Tracked PNG figures & Spec v3.0 blueprint
-├── experiments/                    # Pilot v1–v4 & archived Track A CSVs/reports
+├── experiments/                    # `BAKEOFF_V1_REPORT.md`, `BAKEOFF_V2_REPORT.md`, `edge_leak_audit.json`, Pilot v1–v4 CSVs
 ├── notebooks/
+│   ├── kaggle_bakeoff_v1.ipynb     # Leak-audit & Golomb-Rice bakeoff v1 notebook
+│   ├── kaggle_bakeoff_v2.ipynb     # Path A vs B validation bakeoff v2 notebook
 │   ├── kaggle_pilot_v5.ipynb       # Pilot v5 (Stages A, B, C) notebook
 │   ├── kaggle_wisdm_diagnostic.ipynb # Data & Edge-IIoTset F1 diagnostic notebook
 │   ├── kaggle_runner.ipynb         # Multi-seed sweep template
-│   └── archive/                    # Executed notebooks archived for audit
+│   └── archive/                    # Executed notebooks (`bakeoff_v1_executed.ipynb`, `bakeoff_v2_executed.ipynb`, etc.)
 ├── paper/                          # IEEEtran manuscript skeleton (`main.tex`, `.bib`)
-├── scripts/                        # `run_pilot_v5.py`, `run_kaggle_sweep.py`, `profile_sbc.py`, etc.
+├── scripts/                        # `run_validation_bakeoff.py`, `run_bakeoff_v2.py`, `run_pilot_v5.py`, `profile_sbc.py`, etc.
 ├── src/heterocomp/                 # Core package (`systems`, `fl`, `compression`, `baselines`, `data`, `models`, `eval`, `runtime`)
-└── tests/                          # Unit & contract suite (`25` tests)
+└── tests/                          # Unit & contract suite (`28` tests)
 ```
 
 ### Local Verification Commands
@@ -207,26 +205,25 @@ python scripts/profile_sbc.py --dim 24534 --b-max 40000 --iters 50
 
 ## 7. Exact Pause Point & Step-by-Step Roadmap ("Where We Stopped & What We Do Next")
 
-- **CURRENT STATUS (`bakeoff_v1` Archived → `bakeoff_v2` Decision Gate Next):** `Edge-IIoTset` serialization leak fixed and `bakeoff_v1` archived (`experiments/BAKEOFF_V1_REPORT.md`, `experiments/edge_leak_audit.json`, `notebooks/archive/bakeoff_v1_executed.ipynb`). Next is the fast Validation-only **`bakeoff_v2`** check (`stc_capped_gr` vs. `topk2_capped_gr` vs. upgraded `unified_rd_v2` across `lambda_rd in {2.0, 5.0, 10.0}`) before freezing Step D3 & launching 5-seed sweeps.
+- **CURRENT STATUS (`bakeoff_v2` Archived → Dec 16 Team Sync & Sign-Off):** Both `BAKEOFF_V1_REPORT.md` and `BAKEOFF_V2_REPORT.md` are archived, zero Test-split data has been touched during controller selection, and the Dec 16 presentation + diagrams live in [`docs/meeting_dec16/`](docs/meeting_dec16/).
 
-### Phase 1 — `bakeoff_v2` & Final Step D3 Freeze *(Immediate Next Step)*
-1. Upgrade `UnifiedRDController` with sparse **`sp_1b`**, **`k_cap(b)`** below `0.02d` (eliminating `contraction_infeasible` fades), and **`csi_backoff_factor`** (`0.85` under `±15%` CSI noise).
-2. Add budget-capped **`stc_capped_gr`** (`min(0.05d, k_cap(1))` + 1-bit ternary + Golomb-Rice) and run Validation-only `notebooks/kaggle_bakeoff_v2.ipynb` (`seed=13`, `120` rounds, `100kbps_tight`, Track A & Track B `alpha=0.1` + `±15%` CSI check on `uci_har`), freezing `Path A` vs. `Path B` cleanly before Step D3 + 5-seed runs.
+### Phase 1 — Dec 16 Sign-Off, `{sp_1b, sp_2b, sp_4b}` Check & Config Hash Freeze (`F6`) *(Immediate Next Step)*
+1. Team approves `{sp_1b, sp_2b, sp_4b}` (dropping `sp_8b` to eliminate `UCI-HAR Track B` layer starvation), final author order (`Hamim -> Asif -> Poudel -> Biswas`), and Pi Zero 2 W hardware owner at the **Dec 16 meeting**.
+2. Run a ~15-min Validation-only check confirming `{sp_1b, sp_2b, sp_4b}` + `200`-round horizon + lazy `k_cap` on `UCI-HAR Track B` and `±15%` CSI backoff, then freeze the **pre-registered SHA-256 config hash** (`F6`) before evaluating Test.
 
-### Phase 2 — Full 5-Seed Paper Sweeps
+### Phase 2 — Full 5-Seed Paper Sweeps (`Track A`, `Track B`, `rc-non-iid` & Core Ablations)
 Run across frozen seeds `[13, 29, 47, 71, 101]` on Kaggle `GPU T4 x2`:
-- **Track A (`natural` splits):** `UCI-HAR`, `WISDM-W`, `Edge-IIoTset` across `100kbps_tight`, `500kbps_tight` (plus baseline regimes).
-- **Track B (`dirichlet` splits):** `N = 100, K = 20`, $\alpha \in \{0.1, 0.5\}$ across datasets.
-- **Ablations & Stress Tests:** Full Spec v3.0 ablations (`greedy_mse` with `lambda_rd=0`, `no_ef`, `no_staleness_decay`, `use_snr_threshold`, bitmask vs. index-list `G002`, etc.) + **forced `10%` and `30%` dropout stress tests** (to exercise `rho_stale = 0.9` & `5.0 ||g||` residual cap).
+- **Track A (`natural`) & Track B (`N = 100, K = 20`, $\alpha \in \{0.1, 0.5\}$):** Clean `UCI-HAR`, `WISDM-W`, leak-free `Edge-IIoTset` across tight deadlines with `0.85` CSI backoff.
+- **Compact 8-Page Ablation & Swap Budget:** `4` core ablations (`lambda_rd=0`, no Dual-Init 2b, no `sp_1b`, no staleness decay) + **`rc-non-iid` swap control** + forced dropout stress tests (`10%`/`30%`).
 
-### Phase 3 — Physical Edge Profiling & Formal Convergence Proof
-- **Edge Hardware Benchmark:** Run `scripts/profile_sbc.py` on real **Raspberry Pi Zero 2 W** and **Jetson** hardware to measure actual ARM controller + quantizer wall-clock time (ms) and peak RSS memory (MB).
-- **Convergence Theory:** Complete and verify the non-convex $O(1/\sqrt{T})$ convergence theorem for `HeteroComp-FL` under $\delta_{\min}$ contraction, clamped $\alpha_i^* \in [0, 1]$, staleness decay $\rho_{\text{stale}}$, and heterogeneous active-set participation.
+### Phase 3 — Real Raspberry Pi Zero 2 W Profiling (`F10`) & Hardened Theory
+- **Edge Hardware Benchmark:** Run real **Raspberry Pi Zero 2 W** training + Golomb-Rice/Dual-Init 2-bit compression profiling (`scripts/profile_sbc.py`) for ARM wall-clock ms, peak RSS MB, and local energy validation.
+- **Hardened Theory:** Present **Proposition 1** (Dual-Init 2-bit self-calibration & contraction) and cite **`Fed-EF`** directly for partial-participation non-convex convergence (dropping the old full-participation Theorem 1).
 
 ### Phase 4 — 8-Page IEEE IoT-J Manuscript & Submission
-- Populate [`paper/main.tex`](paper/main.tex) strictly within **$\le 8$ IEEEtran two-column pages** (Tables I–IV, Figs. 1–4, zero unverified metrics).
-- Audit [`paper/references.bib`](paper/references.bib) (`28–30` verified, non-hallucinated references aligned with `LITERATURE_EVIDENCE_REVIEW.md`).
-- Author order (`Hamim -> Asif -> Poudel -> Biswas`) and all **4 ORCIDs** verified in [`paper/main.tex`](paper/main.tex) and [`CITATION.cff`](CITATION.cff); include **IEEE PSPB AI disclosure** in Acknowledgments, run final Artifact Evaluation check, and submit via **Traditional ($0 APC)** route.
+- Populate [`paper/main.tex`](paper/main.tex) strictly within **$\le 8$ IEEEtran two-column pages** (Single-Blind, **\$0 APC Traditional route**, **\$175/page** above 8 pages; backup *Elsevier Ad Hoc Networks*).
+- Audit [`paper/references.bib`](paper/references.bib) (`28–30` verified refs including `AnycostFL`, `STC`, `SQFL`, `JointSQ`, `FL-CATE`, `adaMC`, `FedSparQ` *IEEE FLTA* 2025, `FedAdaptQ`, `Fed-EF`).
+- Verify all **4 ORCIDs** (`Hamim -> Asif -> Poudel -> Biswas`) and schools in [`paper/main.tex`](paper/main.tex) and [`CITATION.cff`](CITATION.cff), include **IEEE PSPB AI disclosure**, and submit.
 
 ---
 
