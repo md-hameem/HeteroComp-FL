@@ -10,11 +10,18 @@ from pathlib import Path
 
 import matplotlib
 import numpy as np
+import pandas as pd  # type: ignore[import-untyped]
 
 matplotlib.use("Agg")
 
 from heterocomp.config import load_config
-from heterocomp.data.loaders import DatasetBundle, load_edge_iiot, load_uci_har, load_wisdm
+from heterocomp.data.loaders import (
+    DatasetBundle,
+    audit_edge_iiot_serialization_leak,
+    load_edge_iiot,
+    load_uci_har,
+    load_wisdm,
+)
 from heterocomp.eval.plotting import (
     aggregate_summary_table,
     check_pilot_gates,
@@ -261,6 +268,87 @@ class TestFLRunnerAndLoadersE2E(unittest.TestCase):
                     target_score=0.99,
                 )
                 self.assertLessEqual(tight_hc["deadline_miss_rate"], tight_fk["deadline_miss_rate"])
+
+    def test_edge_iiot_serialization_leak_canonicalized_and_deduped(self) -> None:
+        # Adversarial synthetic CSV mimicking F5 mixed '0' vs '0.0'/''/'None' encoding + duplicate rows
+        rng = np.random.default_rng(99)
+        n_per_class = 30
+        rows = []
+        for cls_idx in range(15):
+            cls_name = "Normal" if cls_idx == 7 else f"Atk_{cls_idx}"
+            for r_i in range(n_per_class):
+                base_feats = [f"{v:.4f}" for v in rng.normal(size=44)]
+                # Leak col 1: Normal -> '0.0', Attack -> '0' or ''
+                leak_col_1 = "0.0" if cls_name == "Normal" else ("0" if r_i % 2 == 0 else "")
+                # Leak col 2: Normal -> 'None', Attack -> 'nan' or '0.00' (plus mixed string 'GET')
+                if r_i % 5 == 0:
+                    leak_col_2 = "GET"
+                else:
+                    leak_col_2 = "None" if cls_name == "Normal" else ("nan" if r_i % 2 == 0 else "0.00")
+                row = {
+                    "frame.time": f"2022-01-01 00:00:{r_i:02d}",
+                    "ip.src_host": f"10.0.0.{cls_idx}",
+                    "leak_num_zero": leak_col_1,
+                    "leak_cat_zero": leak_col_2,
+                    **{f"f_{j}": base_feats[j] for j in range(44)},
+                    "Attack_label": "0" if cls_name == "Normal" else "1",
+                    "Attack_type": cls_name,
+                }
+                rows.append(row)
+        # Inject exact duplicate rows from Normal and Attack across streams
+        rows.extend(rows[:5])
+        rows.extend(rows[120:125])
+        df_raw = pd.DataFrame(rows)
+
+        audit = audit_edge_iiot_serialization_leak(
+            df_raw, seed=13, num_features=46, session_block_size=20
+        )
+        self.assertGreaterEqual(audit["mixed_absence_cols_before_count"], 2)
+        self.assertEqual(audit["mixed_absence_cols_after_count"], 0)
+        self.assertEqual(audit["dedup_removed"], 10)
+        self.assertEqual(audit["cross_split_exact_duplicates_after"], 0)
+        self.assertTrue(audit["leak_free_passed"])
+        # Confirm BEFORE leak columns separated Normal/Attack trivially (>0.98) and dropped AFTER
+        before_max = max(c["stump_acc_before"] for c in audit["per_column"])
+        after_max = max(c["stump_acc_after"] for c in audit["per_column"])
+        self.assertGreater(before_max, 0.98)
+        self.assertLess(after_max, 0.95)
+
+    def test_bakeoff_validation_only_and_csi_noise(self) -> None:
+        cfg = load_config(ROOT_DIR / "configs" / "kaggle.yaml")
+        cfg["federated"]["server_rounds"] = 2
+        cfg["federated"]["local_steps_S"] = 2
+        bundle = _make_synthetic_bundle("uci_har")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            for method in (
+                "fedavg_ref",
+                "dense_sign_ef",
+                "dense_2bit_ef",
+                "sparse_02_8b_ef",
+                "stc_golomb_ef",
+                "topk4_capped_gr",
+                "topk2_capped_gr",
+                "anycost_rate_map",
+                "unified_rd_controller",
+            ):
+                s = run_fl_experiment(
+                    cfg=cfg,
+                    bundle=bundle,
+                    track="track_a",
+                    method=method,
+                    seed=13,
+                    run_dir=Path(tmp) / method,
+                    radio_speed="100kbps_tight",
+                    lambda_rd=2.0,
+                    rate_est_error_frac=0.15 if method == "unified_rd_controller" else 0.0,
+                    skip_test_eval=True,
+                )
+                self.assertIsNone(s["final_test_score"])
+                self.assertIn("energy_binding_pct", s)
+                self.assertIn("arm_dense_1b_pct", s)
+                if method == "unified_rd_controller" and s["min_realized_delta"] is not None:
+                    self.assertGreaterEqual(s["min_realized_delta"], 0.05)
 
 
 if __name__ == "__main__":

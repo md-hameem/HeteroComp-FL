@@ -51,6 +51,8 @@ class CompressionResult:
     guard_triggered: bool = False
     reason_code: NoUpdateReason | None = None
     empirical_mse: float | None = None
+    realized_delta: float | None = None
+    arm_name: str | None = None
     host_controller_time_ms: float = 0.0
     host_topk_time_ms: float = 0.0
 

@@ -17,6 +17,7 @@ from torch import nn
 
 from heterocomp.compression.controller import JointCompressionController
 from heterocomp.compression.quantizer import uniform_quantize_sparse
+from heterocomp.compression.unified import BAKEOFF_METHODS, compress_bakeoff_compressor
 from heterocomp.compression.wire_bits import (
     HEADER_BITS,
     index_bit_width,
@@ -27,7 +28,7 @@ from heterocomp.data.loaders import DatasetBundle, build_track_clients
 from heterocomp.eval.metrics import evaluate_target_censoring, update_ema
 from heterocomp.fl.server import aggregate_active_updates
 from heterocomp.models import build_model
-from heterocomp.systems.budget import compute_max_payload_bits
+from heterocomp.systems.budget import compute_channel_bit_bounds, compute_max_payload_bits
 from heterocomp.systems.hardware import compute_local_compute_time_s, load_hardware_tiers
 from heterocomp.systems.radio import sample_rayleigh_rate_bps
 from heterocomp.types import ChannelSample, HardwareTier, NoUpdateReason
@@ -154,8 +155,10 @@ def run_fl_experiment(
     lr: float | None = None,
     target_score: float | None = None,
     lambda_rd: float | None = _FROM_CFG,
+    rate_est_error_frac: float = 0.0,
+    skip_test_eval: bool = False,
 ) -> dict[str, Any]:
-    """Execute one complete Spec v3.1 FL run and write all required artifacts."""
+    """Execute one complete FL run and write all required artifacts."""
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -184,6 +187,8 @@ def run_fl_experiment(
                 "radio_speed": radio_speed,
                 "lr": resolved_lr,
                 "lambda_rd": resolved_lambda,
+                "rate_est_error_frac": rate_est_error_frac,
+                "skip_test_eval": skip_test_eval,
                 "device": str(device),
                 "cfg": cfg,
             },
@@ -206,7 +211,7 @@ def run_fl_experiment(
     clients_x_t = [torch.from_numpy(x).to(device) for x in clients_x]
     clients_y_t = [torch.from_numpy(y).to(device) for y in clients_y]
     val_x_t = torch.from_numpy(bundle.val_x).to(device)
-    test_x_t = torch.from_numpy(bundle.test_x).to(device)
+    test_x_t = None if skip_test_eval else torch.from_numpy(bundle.test_x).to(device)
 
     tiers = load_hardware_tiers(cfg)
     client_tiers = _assign_client_tiers(num_clients, tiers, cfg["tier_mixture"], rng)
@@ -265,7 +270,19 @@ def run_fl_experiment(
     total_samples_seen = 0
     deadline_misses = 0
     guard_triggers = 0
-    bit_counts = {2: 0, 4: 0, 8: 0, 0: 0}
+    energy_binding_count = 0
+    energy_drop_count = 0
+    min_realized_delta: float | None = None
+    bit_counts = {1: 0, 2: 0, 4: 0, 8: 0, 0: 0}
+    arm_counts: dict[str, int] = {
+        "dense_1b": 0,
+        "dense_2b": 0,
+        "sp_2b": 0,
+        "sp_4b": 0,
+        "sp_8b": 0,
+        "stc_1b": 0,
+        "no_update": 0,
+    }
     ctrl_times_ms: list[float] = []
     sim_energies_j: list[float] = []
 
@@ -292,10 +309,23 @@ def run_fl_experiment(
                 deadline_s = float(cfg["deadlines"][tier.name][radio_speed])
                 sim_comp_s = compute_local_compute_time_s(local_steps, flops_per_step, tier)
                 rate_bps = sample_rayleigh_rate_bps(median_bps, rng)
-                channel = ChannelSample(
+                if rate_est_error_frac > 0.0:
+                    est_noise = float(rng.uniform(-rate_est_error_frac, rate_est_error_frac))
+                    est_rate_bps = max(1e3, rate_bps * (1.0 + est_noise))
+                else:
+                    est_rate_bps = rate_bps
+
+                est_channel = ChannelSample(
+                    rate_bps=est_rate_bps, access_delay_s=access_delay_s, deadline_s=deadline_s
+                )
+                true_channel = ChannelSample(
                     rate_bps=rate_bps, access_delay_s=access_delay_s, deadline_s=deadline_s
                 )
-                b_max, infeasible_reason = compute_max_payload_bits(tier, channel, sim_comp_s)
+                b_max, infeasible_reason = compute_max_payload_bits(tier, est_channel, sim_comp_s)
+                est_total_bits, energy_binding, est_total_reason = compute_channel_bit_bounds(
+                    tier, est_channel, sim_comp_s
+                )
+                _, true_energy_binding, _ = compute_channel_bit_bounds(tier, true_channel, sim_comp_s)
 
                 client_loss_val = (
                     _eval_client_loss(global_model, clients_x_t[cid], clients_y_t[cid])
@@ -322,13 +352,19 @@ def run_fl_experiment(
                 valid_update = True
                 guard_triggered = False
                 alpha_guard: float | None = None
+                realized_delta: float | None = None
+                arm_name: str | None = None
                 reason_str = "ok"
                 used_k = d_total
                 used_b = 32
                 wire_bits = d_total * 32 + HEADER_BITS
                 host_topk_ms = 0.0
 
-                if method in ("fedavg", "fedprox", "scaffold"):
+                if method == "fedavg_ref":
+                    # Zero-miss unconstrained FedAvg reference used strictly to anchor tau_{d, alpha}
+                    valid_update = True
+                    send_flat = delta_flat
+                elif method in ("fedavg", "fedprox", "scaffold"):
                     tx_time_s = wire_bits / rate_bps + access_delay_s
                     energy_j = tier.active_power_w * (sim_comp_s + wire_bits / rate_bps)
                     if tx_time_s > deadline_s or energy_j > tier.max_energy_j:
@@ -340,6 +376,62 @@ def run_fl_experiment(
                         )
                         wire_bits = HEADER_BITS + 1
                     send_flat = delta_flat
+                elif method in BAKEOFF_METHODS:
+                    delta_cpu = delta_flat.detach().cpu()
+                    ef_enabled = not bool(comp_cfg.get("disable_error_feedback", False))
+                    cur_res = (
+                        residuals_cpu[cid]
+                        if ef_enabled
+                        else torch.zeros_like(residuals_cpu[cid])
+                    )
+                    res, next_e = compress_bakeoff_compressor(
+                        method=method,
+                        gradient=delta_cpu,
+                        residual=cur_res,
+                        total_bit_budget=est_total_bits,
+                        infeasible_reason=est_total_reason,
+                        lambda_rd=resolved_lambda,
+                        delta_min=float(comp_cfg["delta_min"]),
+                        clipping_percentile=float(comp_cfg["clipping_percentile"]),
+                        staleness_decay=float(comp_cfg["residual_staleness_decay"]),
+                    )
+                    valid_update = res.valid_update
+                    guard_triggered = res.guard_triggered
+                    alpha_guard = res.alpha_guard
+                    realized_delta = res.realized_delta
+                    arm_name = res.arm_name
+                    used_k = res.k
+                    used_b = res.bit_width or 0
+                    wire_bits = res.wire_bits
+                    host_topk_ms = res.host_topk_time_ms
+                    reason_str = res.reason_code.value if res.reason_code else "ok"
+                    # Physical check against TRUE channel rate (captures CSI estimation errors F11)
+                    if valid_update:
+                        true_tx_s = wire_bits / rate_bps + access_delay_s
+                        true_energy_j = tier.active_power_w * (sim_comp_s + wire_bits / rate_bps)
+                        if true_tx_s > deadline_s or true_energy_j > tier.max_energy_j:
+                            valid_update = False
+                            arm_name = "no_update"
+                            realized_delta = None
+                            reason_str = (
+                                NoUpdateReason.ENERGY_EXCEEDED.value
+                                if true_energy_j > tier.max_energy_j and true_tx_s <= deadline_s
+                                else NoUpdateReason.DEADLINE_EXCEEDED.value
+                            )
+                            wire_bits = HEADER_BITS + 1
+                            next_e = (
+                                float(comp_cfg["residual_staleness_decay"]) * cur_res
+                            )
+                            send_flat = torch.zeros_like(delta_flat)
+                        else:
+                            send_flat = (
+                                res.compressed_delta.to(device)
+                                if res.compressed_delta is not None
+                                else torch.zeros_like(delta_flat)
+                            )
+                    else:
+                        send_flat = torch.zeros_like(delta_flat)
+                    residuals_cpu[cid] = next_e if ef_enabled else torch.zeros_like(next_e)
                 elif method == "heterocomp":
                     delta_cpu = delta_flat.detach().cpu()
                     ef_enabled = not bool(comp_cfg.get("disable_error_feedback", False))
@@ -548,14 +640,28 @@ def run_fl_experiment(
                 total_samples_seen += 1
                 ctrl_times_ms.append(host_ctrl_ms)
                 sim_energies_j.append(sim_energy_j)
+                if true_energy_binding:
+                    energy_binding_count += 1
                 if guard_triggered:
                     guard_triggers += 1
+                if realized_delta is not None and valid_update:
+                    min_realized_delta = (
+                        realized_delta
+                        if min_realized_delta is None
+                        else min(min_realized_delta, realized_delta)
+                    )
                 if missed:
                     deadline_misses += 1
                     round_misses += 1
                     bit_counts[0] += 1
-                elif used_b in (2, 4, 8):
-                    bit_counts[used_b] += 1
+                    arm_counts["no_update"] += 1
+                    if reason_str == NoUpdateReason.ENERGY_EXCEEDED.value:
+                        energy_drop_count += 1
+                else:
+                    if used_b in bit_counts:
+                        bit_counts[used_b] += 1
+                    if arm_name in arm_counts:
+                        arm_counts[arm_name] += 1
                 round_bytes += sim_bytes
 
                 if valid_update:
@@ -584,10 +690,13 @@ def run_fl_experiment(
                             "sim_energy_j": sim_energy_j,
                             "sim_tx_bytes": sim_bytes,
                             "sim_deadline_miss": missed,
+                            "energy_binding": true_energy_binding,
                             "host_controller_time_ms": host_ctrl_ms,
                             "host_topk_time_ms": host_topk_ms,
                             "k": used_k,
                             "bit_width": used_b,
+                            "arm_name": arm_name,
+                            "realized_delta": realized_delta,
                             "guard_triggered": guard_triggered,
                             "alpha_guard": alpha_guard,
                             "reason_code": reason_str,
@@ -636,7 +745,11 @@ def run_fl_experiment(
                 + "\n"
             )
 
-    test_score = _evaluate_model(global_model, test_x_t, bundle.test_y, bundle.metric_name)
+    test_score = (
+        None
+        if test_x_t is None
+        else _evaluate_model(global_model, test_x_t, bundle.test_y, bundle.metric_name)
+    )
     if target_score is not None:
         censor_info = evaluate_target_censoring(
             ema_history,
@@ -660,15 +773,28 @@ def run_fl_experiment(
         "alpha": alpha,
         "radio_speed": radio_speed,
         "lr": resolved_lr,
+        "lambda_rd": resolved_lambda,
+        "rate_est_error_frac": rate_est_error_frac,
         "final_val_score": ema_history[-1] if ema_history else 0.0,
         "final_test_score": test_score,
         "total_sim_bytes": cum_bytes,
         "deadline_miss_rate": deadline_misses / total_cnt,
         "guard_trigger_rate": guard_triggers / total_cnt,
+        "min_realized_delta": min_realized_delta,
+        "energy_binding_pct": 100.0 * energy_binding_count / total_cnt,
+        "energy_drop_pct": 100.0 * energy_drop_count / total_cnt,
+        "bit_1_pct": 100.0 * bit_counts[1] / total_cnt,
         "bit_2_pct": 100.0 * bit_counts[2] / total_cnt,
         "bit_4_pct": 100.0 * bit_counts[4] / total_cnt,
         "bit_8_pct": 100.0 * bit_counts[8] / total_cnt,
         "no_update_pct": 100.0 * bit_counts[0] / total_cnt,
+        "arm_dense_1b_pct": 100.0 * arm_counts["dense_1b"] / total_cnt,
+        "arm_dense_2b_pct": 100.0 * arm_counts["dense_2b"] / total_cnt,
+        "arm_sp_2b_pct": 100.0 * arm_counts["sp_2b"] / total_cnt,
+        "arm_sp_4b_pct": 100.0 * arm_counts["sp_4b"] / total_cnt,
+        "arm_sp_8b_pct": 100.0 * arm_counts["sp_8b"] / total_cnt,
+        "arm_stc_1b_pct": 100.0 * arm_counts["stc_1b"] / total_cnt,
+        "arm_no_update_pct": 100.0 * arm_counts["no_update"] / total_cnt,
         "median_host_ctrl_ms": statistics.median(ctrl_times_ms) if ctrl_times_ms else 0.0,
         "mean_sim_energy_j": (sum(sim_energies_j) / len(sim_energies_j)) if sim_energies_j else 0.0,
     }

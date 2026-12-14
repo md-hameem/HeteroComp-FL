@@ -4,12 +4,29 @@ from __future__ import annotations
 
 import unittest
 
+import numpy as np
 import torch
 
 from heterocomp.compression.controller import JointCompressionController
-from heterocomp.compression.quantizer import uniform_quantize_sparse
+from heterocomp.compression.quantizer import (
+    dual_init_2bit_quantize_np,
+    scaled_sign_1bit_quantize_np,
+    uniform_quantize_sparse,
+)
+from heterocomp.compression.unified import (
+    BAKEOFF_METHODS,
+    UnifiedRDController,
+    compress_bakeoff_compressor,
+)
 from heterocomp.compression.wire_bits import (
+    HEADER_BITS,
     NO_UPDATE_WIRE_BITS,
+    SCALE_BITS,
+    actual_sparse_wire_bits,
+    dense_wire_bits,
+    golomb_rice_decode_indices,
+    golomb_rice_encode_indices,
+    golomb_rice_index_bits,
     index_bit_width,
     max_feasible_k,
     payload_index_bits,
@@ -140,6 +157,57 @@ class TestWireBitsAndBudget(unittest.TestCase):
         )
         self.assertFalse(res_clean.guard_triggered)
         self.assertIsNone(res_clean.alpha_guard)
+
+    def test_golomb_rice_lossless_roundtrip_and_bit_count(self) -> None:
+        rng = np.random.default_rng(13)
+        for d in (15247, 24534):
+            for k in (1, 50, 500, 3000):
+                idx = np.sort(rng.choice(d, size=k, replace=False))
+                payload, encoded_bits = golomb_rice_encode_indices(idx, d)
+                counted_bits = golomb_rice_index_bits(idx, d)
+                self.assertEqual(encoded_bits, counted_bits)
+                decoded = golomb_rice_decode_indices(payload, k, d)
+                np.testing.assert_array_equal(decoded, idx)
+
+                wire = actual_sparse_wire_bits(idx, b=4, d=d)
+                expected_idx_bits = min(counted_bits, d)
+                self.assertEqual(wire, expected_idx_bits + k * 4 + HEADER_BITS + SCALE_BITS)
+
+    def test_dual_init_2bit_zero_deadzone_and_unified_rd(self) -> None:
+        rng = np.random.default_rng(7)
+        vec = rng.normal(0.0, 0.2, size=5000).astype(np.float32)
+        q2, c1, c2 = dual_init_2bit_quantize_np(vec)
+        self.assertGreater(c1, 0.0)
+        self.assertGreater(c2, c1)
+        self.assertTrue(np.all(np.abs(q2) > 0.0))  # zero-deadzone preserves small non-zeros
+
+        q1, mu = scaled_sign_1bit_quantize_np(vec)
+        self.assertGreater(mu, 0.0)
+        self.assertTrue(np.allclose(np.abs(q1), mu))
+
+        # Unified RD with unconstrained budget picks dense_2b / low-MSE arm without norm-cap distortion
+        g_t = torch.from_numpy(vec)
+        e_t = torch.zeros_like(g_t)
+        ctrl = UnifiedRDController(lambda_rd=2.0, delta_min=0.05)
+        res, next_e = ctrl.compress(g_t, e_t, total_bit_budget=dense_wire_bits(2, 5000, extra_scale_bits=32))
+        self.assertTrue(res.valid_update)
+        self.assertIsNotNone(res.realized_delta)
+        assert res.realized_delta is not None
+        self.assertGreaterEqual(res.realized_delta, 0.05)
+        self.assertTrue(torch.allclose(next_e, g_t - res.compressed_delta, atol=1e-6))
+
+        # Tight budget cannot fit dense arms but fits sparse 2% 8-bit arm cleanly
+        tight_budget = 2500
+        res_tight, _ = ctrl.compress(g_t, e_t, total_bit_budget=tight_budget)
+        self.assertTrue(res_tight.valid_update)
+        self.assertLessEqual(res_tight.wire_bits, tight_budget)
+        self.assertIn(res_tight.arm_name, ("sp_2b", "sp_4b", "sp_8b"))
+
+        # Verify all 8 bake-off compressors satisfy wire budget contract
+        for m in BAKEOFF_METHODS:
+            bm_res, _ = compress_bakeoff_compressor(m, g_t, e_t, total_bit_budget=25000, lambda_rd=2.0)
+            self.assertTrue(bm_res.valid_update, msg=f"{m} failed under 25k budget")
+            self.assertLessEqual(bm_res.wire_bits, 25000)
 
 
 if __name__ == "__main__":

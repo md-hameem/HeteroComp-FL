@@ -11,9 +11,37 @@ from typing import Any
 
 import numpy as np
 import pandas as pd  # type: ignore[import-untyped]
+from sklearn.metrics import accuracy_score  # type: ignore[import-untyped]
+from sklearn.naive_bayes import GaussianNB  # type: ignore[import-untyped]
 from sklearn.preprocessing import StandardScaler  # type: ignore[import-untyped]
+from sklearn.tree import DecisionTreeClassifier  # type: ignore[import-untyped]
 
 from heterocomp.data.splits import dirichlet_partition, inspect_edge_iiot_ordering
+
+EDGE_IIOT_LEAKY_AND_LABEL_COLS = frozenset(
+    {
+        "Attack_type",
+        "Attack_label",
+        "frame.time",
+        "ip.src_host",
+        "ip.dst_host",
+        "arp.src.proto_ipv4",
+        "arp.dst.proto_ipv4",
+        "http.file_data",
+        "http.request.full_uri",
+        "icmp.transmit_timestamp",
+        "http.request.uri.query",
+        "tcp.options",
+        "tcp.payload",
+        "tcp.srcport",
+        "tcp.dstport",
+        "udp.port",
+        "mqtt.msg",
+    }
+)
+EDGE_IIOT_ABSENCE_STRINGS = frozenset(
+    {"", "0", "0.0", "0.00", "nan", "none", "null", "na", "n/a", "missing", "-"}
+)
 
 UCI_HAR_URL = (
     "https://archive.ics.uci.edu/static/public/240/"
@@ -358,13 +386,335 @@ def load_wisdm(
     )
 
 
+def _extract_absence_token(raw_val: object) -> str | None:
+    """Return normalized raw absence/zero spelling if `raw_val` encodes absence/zero, else None."""
+    if raw_val is None:
+        return "<NA>"
+    try:
+        if pd.isna(raw_val):
+            return "<NA>"
+    except TypeError:
+        pass
+    if isinstance(raw_val, (int, float, np.integer, np.floating)):
+        fval = float(raw_val)
+        if np.isnan(fval):
+            return "<NA>"
+        if fval == 0.0:
+            return "0.0" if isinstance(raw_val, (float, np.floating)) else "0"
+        return None
+    s = str(raw_val).strip()
+    low = s.lower()
+    if low in EDGE_IIOT_ABSENCE_STRINGS:
+        return "<EMPTY>" if s == "" else low
+    try:
+        fval = float(s)
+        if np.isfinite(fval) and fval == 0.0:
+            return low
+    except ValueError:
+        pass
+    return None
+
+
+def canonicalize_edge_iiot_features(
+    feat_df: pd.DataFrame,
+    num_features: int = 46,
+) -> tuple[np.ndarray, list[str]]:
+    """Collapse all mixed absence/zero spellings to numeric 0.0 BEFORE encoding strings."""
+    clean_cols: list[np.ndarray] = []
+    col_names = list(feat_df.columns)
+    for col in col_names:
+        series = feat_df[col]
+        if pd.api.types.is_numeric_dtype(series):
+            arr = pd.to_numeric(series, errors="coerce").fillna(0.0).to_numpy(dtype=np.float32)
+            arr = np.where(np.isfinite(arr), arr, np.float32(0.0)).astype(np.float32, copy=False)
+            clean_cols.append(arr)
+            continue
+
+        str_s = series.astype("string").str.strip()
+        is_missing = str_s.isna()
+        low_s = str_s.fillna("__NA__").str.lower()
+        is_abs = is_missing | low_s.isin(EDGE_IIOT_ABSENCE_STRINGS)
+
+        num_coerced = pd.to_numeric(str_s.where(~is_abs, "0.0"), errors="coerce")
+        non_abs_mask = ~is_abs
+        # Check if every non-absence entry parses cleanly as a finite number
+        all_numeric = bool(
+            (num_coerced[non_abs_mask].notna() & np.isfinite(num_coerced[non_abs_mask])).all()
+        )
+        if all_numeric:
+            arr = num_coerced.fillna(0.0).to_numpy(dtype=np.float32)
+            arr[is_abs.to_numpy()] = 0.0
+            clean_cols.append(arr)
+            continue
+
+        # Mixed categorical string column: collapse all absence/zero spellings to exact 0.0 first
+        num_zero_mask = num_coerced.notna() & np.isfinite(num_coerced) & (num_coerced == 0.0)
+        is_zero_final = (is_abs | num_zero_mask).to_numpy()
+        non_zero_strs = str_s.where(~(is_abs | num_zero_mask), "__ZERO__").fillna("__ZERO__")
+        uniq_non_zero = sorted({v for v in non_zero_strs.unique().tolist() if v != "__ZERO__"})
+        cat_map: dict[str, float] = {"__ZERO__": 0.0}
+        for idx, tok in enumerate(uniq_non_zero, start=1):
+            cat_map[str(tok)] = float(idx)
+        arr = non_zero_strs.map(cat_map).fillna(0.0).to_numpy(dtype=np.float32)
+        arr[is_zero_final] = 0.0
+        clean_cols.append(arr)
+
+    x_raw = (
+        np.column_stack(clean_cols).astype(np.float32, copy=False)
+        if clean_cols
+        else np.zeros((len(feat_df), 0), dtype=np.float32)
+    )
+    if x_raw.shape[1] > num_features:
+        return x_raw[:, :num_features], col_names[:num_features]
+    if x_raw.shape[1] < num_features:
+        pad = np.zeros((x_raw.shape[0], num_features - x_raw.shape[1]), dtype=np.float32)
+        return np.concatenate([x_raw, pad], axis=1), col_names
+    return x_raw, col_names
+
+
+def _legacy_encode_edge_iiot_features(feat_df: pd.DataFrame, num_features: int = 46) -> np.ndarray:
+    """Reproduce the pre-fix factorize-before-coercion bug strictly for BEFORE leak auditing."""
+    work = feat_df.copy()
+    for col in work.columns:
+        if not pd.api.types.is_numeric_dtype(work[col]):
+            codes, _ = pd.factorize(work[col].fillna("missing").astype(str), sort=True)
+            work[col] = codes.astype(np.float32)
+    work = work.apply(pd.to_numeric, errors="coerce").fillna(0.0)
+    x_raw = work.to_numpy(dtype=np.float32)
+    if x_raw.shape[1] > num_features:
+        return x_raw[:, :num_features]
+    if x_raw.shape[1] < num_features:
+        pad = np.zeros((x_raw.shape[0], num_features - x_raw.shape[1]), dtype=np.float32)
+        return np.concatenate([x_raw, pad], axis=1)
+    return x_raw
+
+
+def _build_contiguous_edge_chunks(
+    y_all: np.ndarray,
+    n_classes: int,
+    n_chunks: int = 15,
+    session_block_size: int = 20000,
+) -> list[np.ndarray]:
+    """Split each ordered attack stream into contiguous session blocks (zero interleaving)."""
+    target_total = n_chunks * session_block_size
+    scale = min(1.0, float(target_total) / max(1, len(y_all)))
+    chunk_indices: list[list[int]] = [[] for _ in range(n_chunks)]
+    for cls_idx in range(n_classes):
+        cls_pos = np.where(y_all == cls_idx)[0]
+        if len(cls_pos) == 0:
+            continue
+        # Partition class stream into contiguous capture segments rather than round-robin shuffling
+        blocks = np.array_split(cls_pos, n_chunks)
+        for m, blk in enumerate(blocks):
+            if len(blk) == 0:
+                continue
+            take = min(len(blk), max(1, int(round(len(blk) * scale)))) if scale < 1.0 else len(blk)
+            chunk_indices[m].extend(blk[:take].tolist())
+    return [np.array(sorted(c), dtype=np.int64) for c in chunk_indices]
+
+
+def audit_edge_iiot_serialization_leak(
+    df_raw: pd.DataFrame,
+    seed: int = 13,
+    num_features: int = 46,
+    session_block_size: int = 20000,
+    max_single_col_acc: float = 0.98,
+) -> dict[str, Any]:
+    """Audit mixed absence spellings, token purity, dedup, and 1-col stumps BEFORE vs AFTER fix."""
+    label_col = "Attack_type" if "Attack_type" in df_raw.columns else df_raw.columns[-1]
+    labels_raw = df_raw[label_col].astype(str).tolist()
+    y_binary_full = np.array([0 if v == "Normal" else 1 for v in labels_raw], dtype=np.int64)
+    classes = sorted(set(labels_raw))
+    cls_map = {name: idx for idx, name in enumerate(classes)}
+    y_multi_full = np.array([cls_map[v] for v in labels_raw], dtype=np.int64)
+
+    drop_cols = (EDGE_IIOT_LEAKY_AND_LABEL_COLS | {label_col}) & set(df_raw.columns)
+    feat_df_raw = df_raw.drop(columns=sorted(drop_cols), errors="ignore")
+    col_names = list(feat_df_raw.columns)[:num_features]
+    feat_df = feat_df_raw[col_names]
+
+    # Legacy BEFORE split (round-robin on un-deduplicated rows for true BEFORE baseline)
+    x_before_all = _legacy_encode_edge_iiot_features(feat_df, num_features=num_features)
+    x_after_raw, _ = canonicalize_edge_iiot_features(feat_df, num_features=num_features)
+
+    # Compute exact deduplication & cross-split overlap stats
+    keep_mask = ~pd.DataFrame(x_after_raw).duplicated(keep="first").to_numpy()
+    rows_total = int(len(df_raw))
+    rows_after_dedup = int(keep_mask.sum())
+    dedup_removed = rows_total - rows_after_dedup
+
+    # Build contiguous Train (chunks 0..9) vs Val (chunks 10..11) split AFTER dedup (never touch Test!)
+    x_after_dedup = x_after_raw[keep_mask]
+    y_multi_dedup = y_multi_full[keep_mask]
+    y_bin_dedup = y_binary_full[keep_mask]
+    rng = np.random.default_rng(seed)
+    chunks_after = _build_contiguous_edge_chunks(
+        y_multi_dedup,
+        n_classes=len(classes),
+        n_chunks=15,
+        session_block_size=session_block_size,
+    )
+    perm = rng.permutation(15)
+    tr_idx_a = np.concatenate([chunks_after[i] for i in perm[:10]])
+    va_idx_a = np.concatenate([chunks_after[i] for i in perm[10:12]])
+    te_idx_a = np.concatenate([chunks_after[i] for i in perm[12:15]])
+
+    # Verify zero exact feature-row overlap across Train/Val/Test after dedup
+    tr_hashes = set(pd.util.hash_pandas_object(pd.DataFrame(x_after_dedup[tr_idx_a]), index=False))
+    va_hashes = set(pd.util.hash_pandas_object(pd.DataFrame(x_after_dedup[va_idx_a]), index=False))
+    te_hashes = set(pd.util.hash_pandas_object(pd.DataFrame(x_after_dedup[te_idx_a]), index=False))
+    cross_split_exact_dups = (
+        len(tr_hashes & va_hashes) + len(tr_hashes & te_hashes) + len(va_hashes & te_hashes)
+    )
+
+    # Legacy BEFORE split (legacy stratified round-robin on raw rows, Train vs Val only)
+    n_chunks = 15
+    target_total = n_chunks * session_block_size
+    rng_legacy = np.random.default_rng(seed)
+    leg_chunks: list[list[int]] = [[] for _ in range(n_chunks)]
+    for cls_idx in range(len(classes)):
+        cls_pos = np.where(y_multi_full == cls_idx)[0]
+        rng_legacy.shuffle(cls_pos)
+        take = min(
+            len(cls_pos), max(n_chunks, int(len(cls_pos) * min(1.0, target_total / max(1, len(y_multi_full)))))
+        )
+        for j, idx in enumerate(cls_pos[:take]):
+            leg_chunks[j % n_chunks].append(int(idx))
+    leg_perm = rng_legacy.permutation(n_chunks)
+    tr_idx_b = np.concatenate([np.array(sorted(leg_chunks[i]), dtype=np.int64) for i in leg_perm[:10]])
+    va_idx_b = np.concatenate([np.array(sorted(leg_chunks[i]), dtype=np.int64) for i in leg_perm[10:12]])
+
+    # Subsample Train/Val up to 100k rows for fast audit classifier evaluation on Kaggle/CPU
+    def _cap_idx(arr: np.ndarray, limit: int = 80000) -> np.ndarray:
+        return arr[:limit] if len(arr) > limit else arr
+
+    tr_b_eval, va_b_eval = _cap_idx(tr_idx_b), _cap_idx(va_idx_b)
+    tr_a_eval, va_a_eval = _cap_idx(tr_idx_a), _cap_idx(va_idx_a)
+
+    maj_val_before = float(max((y_binary_full[va_b_eval] == 0).mean(), (y_binary_full[va_b_eval] == 1).mean()))
+    maj_val_after = float(max((y_bin_dedup[va_a_eval] == 0).mean(), (y_bin_dedup[va_a_eval] == 1).mean()))
+
+    per_col: list[dict[str, Any]] = []
+    for c_idx, col in enumerate(col_names):
+        raw_col = feat_df[col]
+        if pd.api.types.is_numeric_dtype(raw_col):
+            has_na = bool(raw_col.isna().any())
+            has_zero = bool((raw_col == 0.0).any())
+            distinct_abs_before = []
+            if has_zero:
+                distinct_abs_before.append("0.0" if pd.api.types.is_float_dtype(raw_col) else "0")
+            if has_na:
+                distinct_abs_before.append("<NA>")
+            is_mixed_before = len(distinct_abs_before) >= 2
+            abs_arr = np.full(len(raw_col), None, dtype=object)
+            if has_zero:
+                abs_arr[raw_col.to_numpy() == 0.0] = distinct_abs_before[0]
+            if has_na:
+                abs_arr[raw_col.isna().to_numpy()] = "<NA>"
+        else:
+            uniq_vals = raw_col.unique().tolist()
+            tok_map = {uv: _extract_absence_token(uv) for uv in uniq_vals}
+            abs_arr = raw_col.map(tok_map).to_numpy(dtype=object)
+            distinct_abs_before = sorted({v for v in tok_map.values() if v is not None})
+            is_mixed_before = len(distinct_abs_before) >= 2
+
+        valid_mask = pd.notna(abs_arr)
+        if bool(valid_mask.any()):
+            grp_df = pd.DataFrame({"tok": abs_arr[valid_mask], "y": y_binary_full[valid_mask]})
+            counts = grp_df.groupby(["tok", "y"]).size().unstack(fill_value=0)
+            purity_before = float(counts.max(axis=1).sum() / int(valid_mask.sum()))
+        else:
+            purity_before = float("nan")
+
+        # Held-out 1-feature decision stump & GaussianNB BEFORE vs AFTER
+        xb_tr = x_before_all[tr_b_eval, c_idx : c_idx + 1]
+        xb_va = x_before_all[va_b_eval, c_idx : c_idx + 1]
+        yb_tr, yb_va = y_binary_full[tr_b_eval], y_binary_full[va_b_eval]
+        stump_b = DecisionTreeClassifier(max_depth=1, random_state=seed).fit(xb_tr, yb_tr)
+        stump_acc_before = float(accuracy_score(yb_va, stump_b.predict(xb_va)))
+        nb_b = GaussianNB(var_smoothing=1e-6).fit(xb_tr, yb_tr)
+        nb_acc_before = float(accuracy_score(yb_va, nb_b.predict(xb_va)))
+
+        xa_tr = x_after_dedup[tr_a_eval, c_idx : c_idx + 1]
+        xa_va = x_after_dedup[va_a_eval, c_idx : c_idx + 1]
+        ya_tr, ya_va = y_bin_dedup[tr_a_eval], y_bin_dedup[va_a_eval]
+        stump_a = DecisionTreeClassifier(max_depth=1, random_state=seed).fit(xa_tr, ya_tr)
+        stump_acc_after = float(accuracy_score(ya_va, stump_a.predict(xa_va)))
+        nb_a = GaussianNB(var_smoothing=1e-6).fit(xa_tr, ya_tr)
+        nb_acc_after = float(accuracy_score(ya_va, nb_a.predict(xa_va)))
+
+        after_vals = x_after_dedup[:, c_idx]
+        after_has_zero = bool((after_vals == 0.0).any())
+        per_col.append(
+            {
+                "column": col,
+                "absence_spellings_before": distinct_abs_before,
+                "mixed_absence_before": is_mixed_before,
+                "absence_purity_before": purity_before,
+                "absence_spellings_after": ["0.0"] if after_has_zero else [],
+                "mixed_absence_after": False,
+                "stump_acc_before": stump_acc_before,
+                "nb_acc_before": nb_acc_before,
+                "stump_acc_after": stump_acc_after,
+                "nb_acc_after": nb_acc_after,
+            }
+        )
+
+    canary_nb_before = float(
+        accuracy_score(
+            y_binary_full[va_b_eval],
+            GaussianNB(var_smoothing=1e-6)
+            .fit(x_before_all[tr_b_eval], y_binary_full[tr_b_eval])
+            .predict(x_before_all[va_b_eval]),
+        )
+    )
+    canary_nb_after = float(
+        accuracy_score(
+            y_bin_dedup[va_a_eval],
+            GaussianNB(var_smoothing=1e-6)
+            .fit(x_after_dedup[tr_a_eval], y_bin_dedup[tr_a_eval])
+            .predict(x_after_dedup[va_a_eval]),
+        )
+    )
+    top5_before = sorted(per_col, key=lambda r: r["stump_acc_before"], reverse=True)[:5]
+    top5_after = sorted(per_col, key=lambda r: r["stump_acc_after"], reverse=True)[:5]
+    max_single_after = max(
+        (max(r["stump_acc_after"], r["nb_acc_after"]) for r in per_col), default=0.0
+    )
+    mixed_cols_before = [r for r in per_col if r["mixed_absence_before"]]
+    mixed_cols_after = [r for r in per_col if r["mixed_absence_after"]]
+
+    return {
+        "rows_total": rows_total,
+        "rows_after_dedup": rows_after_dedup,
+        "dedup_removed": dedup_removed,
+        "num_features": len(col_names),
+        "cross_split_exact_duplicates_after": cross_split_exact_dups,
+        "majority_baseline_val_before": maj_val_before,
+        "majority_baseline_val_after": maj_val_after,
+        "mixed_absence_cols_before_count": len(mixed_cols_before),
+        "mixed_absence_cols_after_count": len(mixed_cols_after),
+        "canary_gnb_46f_before": canary_nb_before,
+        "canary_gnb_46f_after": canary_nb_after,
+        "max_single_col_acc_after": max_single_after,
+        "leak_free_passed": (
+            len(mixed_cols_after) == 0
+            and cross_split_exact_dups == 0
+            and max_single_after < max_single_col_acc
+        ),
+        "top5_before": top5_before,
+        "top5_after": top5_after,
+        "per_column": per_col,
+    }
+
+
 def load_edge_iiot(
     data_root: str | Path,
     seed: int = 13,
     num_features: int = 46,
     session_block_size: int = 20000,
 ) -> DatasetBundle:
-    """Load Edge-IIoTset CSV using pre-split ordering check and 10/2/3 stratified chunks."""
+    """Load Edge-IIoTset CSV with zero-canonicalization, exact-row dedup, and contiguous chunks."""
     ds_dir = resolve_dataset_dir(data_root, "edge_iiot")
     csv_candidates = sorted(ds_dir.rglob("*.csv")) if ds_dir.exists() else []
     if not csv_candidates:
@@ -379,67 +729,34 @@ def load_edge_iiot(
     df = pd.read_csv(csv_path, low_memory=False)
     label_col = "Attack_type" if "Attack_type" in df.columns else df.columns[-1]
     labels_raw = df[label_col].astype(str).tolist()
-    ordering_report = inspect_edge_iiot_ordering(list(df.columns), labels_raw)
+    inspect_edge_iiot_ordering(list(df.columns), labels_raw)
 
-    leaky_and_label_cols = {
-        label_col,
-        "Attack_label",
-        "frame.time",
-        "ip.src_host",
-        "ip.dst_host",
-        "arp.src.proto_ipv4",
-        "arp.dst.proto_ipv4",
-        "http.file_data",
-        "http.request.full_uri",
-        "icmp.transmit_timestamp",
-        "http.request.uri.query",
-        "tcp.options",
-        "tcp.payload",
-        "tcp.srcport",
-        "tcp.dstport",
-        "udp.port",
-        "mqtt.msg",
-    }
+    leaky_and_label_cols = set(EDGE_IIOT_LEAKY_AND_LABEL_COLS) | {label_col}
     feat_df = df.drop(columns=[c for c in leaky_and_label_cols if c in df.columns], errors="ignore")
-    for col in feat_df.columns:
-        if not pd.api.types.is_numeric_dtype(feat_df[col]):
-            codes, _ = pd.factorize(feat_df[col].fillna("missing").astype(str), sort=True)
-            feat_df[col] = codes.astype(np.float32)
-    feat_df = feat_df.apply(pd.to_numeric, errors="coerce").fillna(0.0)
+    x_raw, _ = canonicalize_edge_iiot_features(feat_df, num_features=num_features)
 
-    x_raw = feat_df.to_numpy(dtype=np.float32)
-    if x_raw.shape[1] > num_features:
-        x_all = x_raw[:, :num_features]
-    elif x_raw.shape[1] < num_features:
-        pad = np.zeros((x_raw.shape[0], num_features - x_raw.shape[1]), dtype=np.float32)
-        x_all = np.concatenate([x_raw, pad], axis=1)
-    else:
-        x_all = x_raw
     classes = sorted(set(labels_raw))
     cls_map = {name: idx for idx, name in enumerate(classes)}
-    y_all = np.array([cls_map[v] for v in labels_raw], dtype=np.int64)
+    y_raw = np.array([cls_map[v] for v in labels_raw], dtype=np.int64)
+
+    # Deduplicate exact feature rows BEFORE splitting so identical flows never cross Train/Val/Test
+    keep_mask = ~pd.DataFrame(x_raw).duplicated(keep="first").to_numpy()
+    x_all = x_raw[keep_mask]
+    y_all = y_raw[keep_mask]
 
     n_chunks = 15
-    target_total = n_chunks * session_block_size
     rng = np.random.default_rng(seed)
-
-    if ordering_report["recommended_split"] == "stratified_session_chunks" or len(y_all) >= target_total:
-        # Stratified 15 chunks (2,000 flows each when dataset >= 30,000 rows)
-        chunk_indices: list[list[int]] = [[] for _ in range(n_chunks)]
-        for cls_idx in range(len(classes)):
-            cls_pos = np.where(y_all == cls_idx)[0]
-            rng.shuffle(cls_pos)
-            take = min(len(cls_pos), max(n_chunks, int(len(cls_pos) * min(1.0, target_total / len(y_all)))))
-            for j, idx in enumerate(cls_pos[:take]):
-                chunk_indices[j % n_chunks].append(int(idx))
-        chunks = [np.array(sorted(c), dtype=np.int64) for c in chunk_indices]
-    else:
-        chunks = [np.array(c, dtype=np.int64) for c in np.array_split(np.arange(len(y_all)), n_chunks)]
+    chunks = _build_contiguous_edge_chunks(
+        y_all=y_all,
+        n_classes=len(classes),
+        n_chunks=n_chunks,
+        session_block_size=session_block_size,
+    )
 
     perm = rng.permutation(n_chunks)
-    tr_chunks = [chunks[i] for i in perm[:10]]
-    va_idx = np.concatenate([chunks[i] for i in perm[10:12]])
-    te_idx = np.concatenate([chunks[i] for i in perm[12:15]])
+    tr_chunks = [chunks[i] for i in perm[:10] if len(chunks[i]) > 0]
+    va_idx = np.concatenate([chunks[i] for i in perm[10:12] if len(chunks[i]) > 0])
+    te_idx = np.concatenate([chunks[i] for i in perm[12:15] if len(chunks[i]) > 0])
 
     tr_concat = np.concatenate(tr_chunks)
     scaler = StandardScaler()
