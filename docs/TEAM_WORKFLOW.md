@@ -18,33 +18,32 @@ This guide keeps all four co-authors productive in parallel without breaking Spe
 *(Affiliations: Hamim, Asif, and Biswas — **School of Computer Science and Technology, Beijing Institute of Technology, Beijing, China**; Poudel — **School of Cyberspace Science and Technology, Beijing Institute of Technology, Beijing, China**.)*
 
 ### IEEE Internet of Things Journal (IoT-J) Submission Guardrails
-- **Target Route:** **Traditional Subscription ($0 APC)** submission (backup venue: *Elsevier Ad Hoc Networks*).
-- **Strict Page Budget:** **$\le 8$ pages** in two-column IEEEtran format (excess page charges apply beyond 8 pages).
-- **Author ORCIDs (`DONE — 4/4 Verified`):** All 4 verified ORCIDs and distinct BIT school affiliations are embedded in [`paper/main.tex`](../paper/main.tex) and [`CITATION.cff`](../CITATION.cff).
+- **Target Route & Review:** **Single-Blind** peer review, **Traditional Subscription (\$0 APC)** route (backup venue: *Elsevier Ad Hoc Networks*).
+- **Strict Page & Cost Budget:** **$\le 8$ pages** in two-column IEEEtran format (**\$175/published page** mandatory overlength charge beyond 8 pages).
+- **Abstract & Author Compliance (`DONE — 4/4 Verified`):** `150–250` word single-paragraph abstract; all 4 verified ORCIDs and distinct BIT school affiliations embedded in [`paper/main.tex`](../paper/main.tex) and [`CITATION.cff`](../CITATION.cff).
 - **IEEE PSPB AI Disclosure:** Any AI-assisted coding/editing assistance must be disclosed transparently in the manuscript Acknowledgments per IEEE PSPB policy.
 
 ### Module Deliverables by Track
 
 #### Track 1 — Systems, Wireless, Hardware & Flower Runtime
 - `hardware.py` (`ESP32-S3`, `Pi Zero 2 W`, `Jetson`), `radio.py` (`NB-IoT`, `LTE-M`, `Wi-Fi HaLow` 100 ms fading), and tight-deadline profiles (`100kbps_tight: 1.5s/2.0s`, `500kbps_tight: 0.8s/1.0s`).
-- Exact payload bit budget solver $B_i^{\max}$ accounting for 448 reserved header/scale bits (and `+32` bits when `scalar_guard_extra_bits` applies).
-- Flower `1.45.0` `ClientApp` / `ServerApp` with unbiased active-set aggregation, 385-bit `no_update` signaling, `alpha_guard` telemetry, and `sim_*` vs. `host_*` separation.
-- Physical edge SBC profiling via `scripts/profile_sbc.py`.
+- Deadline-constrained uplink bit budget $B_i^{\max}$ with **`0.85` CSI safety backoff** (`F11`) and `448` reserved header bits (`+32` centroid bits for Dual-Init 2-bit); TX energy (J) is logged strictly as a measured secondary outcome (`F3`, `Energy-Bind = 0.0%`).
+- Flower `1.45.0` `ClientApp` / `ServerApp` with unbiased active-set aggregation (`Fed-EF`), 385-bit `no_update` signaling, `alpha_guard` telemetry, and `sim_*` vs. `host_*` separation.
+- **Physical Edge SBC Profiling (`F10`):** End-to-end local SGD training + Golomb-Rice / Dual-Init 2-bit compression latency and peak RSS measured directly on a real **Raspberry Pi Zero 2 W** (`scripts/profile_sbc.py`). *(ESP32-S3 `515.12 KB` peak excl. activations stays simulated unless timed in C.)*
 
 #### Track 2 — Compression Algorithm, Theory & Baselines
-- Exact wire-bit formulas (`wire_bits.py`): $\min(k w_{\text{idx}}, d) + k b$ and $k_i^{\max}(b)$ for $b \in \{2, 4, 8\}$.
-- Lagrangian Rate-Distortion selector (`selection_mode: rate_distortion`) spanning index-list and dense-bitmask crossover grids, 99.9th-percentile clipping, $\delta_{\min}=0.05$, clamped $\alpha_i^* \in [0, 1.0]$, staleness decay $\rho_{\text{stale}}=0.9$, residual cap $5.0 \|g_i^t\|_2$, and `greedy_mse` (`lambda_rd=0.0`) / `use_snr_threshold` hooks.
-- All 11 registered baselines (`fedavg`, `fedprox`, `scaffold`, `topk`, `qsgd`, `fedsparq`, `adamc`, `topk4_fixed`, `topk4_capped`, `fl_cate`, `fedadaptq`) audited against exact literature semantics.
-- Step D3 & Theory: Zero-deadzone 2-bit symmetric 2-centroid quantizer (`+32` header bits), sub-`1.0 ms` sub-argpartition controller, and complete non-convex $O(1/\sqrt{T})$ proof.
+- Lossless **Golomb-Rice delta-index + bitmask** wire codec (`wire_bits.py`): $\min(\text{golomb\_bits}, d) + kb$ + header (`m = 2^floor(log2(0.69*d/k))`), shared identically across sparse baselines (`stc_golomb_ef`, `stc_capped_gr`, `topk2_capped_gr`, `topk4_capped_gr`, `unified_rd`).
+- Online Mixed-Precision Lagrangian Rate-Distortion selector (`selection_mode: rate_distortion`) over post-Dec-16 menu **`{sp_1b, sp_2b, sp_4b}`** $\cup$ `{dense_1b, dense_2b}` (dropping `sp_8b` to eliminate `UCI-HAR Track B` layer starvation) + **`k_cap(b)`** fade fallback, `99.9`th-percentile clipping, runtime $\delta_{\min}=0.05$ check, staleness decay $\rho_{\text{stale}}=0.9$, and no active-round residual norm cap.
+- Theory & Baselines (`F2`/`F4`): Formalize **Proposition 1** (Dual-Init 1-step 2-bit calibration & contraction), cite **`Fed-EF`** for partial-participation non-convex convergence (replacing full-participation Theorem 1), and maintain parity across all registered baselines (`fedavg`, `fedprox`, `scaffold`, `topk`, `qsgd`, `fedsparq`, `adamc`, `topk4_fixed`, `topk4_capped`, `fl_cate`, `fedadaptq`, `stc_capped_gr`, `topk2_capped_gr`, `anycost_rate_map`).
 
 #### Track 3 — Datasets, Models, Evaluation & Experiments
-- Leakage-free splits: `UCI-HAR` (`21/4/5`, `CNN1DTwoBlock` `22,302` params, `lr=0.05`), `WISDM-W` Watch (`35/8/8`, `20 Hz`, `8` orientation-invariant channels, `CNN1DTwoBlock` no-mean-stat `24,534` params, `lr=0.02`), `Edge-IIoTset` (`10/2/3` stratified chunks of `20,000` flows, exact `46` features, `EdgeIIoTMLP` `15,247` params, `lr=0.05`).
-- Track A (natural) & Track B ($N_{\text{train}}=100, K=20$, Dirichlet $\alpha \in \{0.1, 0.5\}$) partitioners.
-- Target score $\tau_{d,\alpha}$, EMA ($\rho=0.7$, 2 consecutive evals), right-censoring aggregator (`bytes_to_target` censored-LB Median [IQR]), and per-class F1 tables.
+- Leak-free splits: `UCI-HAR` (`21/4/5`, `CNN1DTwoBlock` `22,302` params, `w_idx=15`, `lr=0.05`), `WISDM-W` Watch (`35/8/8`, `20 Hz`, `8` orientation-invariant channels, `CNN1DNoMeanStats` `24,534` params, `w_idx=15`, `lr=0.02`), leak-free **`Edge-IIoTset` (`F5`)** (`1,885,728` unique rows after `333,473` exact dupes cut, `'0'`/`'0.0'` canonicalized, `0` cross-split dupes, contiguous capture chunks `10/2/3`, exact `46` features, `EdgeIIoTMLP` `15,247` params, `w_idx=14`, `lr=0.05`).
+- Track A (natural) & Track B ($N_{\text{train}}=100, K=20$, synthetic Dirichlet shards $\alpha \in \{0.1, 0.5\}$), plus **`rc-non-iid` swap control** & `10%`/`30%` forced dropouts.
+- Validation-only zero-miss `fedavg_ref` target $\tau_{d,\alpha}$, EMA ($\rho=0.7$, 2 consecutive evals), right-censoring aggregator (`bytes_to_target` censored-LB Median [IQR]), and pre-registered **SHA-256 config hash (`F6`)** before Test runs.
 
 #### Track 4 — IEEE IoT-J Writing, Figures & Paper Alignment
-- Frame Intro & Related Work around locked gaps `G001` (Primary) and `G003` (Secondary) in [`docs/LITERATURE_EVIDENCE_REVIEW.md`](LITERATURE_EVIDENCE_REVIEW.md), citing verified 2024–2026 precedents (`FL-CATE`, `FedAdaptQ`, `Wang et al. ICCC 2024`, `LAQ-HC`, `BiPruneFL`, `FedAQ`, `FedRIC`, `ANC`, `adaMC`, `FedSparQ`); do **not** revive rejected `G004`.
-- Maintain [`paper/main.tex`](../paper/main.tex) and [`paper/references.bib`](../paper/references.bib) (`<= 30` verified citations, `<= 8` pages, zero hallucinated numbers).
+- Frame Intro & Related Work around **Path A Hardened** (`Online Mixed-Precision Top-k + Golomb-Rice for Deadline-Constrained Non-IID IoT FL`, [`docs/LITERATURE_EVIDENCE_REVIEW.md`](LITERATURE_EVIDENCE_REVIEW.md) Section 7 & [`docs/meeting_dec16/dec16_team_sync.md`](meeting_dec16/dec16_team_sync.md)), positioning explicitly against `AnycostFL`, `STC`, `Fed-EF`, `SQFL`, `JointSQ`, `GRACE-FL`, `EFSkip`, `FL-CATE`, `FedAdaptQ`, `FedSparQ` (*IEEE FLTA* 2025), and `adaMC`.
+- Maintain [`paper/main.tex`](../paper/main.tex) and [`paper/references.bib`](../paper/references.bib) (`28–30` verified citations, `<= 8` pages, zero hallucinated numbers).
 
 ---
 
@@ -64,10 +63,10 @@ If a track needs to change a field in `types.py` or `configs/base.yaml`, open a 
 
 1. **Gate 0 (Step 0 Sanity — Done):**
    - Verified `pytest -q`, $\le 25\text{k}$ models (`UCI-HAR` `22,302` / `WISDM-W` `24,534` / `Edge-IIoTset` `15,247`), dataset mount loaders, and 50-round 1-seed sanity checks.
-2. **Gate 1 (Data Diagnostic & Step D2 Pilot v5 — Done; Paused Before Step D3):**
-   - Kaggle Data Diagnostic (`e4f3db1`) solved `WISDM` (`0.251` Phone $\rightarrow$ `0.7515` Watch) & `Edge-IIoTset` (`46` real features, `20k` chunks).
-   - Kill-Gate Pilot v5 (`6e5fa49`, `seed=13`, `68` runs) verified `WISDM-W` (`0.735–0.747`), `Edge-IIoTset` (`0.578–0.579` Macro-F1), Lagrangian `rate_distortion` (`0.00%–0.06%` misses), and `Track B` `60.3%` byte advantage (`5,389.6 KB` vs. `13,585.5 KB` `topk4_capped`), while identifying Step D3 fixes (2-bit symmetric 2-centroid quantizer, `< 1.0 ms` sub-argpartition controller, zero-miss `fedavg_ref` target anchor, single-dataset `uci_har` `lambda_rd` calibration).
-3. **Gate 2 (Step D3 Pilot v6 + Full 5-Seed Sweeps & Physical SBC Benchmark — Next After Onboarding):**
-   - Land Step D3 + pass Pilot v6 kill-gate, then execute full 5-seed `Track A`, `Track B` ($\alpha \in \{0.1, 0.5\}$), 9 ablations, forced dropout stress (`10%`/`30%`), and real Raspberry Pi Zero 2 W / Jetson profiling (`scripts/profile_sbc.py`).
-4. **Gate 3 (8-Page IEEE IoT-J Manuscript Freeze & Submission):**
-   - Complete non-convex $O(1/\sqrt{T})$ proof, build $\le 8$-page two-column IEEEtran PDF (all 4 author ORCIDs & BIT schools already verified in `paper/main.tex`) with $\le 30$ verified BibTeX references, and submit via Traditional ($0 APC) route.
+2. **Gate 1 (Data Diagnostic, Step D2 Pilot v5 & Validation Bake-Offs `v1`/`v2` — Done; Paused at Dec 16 Sync):**
+   - Kaggle Data Diagnostic (`e4f3db1`) solved `WISDM` (`0.251` Phone $\rightarrow$ `0.7515` Watch) & `Edge-IIoTset` (`46` real features, `20k` chunks); `F5` leak fix (`83bf58c`) removed `333,473` exact duplicates and canonicalized mixed `'0'`/`'0.0'` spellings (`PASS`).
+   - Validation-only `bakeoff_v1` (`65` runs) & `bakeoff_v2` (`35` runs, `0.00%` misses `35/35`) proved `stc_capped_gr` fails `WISDM-W` (`4/6`) and breaks $\delta_{\min}$ (`4/6`), while `unified_rd_v2_lam10` beats `topk2_capped_gr` on `6/6` settings (`-37.8%` mean `b2t`, `-48.9%` mean Total KB, `-27.8%` mean energy).
+3. **Gate 2 (Dec 16 Sign-Off, `{sp_1b, sp_2b, sp_4b}` 15-min Check, 5-Seed Sweeps & Pi Zero 2 W Profiling — Next):**
+   - Approve `{sp_1b, sp_2b, sp_4b}` trim + `200r` horizon + `0.85` CSI backoff (`F11`), freeze pre-registered SHA-256 config hash (`F6`), run full 5-seed `Track A`/`Track B` + `rc-non-iid` swap control + 4 core ablations + `10%`/`30%` forced dropouts, and collect real Raspberry Pi Zero 2 W training + compression measurements (`scripts/profile_sbc.py`).
+4. **Gate 3 (8-Page Single-Blind IEEE IoT-J Manuscript Freeze & Submission):**
+   - Finalize **Proposition 1** + `Fed-EF` partial-participation convergence section, compile $\le 8$-page two-column IEEEtran PDF (single-blind, `$0` APC Traditional, `$175`/page beyond 8 pages; all 4 verified ORCIDs & BIT schools in `paper/main.tex` + `CITATION.cff`) with `28–30` verified BibTeX references & PSPB AI disclosure.

@@ -8,20 +8,20 @@ Raw datasets are **not** committed to this repository. Download the three public
 
 ```text
 data/
-├── uci_har/          # UCI Human Activity Recognition Using Smartphones (561 features)
-├── wisdm/            # WISDM Smartwatch & Smartphone Activity & Biometrics (UCI ID 507; Step D2 uses watch/accel & watch/gyro)
-└── edge_iiot/        # Edge-IIoTset Cyber Security Dataset (46 exact features after dropping 17 leaky/label cols)
+├── uci_har/          # UCI HAR (561 features, CNN1DTwoBlock d=22,302, w_idx=15)
+├── wisdm/            # WISDM v2.0 (UCI ID 507; Watch watch/accel+gyro, 8 ch @ 20 Hz, CNN1DNoMeanStats d=24,534, w_idx=15)
+└── edge_iiot/        # Edge-IIoTset Cyber Security Dataset (F5 leak-free, 46 exact features, EdgeIIoTMLP d=15,247, w_idx=14)
 ```
 
 ---
 
 ## 2. Dataset Specifications & Leakage-Free Rules
 
-| Dataset | License | Split Rule | Normalization | Track A ($N_{\text{train}}, K$) | Track B ($N_{\text{train}}, K$) |
-| :--- | :--- | :--- | :--- | :---: | :---: |
-| **UCI-HAR** | CC BY 4.0 | Disjoint subject-wise: **21 train / 4 val / 5 test** (30 total) | Train-only statistics | $(21, 7)$ | $(100, 20)$, Dirichlet $\alpha \in \{0.1, 0.5\}$ |
-| **WISDM v2.0 (`WISDM-W`)** | CC BY 4.0 | Smartwatch-only (`watch/accel` + `watch/gyro`), uniform **20 Hz** (`50 ms`) resampling, per-window mean-centered accel + `[||a_c||_2, ||g||_2]` (**8 ch**), window 200 / stride 100 **after** disjoint **35 train / 8 val / 8 test** subject split | Train-only statistics | $(35, 12)$ | $(100, 20)$, Dirichlet $\alpha \in \{0.1, 0.5\}$ |
-| **Edge-IIoTset** | CC BY 4.0 | Pre-split inspection via `inspect_edge_iiot_ordering()`; exact **46** numeric features (17 leaky/timestamp/label cols dropped); **15 disjoint stratified chunks** (`20,000` flows each = `300,000` total $\rightarrow$ **10 train / 2 val / 3 test**) | Train-only statistics | $(10, 5)$ | $(100, 20)$, Dirichlet $\alpha \in \{0.1, 0.5\}$ |
+| Dataset | License | Split Rule & Leak Guards | Normalization | Model ($d$, $w_{\text{idx}}$) | Track A ($N_{\text{train}}, K$) | Track B ($N_{\text{train}}, K$) |
+| :--- | :--- | :--- | :--- | :---: | :---: | :---: |
+| **UCI-HAR** | CC BY 4.0 | Subject-disjoint: **21 train / 4 val / 5 test** (`30` subjects, `6` classes) | Train-only statistics | `CNN1DTwoBlock` (`22,302`, `15`) | $(21, 7)$ | $(100, 20)$, synthetic Dirichlet $\alpha \in \{0.1, 0.5\}$ |
+| **WISDM v2.0 (`WISDM-W`)** | CC BY 4.0 | Watch (`watch/accel`+`gyro`), uniform **20 Hz** (`50 ms`), per-window centered accel + `[||a_c||_2, ||g||_2]` (**8 ch**, `18` classes), window `200` / stride `100` **after** **35 / 8 / 8** subject-disjoint split | Train-only statistics | `CNN1DNoMeanStats` (`24,534`, `15`) | $(35, 12)$ | $(100, 20)$, synthetic Dirichlet $\alpha \in \{0.1, 0.5\}$ |
+| **Edge-IIoTset** *(Leak-Free `F5`, arXiv:2608.15761)* | CC BY 4.0 | Exact **`46`** features (`17` leaky/label cols dropped); **placeholder canonicalization** before encoding (`7 -> 0` mixed `'0'`/`'0.0'` cols; `dns.qry.name.len` `0.9999 -> 0.7233`, `mqtt.*` `1.0000 -> 0.3330`); **exact-row dedup** (`2,219,201 -> 1,885,728` unique rows, `333,473` removed, `0` cross-split dupes); `10 / 2 / 3` **contiguous capture blocks** (`15` classes) | Train-only statistics | `EdgeIIoTMLP` (`15,247`, `14`) | $(10, 5)$ | $(100, 20)$, synthetic Dirichlet $\alpha \in \{0.1, 0.5\}$ |
 
 ---
 

@@ -1,15 +1,21 @@
 # Contributing to HeteroComp-FL (4-Author Team Rules)
 
-Maintainers: Mohammad Hamim (`@md-hameem`), Nurul Hakim Asif (`@Aatist`), Bishal Poudel (`@theanxiuser`), Vaskar Biswas (`@Vaskar71`). This repository follows **Spec v3.0/v3.2** (`docs/specs/heterocomp-fl-blueprint-v3.0.md` and `PROJECT_HANDBOOK.md`). All four co-authors share `src/heterocomp/types.py` and `configs/base.yaml` as strict contracts so work proceeds in parallel with minimal merge conflicts.
+Maintainers (Exact Paper Order, All 4 ORCIDs Verified `[DONE]`):
+1. **Mohammad Hamim** ([`0000-0002-2503-4202`](https://orcid.org/0000-0002-2503-4202), `3820261041@bit.edu.cn`, `@md-hameem`) — *School of Computer Science and Technology, Beijing Institute of Technology, Beijing, China*
+2. **Nurul Hakim Asif** ([`0009-0000-8415-0716`](https://orcid.org/0009-0000-8415-0716), `3820261038@bit.edu.cn`, `@Aatist`) — *School of Computer Science and Technology, Beijing Institute of Technology, Beijing, China*
+3. **Bishal Poudel** ([`0009-0008-5169-9604`](https://orcid.org/0009-0008-5169-9604), `bishalpoudel607@gmail.com`, `@theanxiuser`) — *School of Cyberspace Science and Technology, Beijing Institute of Technology, Beijing, China*
+4. **Vaskar Biswas** ([`0009-0007-7881-5663`](https://orcid.org/0009-0007-7881-5663), `vaskarstudy@gmail.com`, `@Vaskar71`) — *School of Computer Science and Technology, Beijing Institute of Technology, Beijing, China*
+
+This repository follows **Spec v3.0+ Hardened** (`PROJECT_HANDBOOK.md` and `docs/TEAM_WORKFLOW.md`). All four co-authors share `src/heterocomp/types.py` and `configs/base.yaml` as strict contracts so work proceeds in parallel with minimal merge conflicts.
 
 ## 1. Ownership & Branching
 
-| Track | Primary Owners / Role | Owned Directories | Branch Prefix |
+| Track | Owner | Owned Directories & Scope | Branch Prefix |
 | :--- | :--- | :--- | :--- |
-| **Track 1** | Systems, Radio & Flower Runtime | `src/heterocomp/systems/`, `src/heterocomp/fl/`, `scripts/profile_sbc.py` | `feat/sys-*` |
-| **Track 2** | Compression, Theory & Baselines | `src/heterocomp/compression/`, `src/heterocomp/baselines/` | `feat/algo-*` |
-| **Track 3** | Data, Models, Eval & Manuscript | `src/heterocomp/data/`, `src/heterocomp/models/`, `src/heterocomp/eval/`, `paper/` | `feat/exp-*` |
-| **Track 4** | Physical Edge Profiling, Proofs & Paper Figs | `scripts/profile_sbc.py`, `paper/`, `docs/figures/`, `notebooks/` | `feat/paper-*` |
+| **Track 1 — Systems, Runtime & Edge HW** | **Mohammad Hamim** (`@md-hameem`) | `src/heterocomp/systems/`, `src/heterocomp/fl/`, `src/heterocomp/runtime/`, `scripts/profile_sbc.py` (Pi Zero 2 W), Kaggle T4 x2 | `feat/sys-*` |
+| **Track 2 — Compression & Theory** | **Bishal Poudel** (`@theanxiuser`) | `src/heterocomp/compression/`, `src/heterocomp/baselines/`, Proposition 1 & `Fed-EF` theory | `feat/algo-*` |
+| **Track 3 — Data, Models & Evaluation** | **Vaskar Biswas** (`@Vaskar71`) | `src/heterocomp/data/`, `src/heterocomp/models/`, `src/heterocomp/eval/`, censored metrics & `rc-non-iid` | `feat/exp-*` |
+| **Track 4 — Manuscript, Figures & Audit** | **Nurul Hakim Asif** (`@Aatist`) | `paper/` (`<= 8` pp *IEEE IoT-J* Single-Blind, `$0` APC Traditional, `$175`/page >8 pp, PSPB AI disclosure), `docs/`, `experiments/` | `feat/paper-*` |
 
 - **Shared Files (`configs/base.yaml`, `src/heterocomp/types.py`, `src/heterocomp/config.py`):** Require approval from **at least 2 of 4** team members before merging.
 - **Branch naming:** `<type>/<track>-<short-topic>` (e.g., `feat/algo-empirical-mse`, `fix/sys-energy-cap`, `docs/exp-table3`).

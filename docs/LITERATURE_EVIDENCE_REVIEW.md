@@ -101,7 +101,7 @@
 
 Extracted strictly from the project design blueprint (`docs/specs/heterocomp-fl-blueprint-v3.0.md`):
 
-* **Working Title:** *HeteroComp-FL: Deadline- and Energy-Aware Joint Sparsification and Quantization for Non-IID Federated IoT*.
+* **Working Title (Initial Draft; Superseded by Section 7 Path A Hardened):** *HeteroComp-FL: Deadline- and Energy-Aware Joint Sparsification and Quantization for Non-IID Federated IoT* — updated in Section 7 (Dec 14, 2026) to ***Online Mixed-Precision Top-$k$ Compression with Lossless Golomb-Rice Wire Coding for Deadline-Constrained Non-IID IoT Federated Learning***.
 * **Target Venue:** *IEEE Internet of Things Journal* (8-page limit, subscription/\$0-APC route; backup: *Elsevier Ad Hoc Networks*).
 * **Target Problem:** Single-tier synchronous Federated Learning over heterogeneous IoT edge devices with non-IID local data, varying compute speeds, varying instantaneous wireless uplink rates $R_i(t)$, a **hard per-round deadline** $T_{\max}$ ($T_i^{\text{comm}}(k_i, b_i) \le T_{\max}$ post-compute), and a **per-round device energy budget** $E_{\max,i}$ ($E_i(k_i, b_i) \le E_{\max,i}$).
 * **Intended Mechanism (Spec v3.0 Audit-Hardened):**
@@ -199,7 +199,7 @@ Extracted strictly from the project design blueprint (`docs/specs/heterocomp-fl-
 4. **Evaluation design:** ColO-RAN dataset (18,329 snapshots, 50 RIC nodes, 64-unit LSTM KPI-violation detector) and Telecom Italia cellular dataset (10–100 UEs, Rayleigh fading). Baselines: FedAvg, QFedAvg, FedCOM.
 5. **Findings:** On ColO-RAN (Fig. 3b), `FedRIC` hits **96.76%** accuracy in **0.81 s** and `FedRICE` hits **94.82%** in **0.79 s** (both meeting the 1 s Near-RT deadline), vs FedAvg 81.5% (2.75 s) and QFedAvg 77.8% (2.77 s). On Telecom Italia at 100 UEs (Fig. 4c), `FedRIC` cuts transmission volume to **1,000 Mbits** and `FedRICE` to **500 Mbits** vs FedAvg **5,200 Mbits** (5.2×–10.4× reduction) and FedCOM 1,800 Mbits.
 6. **Limitations and reproducibility:** *Author-acknowledged:* Omits downlink delay; FedRICE adds one hop. *Assessment:* O-RAN-specific hierarchical infrastructure with server-side UA/CBA resource allocation; descending bit schedule is global/round-based rather than per-client joint $(k_i, b_i)$; no sparsification, no error feedback, no per-device energy budget; Thm 1 is strongly convex only. No code link.
-7. **Corpus relationships and project relevance:** Benchmarks against `P039` (FedCOM) and `P021` (FedAvg). Cleanly differentiated from **HeteroComp-FL** (single-tier IoT, client-local closed-form $(k_i, b_i)$ + EF + energy budget, no O-RAN hierarchy).
+7. **Corpus relationships and project relevance:** Benchmarks against `P039` (FedCOM) and `P021` (FedAvg). Cleanly differentiated from **HeteroComp-FL** (single-tier IoT, client-local online mixed-precision $(k_i, b_i)$ + Golomb-Rice + contractive EF under deadline constraints, no O-RAN hierarchy).
 
 #### <a id="p060"></a>P060 — ANC: An Adaptive Compression and Communication Framework for Wireless Federated Learning (`prp (119).pdf`)
 
@@ -654,7 +654,7 @@ The following **57 records** belong to the 122-PDF corpus (Batches 1–10) but w
 
 #### `G001` — Client-Local Joint $(k_i, b_i)$ Compression Under Simultaneous Hard Deadlines and Energy Caps
 
-1. **Exact Claim:** Within the reviewed 2017–2026 FL compression literature, no single-tier digital FL method enables resource-constrained IoT clients to locally select *both* per-client Top-$k$ sparsity $k_i$ and quantization bit-width $b_i \in \{2,4,8\}$ in closed form to minimize exact wire-bit compression distortion subject to simultaneous hard per-round deadline ($T_{\max}$) and per-device energy ($E_{\max,i}$) constraints, paired with staleness-aware contractive error feedback under non-IID IoT partitions.
+1. **Exact Claim *(superseded by Section 7 Path A Hardened)*:** Within the reviewed 2017–2026 FL compression literature, no single-tier digital FL method enables resource-constrained IoT clients to locally select *both* per-client Top-$k$ sparsity $k_i$ and quantization bit-width $b_i \in \{2,4,8\}$ *(updated to online selection over $\{1, 2, 4\}$-bit Golomb-Rice/bitmask compression in Section 7)* to minimize exact wire-bit compression distortion subject to hard per-round deadlines ($T_{\max}$, with TX energy reported as a measured secondary outcome per Audit `F3`), paired with staleness-aware contractive error feedback under non-IID IoT partitions.
 2. **Strongest Counterexample Test:**
    * **Wang et al. (ICCC 2024, `P049` / `M019`)** jointly optimizes sparsity $\delta_n$ and bit-width under energy caps, *but* forces a **uniform bit-width $b$ across all clients**, uses unbiased Rand-$k$ **without error feedback**, requires a centralized server TDMA/DVFS dual+Newton solver knowing global norms/CSI, has no hard per-round deadline $T_{\max}$, and evaluates only 10-user IID MNIST.
    * **ANC (`P060` / `M018`)** enforces wireless delay and energy caps with $n$-ary quantization and residual accumulation, *but* fixes Top-$k$ sparsity at **10%**, relies on a centralized server OFDMA Hungarian RB/power solver, and evaluates only 15-client IID vision tasks.
@@ -686,7 +686,7 @@ The following **57 records** belong to the 122-PDF corpus (Batches 1–10) but w
 
 | Gap ID | Exact claim | Closest prior work | Evidence IDs | Decisive experiment | Verdict |
 | --- | --- | --- | --- | --- | --- |
-| `G001` | No single-tier digital FL method locally selects joint per-client $(k_i, b_i)$ minimizing exact wire-bit distortion under simultaneous hard $(T_{\max}, E_{\max,i})$ with staleness-aware EF on non-IID IoT | `P049` (`M019`), `P060` (`M018`), `P054` (`M013`), `P063` (`M022`), `P061` (`M020`) | `P049`, `P052`–`P063`; `R001`–`R015` | HeteroComp-FL vs. FedSparQ, FedAdaptQ, FL-CATE, adaMC, & Top-$k$+4-bit+EF under matched $(T_{\max}, E_{\max,i})$ on UCI-HAR/WISDM-P/Edge-IIoTset | **Locked (Primary)** |
+| `G001` | No single-tier digital FL method performs client-local online mixed-precision Top-$k$ + bit-width selection ($b_i \in \{1,2,4\}$) under lossless Golomb-Rice/bitmask wire coding and hard wireless deadlines ($T_{\max}$) with contractive EF on non-IID IoT *(see Section 7 Path A Hardened)* | `P049` (`M019`), `P060` (`M018`), `P054` (`M013`), `P063` (`M022`), `P061` (`M020`), `AnycostFL`, `STC`, `SQFL`, `JointSQ` | `P049`, `P052`–`P063`; `R001`–`R015`; Section 7 | HeteroComp-FL vs. `stc_capped_gr`, `topk2_capped_gr`, `AnycostFL`, `FedSparQ`, `FedAdaptQ`, `FL-CATE`, `adaMC` under matched Golomb-Rice wire coding & tight deadlines | **Locked (Primary)** |
 | `G002` | Joint sparse-quantized FL lacks exact wire-bit bitmask/index-list crossover inside hard-deadline solvers | `P040` (`M005`), `P053` (`M012`), `P054` (`M013`) | `P040`, `P053`, `P054`, `P063` | Ablate exact $\min(\lceil\log_2 d\rceil k, d)$ vs. naive 32-bit index list on deadline-miss rate | **Provisional** |
 | `G003` | Adaptive FL compression lacks standardized multi-domain non-IID IoT evaluation under matched deadline/energy budgets | `P061` (`M020`), `P015` (`FedBalancer`) | `P003`–`P005`, `P015`, `P054`, `P060`–`P063` | Two-track evaluation (natural + $N=100, \alpha=0.1$) on UCI-HAR, WISDM-P, Edge-IIoTset | **Locked (Secondary)** |
 | `G004` | Global $\sum p_i \gamma_i^t$ server normalization stabilizes heterogeneous compression | `P042`, `P043`, Project Audit v3.0 | `P040`, `P042`, `P043` | N/A (mathematically refuted) | **Rejected** |
@@ -705,3 +705,30 @@ The following **57 records** belong to the 122-PDF corpus (Batches 1–10) but w
 * [x] **Analysis & Matrix Coverage:** All 63 located unique papers have structured entries in Section 2 and are linked to Section 4A/4B or the Section 4D Exclusion Ledger; all 57 unresolved records are explicitly listed.
 * [x] **No Inflated Evidence Counts:** Exact duplicates (`prp (100)`, `prp (107)`) merged; journal extensions (`P054`, `P055`) distinguished from conference predecessors (`P038`); all results in Table 4B trace to exact source locators.
 * [x] **Locked Gaps Verified:** `G001` (Primary) and `G003` (Secondary) trace to inspected primary evidence, survive the strongest 2024–2026 counterexamples (`P049`, `P054`, `P060`, `P061`, `P062`, `P063`), and include explicit falsification experiments.
+
+---
+
+## 7. External Audit Addendum (Dec 14, 2026)
+
+Following an independent pre-Step-D3 external audit (`F1`–`F6`) and Validation-only bake-offs ([`experiments/BAKEOFF_V1_REPORT.md`](../experiments/BAKEOFF_V1_REPORT.md), [`experiments/BAKEOFF_V2_REPORT.md`](../experiments/BAKEOFF_V2_REPORT.md)), the literature framing and citation metadata are hardened to **Path A Hardened**:
+
+### 7.1 Updated Gap Framing (**Path A Hardened**)
+- **Hardened Scope Title:** *Online Mixed-Precision Top-$k$ Compression with Lossless Golomb-Rice Wire Coding for Deadline-Constrained Non-IID IoT Federated Learning*.
+- **Removed Vacuous Claims (`F2`, `F3`, `F4`):**
+  1. **Dropped `"Energy-Aware"` hard-constraint claim (`F3`):** Across all `60` Validation runs in `bakeoff_v1`, `Energy-Bind % = 0.0%` (`0.5 W × 1.5s ≪ 3.0 J`). `HeteroComp-FL` solves **deadline-constrained** uplink bit budgets (with `0.85` CSI backoff under `±15%` CSI noise, `F11`) and reports TX/active energy (J) strictly as a **measured secondary outcome**.
+  2. **Dropped `"closed-form"` label & full-participation Theorem 1 (`F2`, `F4`):** Replaced with **online mixed-precision Rate-Distortion grid search** (`{sp_1b, sp_2b, sp_4b}` $\cup$ `{dense_1b, dense_2b}`), concise **Proposition 1** (Dual-Init 1-step 2-bit calibration & strict contraction), runtime $\delta_{\min}=0.05$ check, and direct citation of **`Fed-EF`** (Li & Li, `arXiv:2211.14292`) for partial-participation non-convex convergence.
+
+### 7.2 Preprint Upgrade
+- **`FedSparQ` (`P063` / `M022`):** Upgraded from `arXiv:2511.05591` to peer-reviewed *Proc. 3rd IEEE Int. Conf. on Federated Learning Technologies and Applications (FLTA)*, Dubrovnik, Croatia, Oct. 2025, pp. 364–372, DOI: `10.1109/FLTA67013.2025.11336403`.
+
+### 7.3 Explicit Positioning Against Canonical & 2023–2025 Literature
+
+| Reference | Venue / Identifier | Core Mechanism | Explicit Contrast vs. `HeteroComp-FL` (Path A Hardened) |
+| :--- | :--- | :--- | :--- |
+| **`AnycostFL`** (Li et al.) | *IEEE INFOCOM* 2023 (`arXiv:2301.03062`, DOI `10.1109/INFOCOM53939.2023.10229017`) | Offline channel-rate-to-compression-level mapping across discrete precision/sparsity presets | Offline rate map ignores online gradient-tail sensitivity and lacks runtime $\delta_{\min}=0.05$ contraction verification (`5%–8%` drops in `bakeoff_v1`) |
+| **`STC`** (Sattler et al.) | *IEEE TNNLS* 2020 (`arXiv:1903.02891`) | Fixed `Top-k` 1-bit ternary + Golomb-Rice delta coding + Error Feedback | Static `1-bit` stalls on noisy multi-class gradients under tight capped budgets (`stc_capped_gr` failed both `WISDM-W` regimes `4/6` & violated $\delta_{\min}$ on `4/6` in `bakeoff_v2`) |
+| **`Fed-EF`** (Li & Li) | `arXiv:2211.14292` (2022) | Biased contractive compression + Error Feedback under partial client participation | Provides the exact partial-participation non-convex convergence foundation; does not specify wireless deadline budgets, CSI backoff, Golomb-Rice parity, or online `{1b, 2b, 4b}` selection |
+| **`SQFL`** (Marnissi et al.) | *IEEE OJ-COMS*, Vol. 5, pp. 4307–4321, 2024 | Joint sparsity + quantization over idealized wireless allocations | Relies on idealized entropy/coordinate proxies rather than exact Golomb-Rice + bitmask wire packing, Dual-Init 2-bit calibration, and real Raspberry Pi Zero 2 W timing |
+| **`JointSQ`** (Xie et al.) | *CVPR* 2024 (DOI `10.1109/CVPR52733.2024.00552`) | Joint sparsification + quantization under vision/data-center training regimes | Not designed for 3-tier IoT deadline constraints, CSI backoff (`0.85`), lossless Golomb-Rice crossover, or MCU-scale (`<=25k`-param) non-IID sensor/IDS workloads |
+| **`GRACE-FL`** (Thakur et al.) | *IEEE TAI* 2025 (DOI `10.1109/TAI.2025.3636489`) | Adaptive gradient compression for federated wireless/edge training | Does not combine client-local `{sp_1b, sp_2b, sp_4b}` Rate-Distortion selection with Dual-Init 2-bit contraction parity (`Prop. 1`) and `F5`-clean Edge-IIoTset + Pi Zero 2 W hardware profiling |
+| **`EFSkip`** (Bao et al.) | *AAAI* 2025 (DOI `10.1609/aaai.v39i15.33700`) | Periodic/adaptive update skipping with Error Feedback to reduce communication rounds | Reduces round frequency via skipping rather than adapting per-round Golomb-coded sparsity & bit-width inside a hard per-round wireless deadline $T_{\max}$ |

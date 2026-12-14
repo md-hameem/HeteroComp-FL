@@ -176,7 +176,7 @@ HeteroComp-FL/
 ├── paper/                          # IEEEtran manuscript skeleton (`main.tex`, `.bib`)
 ├── scripts/                        # `run_validation_bakeoff.py`, `run_bakeoff_v2.py`, `run_pilot_v5.py`, `profile_sbc.py`, etc.
 ├── src/heterocomp/                 # Core package (`systems`, `fl`, `compression`, `baselines`, `data`, `models`, `eval`, `runtime`)
-└── tests/                          # Unit & contract suite (`28` tests)
+└── tests/                          # Unit & contract suite (`29` tests)
 ```
 
 ### Local Verification Commands

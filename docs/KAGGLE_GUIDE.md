@@ -23,13 +23,15 @@ This guide covers end-to-end execution of **HeteroComp-FL (Spec v3.0)** on Kaggl
 ## 2. Import & Configure Active Kaggle Notebooks
 
 Available Kaggle notebooks in [`notebooks/`](../notebooks/):
+- [`notebooks/kaggle_bakeoff_v2.ipynb`](../notebooks/kaggle_bakeoff_v2.ipynb): **Validation-only Bake-Off v2** (`sp_1b`, `k_cap(b)`, `0.85` CSI backoff; compares `stc_capped_gr` vs. `topk2_capped_gr` vs. `unified_rd_v2`, runs `scripts/run_bakeoff_v2.py`, outputs `bakeoff_v2_report.md` & `bakeoff_v2_artifacts.tar.gz`).
+- [`notebooks/kaggle_bakeoff_v1.ipynb`](../notebooks/kaggle_bakeoff_v1.ipynb): **Edge-IIoTset `F5` Leak Audit & Golomb-Rice Validation Bake-Off v1** (`scripts/run_validation_bakeoff.py`, outputs `bakeoff_v1_report.md` & `bakeoff_v1_artifacts.tar.gz`).
 - [`notebooks/kaggle_pilot_v5.ipynb`](../notebooks/kaggle_pilot_v5.ipynb): Fast **1-seed Kill-Gate Pilot v5** (`configs/pilot_v5.yaml`, Stages A/B/C on tight deadlines `100kbps_tight` & `500kbps_tight`, runs `scripts/run_pilot_v5.py`).
 - [`notebooks/kaggle_wisdm_diagnostic.ipynb`](../notebooks/kaggle_wisdm_diagnostic.ipynb): Fast **5–8 min WISDM-P/W & Edge-IIoTset data/F1 diagnostic** (`scripts/run_data_diagnostic.py`).
 - [`notebooks/kaggle_runner.ipynb`](../notebooks/kaggle_runner.ipynb): Official **multi-seed sweep template** (`configs/kaggle.yaml`).
 
 1. In Kaggle, click **Create → New Notebook → File → Import Notebook → GitHub** and import:
    - Repo: `https://github.com/md-hameem/HeteroComp-FL`
-   - Notebook path: choose `notebooks/kaggle_pilot_v5.ipynb`, `notebooks/kaggle_wisdm_diagnostic.ipynb`, or `notebooks/kaggle_runner.ipynb`.
+   - Notebook path: choose `notebooks/kaggle_bakeoff_v2.ipynb`, `notebooks/kaggle_bakeoff_v1.ipynb`, `notebooks/kaggle_pilot_v5.ipynb`, `notebooks/kaggle_wisdm_diagnostic.ipynb`, or `notebooks/kaggle_runner.ipynb`.
 2. In the right sidebar:
    - **Accelerator:** `GPU T4 x2`
    - **Internet:** `On` (required to clone the repo and install `flwr==1.45.0`)
@@ -74,4 +76,4 @@ Before the notebook finishes, Cell 8 automatically archives `/kaggle/working/run
 ```text
 /kaggle/working/heterocomp_artifacts.tar.gz
 ```
-Download `heterocomp_artifacts.tar.gz` (or `pilot_v5_artifacts.tar.gz` / `pilot_v5_report.md` from Pilot v5) from the Kaggle **Output** tab and analyze/compile figures locally under gitignored `runs/`. For Pilot v5, Data Diagnostic, and archived Step D Track A artifacts and findings, see [`docs/RESEARCH_LOG.md`](RESEARCH_LOG.md), [`PROJECT_HANDBOOK.md`](../PROJECT_HANDBOOK.md), and [`experiments/STEP_D_TRACK_A_REPORT.md`](../experiments/STEP_D_TRACK_A_REPORT.md).
+Download `heterocomp_artifacts.tar.gz` (or `bakeoff_v2_artifacts.tar.gz` / `bakeoff_v2_report.md`, `bakeoff_v1_artifacts.tar.gz` / `bakeoff_v1_report.md`, `pilot_v5_artifacts.tar.gz` / `pilot_v5_report.md`) from the Kaggle **Output** tab and analyze/compile figures locally under gitignored `runs/`. For Bake-Off v1/v2, Pilot v5, Data Diagnostic, and archived Step D Track A findings, see [`docs/RESEARCH_LOG.md`](RESEARCH_LOG.md), [`PROJECT_HANDBOOK.md`](../PROJECT_HANDBOOK.md), [`experiments/BAKEOFF_V2_REPORT.md`](../experiments/BAKEOFF_V2_REPORT.md), [`experiments/BAKEOFF_V1_REPORT.md`](../experiments/BAKEOFF_V1_REPORT.md), and [`experiments/STEP_D_TRACK_A_REPORT.md`](../experiments/STEP_D_TRACK_A_REPORT.md).
