@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HeteroComp-FL — Dec 16 Team Sync &amp; Architecture Sign-Off</title>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --surface: #ffffff;
+    --surface-alt: #f8fafc;
+    --ink: #1e2433;
+    --muted: #4f5d75;
+    --border: #d5dce6;
+    --accent: #bf4520;
+    --accent-soft: rgba(191, 69, 32, 0.08);
+    --blue: #2e5aa8;
+    --blue-soft: rgba(46, 90, 168, 0.08);
+    --green: #2a7b66;
+    --green-soft: rgba(42, 123, 102, 0.09);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    line-height: 1.45;
+  }
+  .topbar {
+    position: fixed; top: 0; left: 0; right: 0; height: 52px;
+    background: #ffffff; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 24px; z-index: 50;
+  }
+  .brand { font-weight: 700; font-size: 14px; letter-spacing: 0.02em; color: var(--ink); }
+  .brand span { color: var(--accent); }
+  .controls { display: flex; align-items: center; gap: 10px; }
+  .btn {
+    background: var(--surface-alt); border: 1px solid var(--border);
+    color: var(--ink); padding: 6px 12px; border-radius: 6px;
+    font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .btn:hover { background: #e8edf4; }
+  .btn-accent { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn-accent:hover { background: #a23818; }
+  .counter { font-size: 13px; font-weight: 600; color: var(--muted); min-width: 66px; text-align: center; }
+
+  .deck-stage {
+    padding: 68px 24px 28px;
+    display: flex; justify-content: center; align-items: flex-start;
+    min-height: 100vh;
+  }
+  .slide {
+    display: none;
+    width: 100%; max-width: 1220px; min-height: 675px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    box-shadow: 0 10px 30px rgba(24, 34, 54, 0.06);
+    padding: 36px 44px 32px;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .slide.active { display: flex; }
+
+  .slide-head { border-bottom: 2px solid #edf1f6; padding-bottom: 12px; margin-bottom: 18px; }
+  .kicker {
+    font-size: 11px; font-weight: 700; letter-spacing: 0.09em;
+    text-transform: uppercase; color: var(--accent); margin-bottom: 4px;
+  }
+  h1 { margin: 0; font-size: 27px; line-height: 1.2; color: var(--ink); }
+  h2 { margin: 0 0 8px; font-size: 17px; color: var(--ink); }
+  .subtitle { margin-top: 5px; font-size: 14px; color: var(--muted); }
+
+  .slide-body { flex: 1; display: flex; flex-direction: column; gap: 14px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .card {
+    background: var(--surface-alt); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px 16px;
+  }
+  .card-accent { background: var(--accent-soft); border-color: rgba(191,69,32,0.35); }
+  .card-blue { background: var(--blue-soft); border-color: rgba(46,90,168,0.35); }
+  .card-green { background: var(--green-soft); border-color: rgba(42,123,102,0.35); }
+  .card h3 { margin: 0 0 8px; font-size: 15px; color: var(--ink); }
+  ul { margin: 0; padding-left: 18px; font-size: 13.5px; }
+  li { margin-bottom: 6px; }
+  code {
+    font-family: "Consolas", "Courier New", monospace;
+    background: #eef2f7; padding: 1px 5px; border-radius: 4px; font-size: 12.5px;
+  }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { border-bottom: 1px solid #e2e8f0; padding: 7px 9px; text-align: left; }
+  th { background: #f1f5f9; font-weight: 700; color: var(--ink); }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .ctr { text-align: center; }
+  .win { color: var(--green); font-weight: 700; }
+  .warn { color: var(--accent); font-weight: 700; }
+
+  .fig-box {
+    border: 1px solid var(--border); border-radius: 10px;
+    background: #ffffff; padding: 8px; text-align: center;
+  }
+  .fig-box img { max-width: 100%; max-height: 365px; height: auto; display: block; margin: 0 auto; }
+
+  .pill {
+    display: inline-block; padding: 2px 8px; border-radius: 999px;
+    font-size: 11px; font-weight: 700;
+  }
+  .pill-ok { background: var(--green-soft); color: var(--green); }
+  .pill-accent { background: var(--accent-soft); color: var(--accent); }
+  .pill-blue { background: var(--blue-soft); color: var(--blue); }
+
+  .notes-box {
+    display: none; margin-top: 14px; padding: 10px 14px;
+    background: #fffbeb; border: 1px solid #f59e0b; border-radius: 8px;
+    font-size: 12.5px; color: #5b4108;
+  }
+  body.show-notes .notes-box { display: block; }
+
+  .slide-foot {
+    margin-top: 16px; padding-top: 10px; border-top: 1px solid #edf1f6;
+    display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted);
+  }
+  @media print {
+    .topbar { display: none; }
+    .deck-stage { padding: 0; }
+    .slide { display: flex !important; page-break-after: always; box-shadow: none; margin-bottom: 16px; }
+  }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="brand">HeteroComp-<span>FL</span> &middot; Dec 16 Team Sync &amp; Sign-Off</div>
+  <div class="controls">
+    <button class="btn" id="btn-notes" onclick="toggleNotes()">Notes (S)</button>
+    <button class="btn" onclick="prevSlide()">&larr; Prev</button>
+    <span class="counter" id="counter">1 / 10</span>
+    <button class="btn btn-accent" onclick="nextSlide()">Next &rarr;</button>
+  </div>
+</div>
+
+<div class="deck-stage">
+
+<!-- SLIDE 1 -->
+<section class="slide active" data-slide="1">
+  <div class="slide-head">
+    <div class="kicker">Slide 1 &middot; Dec 16 Team Sync &amp; Architecture Lock</div>
+    <h1>HeteroComp-FL: Deadline-Constrained Mixed-Precision Golomb-Coded Compression for Non-IID Federated IoT</h1>
+    <div class="subtitle">Beijing Institute of Technology &middot; Validation-Only Pre-Test Sign-Off &middot; Target: <em>IEEE Internet of Things Journal</em></div>
+  </div>
+  <div class="slide-body">
+    <div class="grid-3">
+      <div class="card card-blue">
+        <h3>Target Venue</h3>
+        <p style="margin:0;font-size:13px;"><strong>IEEE IoT-J</strong> (Single-Blind)<br>Traditional Route: <strong>$0 APC</strong> (&le; 8 pp)<br>$175/page mandatory &gt; 8 pp<br>Backup: <em>Elsevier Ad Hoc Networks</em></p>
+      </div>
+      <div class="card card-green">
+        <h3>Strict Audit Status</h3>
+        <p style="margin:0;font-size:13px;">Zero Test-split peeking during controller tuning.<br>All <code>bakeoff_v1</code> (65) &amp; <code>bakeoff_v2</code> (35) runs strictly <strong>Validation-only</strong>.</p>
+      </div>
+      <div class="card card-accent">
+        <h3>Pause Point Today</h3>
+        <p style="margin:0;font-size:13px;">Sign off on <code>{sp_1b, sp_2b, sp_4b}</code> menu trim, author order, &amp; Pi Zero 2 W hardware profiling before 5-seed sweeps.</p>
+      </div>
+    </div>
+    <table>
+      <thead>
+        <tr><th>Order</th><th>Author</th><th>Verified ORCID iD</th><th>Email</th><th>Affiliation (BIT, Beijing, China)</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="ctr"><strong>1</strong></td><td><strong>Mohammad Hamim</strong></td><td><code>0000-0002-2503-4202</code></td><td><code>3820261041@bit.edu.cn</code></td><td>School of Computer Science and Technology</td></tr>
+        <tr><td class="ctr"><strong>2</strong></td><td><strong>Nurul Hakim Asif</strong></td><td><code>0009-0000-8415-0716</code></td><td><code>3820261038@bit.edu.cn</code></td><td>School of Computer Science and Technology</td></tr>
+        <tr><td class="ctr"><strong>3</strong></td><td><strong>Bishal Poudel</strong></td><td><code>0009-0008-5169-9604</code></td><td><code>bishalpoudel607@gmail.com</code></td><td><strong>School of Cyberspace Science and Technology</strong></td></tr>
+        <tr><td class="ctr"><strong>4</strong></td><td><strong>Vaskar Biswas</strong></td><td><code>0009-0007-7881-5663</code></td><td><code>vaskarstudy@gmail.com</code></td><td>School of Computer Science and Technology</td></tr>
+      </tbody>
+    </table>
+    <div class="notes-box"><strong>Speaker Notes:</strong> Welcome to the Dec 16 sync. We paused deliberately after two rigorous validation bake-offs so all four authors approve the hardened system and 8-page plan before launching 5-seed Test sweeps. All 4 ORCIDs and BIT school affiliations are synced across <code>CITATION.cff</code>, <code>pyproject.toml</code>, and <code>paper/main.tex</code>.</div>
+  </div>
+  <div class="slide-foot"><span>HeteroComp-FL &middot; Commit e9bef17 (Dec 16 Sync)</span><span>Press S for Notes &middot; &larr;/&rarr; to Navigate</span></div>
+</section>
+
+<!-- SLIDE 2 -->
+<section class="slide" data-slide="2">
+  <div class="slide-head">
+    <div class="kicker">Slide 2 &middot; Pre-Test Integrity Guardrails</div>
+    <h1>Why We Audited Hard Before 5-Seed Sweeps (Flaws F1&ndash;F6)</h1>
+    <div class="subtitle">Fixing six reviewer-fatal vulnerabilities on Validation before spending Kaggle T4 hours on Test</div>
+  </div>
+  <div class="slide-body">
+    <div class="grid-2">
+      <div class="card card-accent">
+        <h3>F5: Edge-IIoTset Serialization Leak</h3>
+        <ul>
+          <li>Mixed <code>'0'</code> vs <code>'0.0'</code> absence spellings leaked labels at up to <strong>0.9999</strong> NB accuracy (arXiv:2608.15761 pattern).</li>
+          <li><strong>Fix:</strong> Canonicalized absence spellings before encoding, removed <strong>333,473</strong> exact duplicate rows, contiguous capture splits.</li>
+        </ul>
+      </div>
+      <div class="card card-accent">
+        <h3>F3: Vacuous "Energy-Aware" Constraint Claim</h3>
+        <ul>
+          <li><code>Energy-Bind % = 0.0%</code> across <strong>all 60 runs</strong> in <code>bakeoff_v1</code> (<code>0.5 W * 1.5s &laquo; 3.0 J</code>).</li>
+          <li><strong>Fix:</strong> Dropped energy-constraint claim; framed strictly as <strong>Deadline-Constrained IoT Uplinks</strong> with TX energy (J) reported as a measured outcome.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>F1 / F7: Lossless Golomb-Rice &amp; Missing Baselines</h3>
+        <ul>
+          <li>Replaced idealized <code>k*ceil(log2 d)</code> bit counts with lossless <strong>Golomb-Rice + bitmask</strong> coding.</li>
+          <li>Added <code>stc_golomb_ef</code>, <code>stc_capped_gr</code>, <code>topk2_capped_gr</code>, <code>dense_sign_ef</code>, <code>dense_2bit_ef</code>, and <code>anycost_rate_map</code> on identical wire bits.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>F2 / F4 / F11 / F6: Theory, CSI &amp; Protocol</h3>
+        <ul>
+          <li>Dropped "closed-form" label and full-participation Theorem 1; cite <strong><code>Fed-EF</code></strong> + concise <strong>Proposition 1</strong> (Dual-Init 2-bit).</li>
+          <li>Added <strong><code>0.85</code> CSI backoff</strong> (<code>0.00%</code> misses under &plusmn;15% channel noise) &amp; pre-registered SHA-256 config hash (<strong>F6</strong>).</li>
+        </ul>
+      </div>
+    </div>
+    <div class="notes-box"><strong>Speaker Notes:</strong> External audit F1&ndash;F6 exposed issues that would trigger immediate rejection at IEEE IoT-J (especially Edge-IIoTset string serialization leakage and 0.0% energy-cap binding). Addressing all six before running 5-seed Test sweeps keeps every final paper number bullet-proof.</div>
+  </div>
+  <div class="slide-foot"><span>Validation Protocol Only &middot; Zero Test Access</span><span>2 / 10</span></div>
+</section>
+
+<!-- SLIDE 3 -->
+<section class="slide" data-slide="3">
+  <div class="slide-head">
+    <div class="kicker">Slide 3 &middot; Verified Benchmark Cleanliness</div>
+    <h1>Data Integrity Breakthroughs: WISDM-W &amp; Leak-Free Edge-IIoTset</h1>
+    <div class="subtitle">Fixing pocket-sensor blindness (3&times; gain) and eliminating Edge-IIoTset label leakage</div>
+  </div>
+  <div class="slide-body">
+    <div class="grid-2">
+      <div class="card card-green">
+        <h3>1. WISDM v2.0: Phone Pocket &rarr; Wrist Watch</h3>
+        <ul>
+          <li><strong>Why Legacy <code>WISDM-P</code> Stalled (~0.25):</strong> 12/18 activities (eating, typing, brushing teeth, folding clothes) are invisible to a pocket phone (train <code>0.8477</code> vs test <code>0.2510</code>).</li>
+          <li><strong>Step D2 Fix (<code>WISDM-W</code>):</strong> <code>watch/accel + gyro</code> resampled to uniform <strong>20 Hz</strong>, per-window centered accel + magnitude channels (<strong>8 ch</strong>), dropped raw <code>ch_mean</code> (<strong>24,534 params</strong>).</li>
+          <li><strong>Verified Lift:</strong> Centralized 30-epoch accuracy jumped <strong>3&times;</strong> to <strong>0.7515</strong> (SGD 0.03) / <strong>0.7470</strong> (Adam 1e-3).</li>
+        </ul>
+      </div>
+      <div class="card card-blue">
+        <h3>2. Edge-IIoTset F5 Serialization Audit (PASS)</h3>
+        <ul>
+          <li>Raw CSV: <code>2,219,201</code> &rarr; <strong><code>1,885,728</code></strong> unique rows (<strong>333,473</strong> exact duplicates removed).</li>
+          <li>Cross-split exact duplicates (Train/Val/Test): <strong>0</strong>; mixed absence columns: <strong>7 &rarr; 0</strong>.</li>
+          <li>Zero-miss <code>fedavg_ref</code> Val Macro-F1: <strong>0.408&ndash;0.418</strong> (Track A) / <strong>0.346&ndash;0.364</strong> (Track B).</li>
+        </ul>
+      </div>
+    </div>
+    <table>
+      <thead>
+        <tr><th>Audited Canary Metric (Held-Out Val, Normal vs Attack)</th><th class="num">BEFORE Fix</th><th class="num">AFTER Fix</th><th>Audit Finding</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>dns.qry.name.len</code> (1-Col Stump / Gaussian NB)</td><td class="num warn">0.9993 / 0.9999</td><td class="num win">0.7233 / 0.7233</td><td>Collapses cleanly to majority baseline (<code>0.7234</code>)</td></tr>
+        <tr><td><code>mqtt.protoname</code> / <code>conack.flags</code> / <code>topic</code> (Gaussian NB)</td><td class="num warn">1.0000</td><td class="num win">0.3330&ndash;0.3331</td><td><code>'0'</code> vs <code>'0.0'</code> serialization split eliminated</td></tr>
+        <tr><td>46-Feature Gaussian NB Canary</td><td class="num warn">0.6020</td><td class="num win">0.2736</td><td>Max 1-col accuracy <code>0.8232</code> &rarr; Hard Verdict: <span class="pill pill-ok">PASS</span></td></tr>
+      </tbody>
+    </table>
+    <div class="notes-box"><strong>Speaker Notes:</strong> Both dataset overhauls are completely verified. On Edge-IIoTset, <code>dns.qry.name.len</code> previously leaked attack classes with 0.9999 NB accuracy purely from <code>0</code> vs <code>0.0</code> formatting! Now our max single-column accuracy is 0.8232 and <code>fedavg_ref</code> sits in a realistic 0.35&ndash;0.42 Macro-F1 window.</div>
+  </div>
+  <div class="slide-foot"><span>Source: Diagnostic Report &amp; experiments/edge_leak_audit.json</span><span>3 / 10</span></div>
+</section>
+
+<!-- SLIDE 4 -->
+<section class="slide" data-slide="4">
+  <div class="slide-head">
+    <div class="kicker">Slide 4 &middot; End-to-End System Design</div>
+    <h1>Hardened Architecture &amp; Lossless Golomb-Rice Wire Coding</h1>
+    <div class="subtitle">100% client-local RD optimization with exact wire-bit parity and runtime contraction guarantee</div>
+  </div>
+  <div class="slide-body">
+    <div class="fig-box">
+      <img src="./fig_architecture_hardened.svg" alt="Hardened HeteroComp-FL Architecture Diagram">
+    </div>
+    <div class="grid-3">
+      <div class="card">
+        <h3>Deadline + CSI Backoff</h3>
+        <p style="margin:0;font-size:12.5px;"><code>r_safe = 0.85 * rate_est</code> converts fading links + <code>T_max</code> into exact payload budget <code>B_max</code>; TX energy (J) logged as outcome.</p>
+      </div>
+      <div class="card">
+        <h3>Golomb-Rice + Bitmask</h3>
+        <p style="margin:0;font-size:12.5px;">Optimal <code>m = 2^floor(log2(0.69d/k))</code> beats bitmask below ~6.7% density; <code>448b</code> header (<code>+32b</code> Dual-Init centroids).</p>
+      </div>
+      <div class="card">
+        <h3>Prop. 1 + Fed-EF Server</h3>
+        <p style="margin:0;font-size:12.5px;">Dual-Init 1-step Lloyd-Max 2-bit guarantees contraction; runtime check enforces <code>delta_min &ge; 0.05</code>; zero active norm cap.</p>
+      </div>
+    </div>
+    <div class="notes-box"><strong>Speaker Notes:</strong> Walk through Zone 1 (3 tiers + 0.85 backoff budget) into Zone 2 (Online RD selector picking across sp_1b, sp_2b, sp_4b and dense fallback, verified at runtime by the delta_min=0.05 gate with no active norm cap), into Zone 3 (lossless decode + unbiased Fed-EF active-set aggregation).</div>
+  </div>
+  <div class="slide-foot"><span>Figure: docs/meeting_dec16/fig_architecture_hardened.svg</span><span>4 / 10</span></div>
+</section>
+
+<!-- SLIDE 5 -->
+<section class="slide" data-slide="5">
+  <div class="slide-head">
+    <div class="kicker">Slide 5 &middot; Empirical Falsification on Validation</div>
+    <h1>Bake-Off v1 &amp; v2: Why Static 1-Bit Fails &amp; Dual-Init 2-Bit Shines</h1>
+    <div class="subtitle">Validation Split ONLY (<code>100kbps_tight</code>, <code>120</code> rounds, <code>seed=13</code>, zero Test access)</div>
+  </div>
+  <div class="slide-body">
+    <div class="grid-2">
+      <div class="card">
+        <h3>Bake-Off v1 Key Lessons (65 Runs)</h3>
+        <ul>
+          <li>Uncapped <strong><code>stc_golomb_ef</code></strong> won bytes <code>6/6</code> only by dropping <code>4.25%&ndash;8.29%</code> rounds &amp; breaking <code>delta_min &lt; 0.05</code> on <code>3/6</code>.</li>
+          <li><strong><code>topk2_capped_gr</code></strong> (Dual-Init 2-bit) hit <code>0.00%</code> misses <code>6/6</code> and beat <code>topk4_capped_gr</code> on <strong>5/6 regimes</strong> (<strong>+21.9 pp</strong> on UCI-HAR Track B: <code>0.5177</code> vs <code>0.2990</code>).</li>
+          <li><code>unified_rd_v1</code> dropped <code>2.1%&ndash;4.5%</code> (missing <code>sp_1b</code> &amp; <code>k_cap(b)</code>).</li>
+        </ul>
+      </div>
+      <div class="card card-green">
+        <h3>Bake-Off v2 Proof (35 Runs &rarr; 0.00% Misses 35/35)</h3>
+        <ul>
+          <li>Added <code>sp_1b</code>, <code>k_cap(b)</code> fallback, and <code>0.85</code> CSI backoff: <strong>0.00% misses on all 35/35 runs</strong> (incl. &plusmn;15% CSI).</li>
+          <li>Fair budget-capped <strong><code>stc_capped_gr</code> failed both WISDM-W regimes (4/6)</strong>, violated <code>delta_min=0.05</code> on <strong>4/6</strong>, and failed &plusmn;15% CSI (<code>0.8907</code> NR).</li>
+        </ul>
+      </div>
+    </div>
+    <table>
+      <thead>
+        <tr><th>Method (<code>100kbps_tight</code>, 120r)</th><th class="ctr">Reached (6)</th><th class="ctr">0% Misses</th><th class="ctr"><code>min_delta &ge; 0.05</code></th><th class="ctr">&plusmn;15% CSI (bo=0.85, 120r)</th><th>Validation Verdict</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>stc_capped_gr</code> (1b static)</td><td class="ctr warn">4 / 6</td><td class="ctr">6 / 6</td><td class="ctr warn">2 / 6 (0.0165&ndash;0.0486)</td><td class="ctr warn">N (0.8907 NR, 0.0381 &delta;)</td><td>Static 1-bit stalls on WISDM-W</td></tr>
+        <tr><td><code>topk2_capped_gr</code> (2b static)</td><td class="ctr win">6 / 6</td><td class="ctr">6 / 6</td><td class="ctr win">6 / 6 (0.0799&ndash;0.2584)</td><td class="ctr win">Y (0.9251, 1907.8 KB)</td><td>Strong Dual-Init 2b baseline</td></tr>
+        <tr><td><strong><code>unified_rd_v2_lam10</code></strong></td><td class="ctr win">6 / 6</td><td class="ctr win">6 / 6</td><td class="ctr win">6 / 6 (0.0638&ndash;0.2094)</td><td class="ctr">N at 120r (0.8922, needs 200r)</td><td>Beats <code>topk2</code> bytes <strong>6/6</strong></td></tr>
+      </tbody>
+    </table>
+    <div class="notes-box"><strong>Speaker Notes:</strong> Highlight the decisive result against Reviewer 2's expected objection: once STC is fairly budget-capped to 0% misses (`stc_capped_gr`), static 1-bit fails both WISDM-W regimes and breaks the contraction bound on 4/6 regimes. Multi-bit switching is strictly needed.</div>
+  </div>
+  <div class="slide-foot"><span>Sources: BAKEOFF_V1_REPORT.md &amp; BAKEOFF_V2_REPORT.md</span><span>5 / 10</span></div>
+</section>
+
+<!-- SLIDE 6 -->
+<section class="slide" data-slide="6">
+  <div class="slide-head">
+    <div class="kicker">Slide 6 &middot; Head-to-Head Pareto Gains (Validation Only)</div>
+    <h1>Why Online Multi-Bit Switching Wins Across All 6 Regimes</h1>
+    <div class="subtitle"><code>unified_rd_v2_lam10</code> vs. strongest multi-bit baseline <code>topk2_capped_gr</code> (<code>100kbps_tight</code>, 120r, <code>seed=13</code>)</div>
+  </div>
+  <div class="slide-body">
+    <table>
+      <thead>
+        <tr><th>Regime (&tau;<sub>val</sub>)</th><th class="num"><code>topk2</code> b2t / KB / J</th><th class="num"><code>rd_lam10</code> b2t / KB / J</th><th class="num">b2t Delta</th><th class="num">Total KB Delta</th><th class="num">Energy Delta</th><th>Dynamic Arms (sp1 / sp2 / sp4 / sp8)</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>UCI-HAR A</code> (0.9000)</td><td class="num">1674.9 / 2717.2 / 2.032</td><td class="num"><strong>1499.1 / 1499.1 / 1.549</strong></td><td class="num win">-10.5%</td><td class="num win">-44.8%</td><td class="num win">-23.8%</td><td><code>6.5 / 70.0 / 11.9 / 11.5</code></td></tr>
+        <tr><td><code>WISDM-W A</code> (0.6080)</td><td class="num">3845.7 / 5128.8 / 2.079</td><td class="num"><strong>2659.2 / 3418.6 / 1.698</strong></td><td class="num win">-30.9%</td><td class="num win">-33.3%</td><td class="num win">-18.3%</td><td><code>40.8 / 49.6 / 7.2 / 2.4</code></td></tr>
+        <tr><td><code>Edge-IIoT A</code> (0.3884)</td><td class="num">938.6 / 1375.1 / 1.881</td><td class="num"><strong>470.0 / 718.0 / 1.293</strong></td><td class="num win">-49.9%</td><td class="num win">-47.8%</td><td class="num win">-31.3%</td><td><code>12.3 / 55.3 / 26.8 / 5.5</code></td></tr>
+        <tr><td><code>UCI-HAR B</code> (0.3190)</td><td class="num">506.0 / 7732.4 / 1.963</td><td class="num"><strong>461.7 / 2267.1 / 1.243</strong></td><td class="num win">-8.8%</td><td class="num win">-70.7%</td><td class="num win">-36.7%</td><td><code>0.5 / 9.3 / 9.0 / 81.2</code></td></tr>
+        <tr><td><code>WISDM-W B</code> (0.5160)</td><td class="num">6018.6 / 8482.2 / 1.951</td><td class="num"><strong>3358.1 / 4635.6 / 1.513</strong></td><td class="num win">-44.2%</td><td class="num win">-45.3%</td><td class="num win">-22.5%</td><td><code>16.2 / 47.3 / 6.2 / 30.3</code></td></tr>
+        <tr><td><code>Edge-IIoT B</code> (0.3259)</td><td class="num">3054.8 / 5626.3 / 1.207</td><td class="num"><strong>528.3 / 2734.0 / 0.790</strong></td><td class="num win">-82.7%</td><td class="num win">-51.4%</td><td class="num win">-34.5%</td><td><code>9.5 / 43.4 / 22.6 / 24.5</code></td></tr>
+      </tbody>
+    </table>
+    <div class="grid-3">
+      <div class="card card-green"><h3>Mean <code>bytes_to_target</code></h3><p style="margin:0;font-size:20px;font-weight:700;color:var(--green);">-37.8% <span style="font-size:12px;font-weight:500;color:var(--muted);">(-8.8% to -82.7%)</span></p></div>
+      <div class="card card-blue"><h3>Mean Total Uploaded KB</h3><p style="margin:0;font-size:20px;font-weight:700;color:var(--blue);">-48.9% <span style="font-size:12px;font-weight:500;color:var(--muted);">(-33.3% to -70.7%)</span></p></div>
+      <div class="card card-accent"><h3>Mean TX Energy (Outcome)</h3><p style="margin:0;font-size:20px;font-weight:700;color:var(--accent);">-27.8% <span style="font-size:12px;font-weight:500;color:var(--muted);">(-18.3% to -36.7%)</span></p></div>
+    </div>
+    <div class="notes-box"><strong>Speaker Notes:</strong> Across all six settings, <code>unified_rd_v2_lam10</code> beats <code>topk2_capped_gr</code> by 37.8% mean bytes_to_target, 48.9% mean Total KB, and 27.8% measured TX energy while maintaining 0.00% deadline misses and min_delta strictly above 0.05 (0.0638&ndash;0.2094).</div>
+  </div>
+  <div class="slide-foot"><span>Source: experiments/BAKEOFF_V2_REPORT.md (6/6 Regimes Reached)</span><span>6 / 10</span></div>
+</section>
+
+<!-- SLIDE 7 -->
+<section class="slide" data-slide="7">
+  <div class="slide-head">
+    <div class="kicker">Slide 7 &middot; Radical Honesty Before Config Freeze</div>
+    <h1>Remaining Flaw Found &amp; Exact Fix: UCI-HAR Track B <code>sp_8b</code> Trap</h1>
+    <div class="subtitle">Why over-selecting 8-bit under Dirichlet &alpha;=0.1 hurt UCI-HAR Track B accuracy &mdash; and our 3-part fix</div>
+  </div>
+  <div class="slide-body">
+    <div class="grid-2">
+      <div class="card card-accent">
+        <h3>Observed Flaw (<code>UCI-HAR Track B &alpha;=0.1</code>)</h3>
+        <ul>
+          <li><code>unified_rd_v2</code> selected <strong><code>sp_8b</code> on 81.2%&ndash;95.7%</strong> of client-rounds:
+            <ul>
+              <li><code>lam2</code> (<code>95.7% sp_8b</code>): Val EMA <strong>0.3588</strong></li>
+              <li><code>lam5</code> (<code>91.0% sp_8b</code>): Val EMA <strong>0.4373</strong></li>
+              <li><code>lam10</code> (<code>81.2% sp_8b</code>): Val EMA <strong>0.3480</strong> vs <code>topk2_capped_gr</code> <strong>0.5325</strong></li>
+            </ul>
+          </li>
+          <li><strong>Mechanism:</strong> Paying 8 bits/coord forces <code>k_cap(8)</code> tiny under tight budgets, starving small layers under extreme non-IID skew.</li>
+          <li>Under &plusmn;15% CSI + 0.85 backoff (120r), <code>lam10</code> stopped just short at <strong>0.8922</strong> (&tau;=0.9000).</li>
+        </ul>
+      </div>
+      <div class="card card-green">
+        <h3>Proposed Post-Dec-16 Fix (Before Sweeps)</h3>
+        <ul>
+          <li><strong>1. Trim Menu to <code>{sp_1b, sp_2b, sp_4b}</code>:</strong> Remove <code>sp_8b</code> so online switching chooses purely among 1b ternary, Dual-Init 2b, and 4b where <code>k_cap</code> stays well-populated.</li>
+          <li><strong>2. Standard <code>200</code>-Round Horizon:</strong> Restores full convergence headroom for <code>0.85</code> CSI backoff (<code>120r</code> truncated <code>lam10</code> at <code>0.8922</code>).</li>
+          <li><strong>3. Lazy <code>k_cap</code> + Config-Hash Freeze (F6):</strong> One fast ~15-min Validation check on <code>UCI-HAR Track B</code> + &plusmn;15% CSI, lock SHA-256 hash, then start 5-seed sweeps.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="notes-box"><strong>Speaker Notes:</strong> Note how clean the diagnosis is: UCI-HAR Track B is the ONLY setting where <code>unified_rd_v2</code> fell behind in final Val EMA, and all three lambdas showed 81&ndash;96% <code>sp_8b</code> saturation. Dropping <code>sp_8b</code> is directly motivated by Validation evidence, with zero Test-set peeking.</div>
+  </div>
+  <div class="slide-foot"><span>Action Item 1 for Dec 16 Sign-Off</span><span>7 / 10</span></div>
+</section>
+
+<!-- SLIDE 8 -->
+<section class="slide" data-slide="8">
+  <div class="slide-head">
+    <div class="kicker">Slide 8 &middot; Literature Positioning &amp; Novelty Defense</div>
+    <h1>Sharpened Contribution &amp; Competitive Comparison Matrix</h1>
+    <div class="subtitle">Online mixed-precision Golomb-coded compression + Proposition 1 + <code>Fed-EF</code> citation</div>
+  </div>
+  <div class="slide-body">
+    <table>
+      <thead>
+        <tr><th>Method (Venue)</th><th class="ctr">Online (k, b)</th><th class="ctr">Lossless Golomb + Bitmask Parity</th><th class="ctr">Contractive EF (&delta;<sub>min</sub>)</th><th class="ctr">0% Miss w/ CSI Backoff</th><th>Differentiation vs. HeteroComp-FL</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>STC</strong> (<em>IEEE TNNLS</em> 2020)</td><td class="ctr">Static 1b</td><td class="ctr">Yes (1b only)</td><td class="ctr warn">Violates 4/6</td><td class="ctr warn">Stalls WISDM capped</td><td>Online <code>{1b, 2b, 4b}</code> prevents static-1b WISDM stall</td></tr>
+        <tr><td><strong>AnycostFL</strong></td><td class="ctr">Offline map</td><td class="ctr">No</td><td class="ctr">Heuristic</td><td class="ctr warn">5%&ndash;8% drops</td><td>Tail-aware gradient distortion + runtime <code>delta_min</code></td></tr>
+        <tr><td><strong>SQFL / JointSQ</strong></td><td class="ctr">Joint (idealized)</td><td class="ctr">No</td><td class="ctr">Partial</td><td class="ctr">Idealized channel</td><td>Real Golomb-Rice wire cost + Dual-Init 2b + Pi HW</td></tr>
+        <tr><td><strong>FL-CATE</strong> (<em>IEEE IoT-J</em> 2025)</td><td class="ctr">FP32 Top-B</td><td class="ctr">No (FP32)</td><td class="ctr">Yes</td><td class="ctr">Ignores T<sub>max</sub></td><td>Avoids <code>k/d=0.01</code> collapse via 1b/2b/4b quant</td></tr>
+        <tr><td><strong>adaMC</strong> (<em>IEEE IoT-J</em> 2025)</td><td class="ctr">FP32 + aux nets</td><td class="ctr">No (FP32)</td><td class="ctr">Bias corr.</td><td class="ctr">No</td><td>Zero +2 MB auxiliary-network RAM overhead on MCU</td></tr>
+        <tr><td><strong>FedSparQ</strong> (<em>IEEE FLTA</em> 2025)</td><td class="ctr">EMA Top-k FP16</td><td class="ctr">No (FP16)</td><td class="ctr">Yes</td><td class="ctr warn">No (50%+ miss)</td><td>8&times;&ndash;16&times; higher density under tight wireless links</td></tr>
+        <tr><td><strong>FedAdaptQ</strong> (<em>DCHPC</em> 2026)</td><td class="ctr">Heuristic 8b/4b</td><td class="ctr">No</td><td class="ctr warn">No EF</td><td class="ctr">No</td><td>Adds contractive EF &amp; exact Golomb packing</td></tr>
+        <tr style="background:var(--accent-soft);"><td><strong>HeteroComp-FL (Ours)</strong></td><td class="ctr win">Online {1b,2b,4b}</td><td class="ctr win">Yes (all methods)</td><td class="ctr win">Runtime &ge; 0.05</td><td class="ctr win">0.00% (0.85 bo)</td><td><strong>Prop. 1 (Dual-Init 2b) + Fed-EF + Pi Zero 2 W</strong></td></tr>
+      </tbody>
+    </table>
+    <div class="notes-box"><strong>Speaker Notes:</strong> Notice we updated FedSparQ to its official <em>IEEE FLTA 2025</em> venue, included AnycostFL, STC, SQFL/JointSQ explicitly, replaced the old full-participation Theorem 1 with direct <code>Fed-EF</code> citation, and anchored Dual-Init 2-bit calibration as Proposition 1.</div>
+  </div>
+  <div class="slide-foot"><span>Post-Audit Positioning &middot; Literature Ledger Synced</span><span>8 / 10</span></div>
+</section>
+
+<!-- SLIDE 9 -->
+<section class="slide" data-slide="9">
+  <div class="slide-head">
+    <div class="kicker">Slide 9 &middot; Execution Plan to Submission</div>
+    <h1>Gated Publication Roadmap &amp; Compact 8-Page Experimental Budget</h1>
+    <div class="subtitle">From Dec 16 Sign-Off to 8-Page Single-Blind <em>IEEE IoT-J</em> Submission ($0 APC Traditional)</div>
+  </div>
+  <div class="slide-body">
+    <div class="fig-box">
+      <img src="./fig_publication_roadmap.svg" alt="HeteroComp-FL Publication Roadmap Diagram">
+    </div>
+    <div class="grid-3">
+      <div class="card">
+        <h3>5-Seed Matrix (Seeds 13,29,47,71,101)</h3>
+        <p style="margin:0;font-size:12.5px;">Track A (natural) + Track B (&alpha; &isin; {0.1, 0.5}) across <code>UCI-HAR</code>, <code>WISDM-W</code>, leak-free <code>Edge-IIoTset</code>; censored <code>bytes_to_target</code> IQR.</p>
+      </div>
+      <div class="card">
+        <h3>4 Core Ablations + rc-non-iid</h3>
+        <p style="margin:0;font-size:12.5px;">(1) <code>lambda_rd=0</code>, (2) no Dual-Init 2b, (3) no <code>sp_1b</code>, (4) no staleness decay + <strong><code>rc-non-iid</code> swap control</strong> &amp; 10%/30% dropouts.</p>
+      </div>
+      <div class="card card-blue">
+        <h3>Real Pi Zero 2 W Profiling (F10)</h3>
+        <p style="margin:0;font-size:12.5px;">End-to-end local SGD + Golomb-Rice + Dual-Init 2b latency (ms) &amp; peak RSS (MB) measured directly on Raspberry Pi Zero 2 W.</p>
+      </div>
+    </div>
+    <div class="notes-box"><strong>Speaker Notes:</strong> Keep the experimental matrix disciplined: 4 focused ablations + the rc-non-iid swap control + real Pi Zero 2 W measurements give complete causal evidence while fitting cleanly inside IEEE IoT-J's strict 8-page ($0 APC) cap.</div>
+  </div>
+  <div class="slide-foot"><span>Figure: docs/meeting_dec16/fig_publication_roadmap.svg</span><span>9 / 10</span></div>
+</section>
+
+<!-- SLIDE 10 -->
+<section class="slide" data-slide="10">
+  <div class="slide-head">
+    <div class="kicker">Slide 10 &middot; Ownership Matrix &amp; Immediate Sign-Off</div>
+    <h1>4-Author Workstream Ownership &amp; Dec 16 Decisions to Lock</h1>
+    <div class="subtitle">Clear parallel responsibilities across Tracks 1&ndash;4 and the 4 checkboxes to approve today</div>
+  </div>
+  <div class="slide-body">
+    <table>
+      <thead>
+        <tr><th>Co-Author</th><th>Track &amp; Modules</th><th>Dec 16 &rarr; Submission Deliverables</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Mohammad Hamim</strong> (<code>@md-hameem</code>)</td><td><strong>Track 1:</strong> Systems, FL, Kaggle, Pi HW</td><td>15m <code>{sp_1b,2b,4b}</code> check, freeze SHA-256 hash (<code>F6</code>), 5-seed Kaggle sweeps, Pi Zero 2 W profiling (<code>F10</code>)</td></tr>
+        <tr><td><strong>Nurul Hakim Asif</strong> (<code>@Aatist</code>)</td><td><strong>Track 4:</strong> Manuscript &amp; Submission</td><td>8-page IEEEtran <code>main.tex</code>, vector figures/tables, 28&ndash;30 BibTeX audit, $0 APC + PSPB AI disclosure</td></tr>
+        <tr><td><strong>Bishal Poudel</strong> (<code>@theanxiuser</code>)</td><td><strong>Track 2:</strong> Compression &amp; Theory</td><td>Drop <code>sp_8b</code> menu trim, verify Golomb-Rice baseline parity, formalize Proposition 1 &amp; <code>Fed-EF</code> section</td></tr>
+        <tr><td><strong>Vaskar Biswas</strong> (<code>@Vaskar71</code>)</td><td><strong>Track 3:</strong> Data &amp; Evaluation</td><td>Clean dataset tables, 5-seed censored <code>bytes_to_target</code> IQRs, <code>rc-non-iid</code> &amp; ablation plots</td></tr>
+      </tbody>
+    </table>
+    <div class="card card-accent">
+      <h3>4 Decisions to Lock at Today's Meeting (Dec 16)</h3>
+      <ul>
+        <li><strong>[1] Approve Menu Trim:</strong> Drop <code>sp_8b</code> &rarr; <code>{sp_1b, sp_2b, sp_4b}</code> + <code>200r</code> horizon + <code>0.85</code> CSI backoff (verify in 15m Val check).</li>
+        <li><strong>[2] Approve Hardened Framing:</strong> Deadline-constrained Non-IID IoT uplinks (TX energy as outcome); Proposition 1 + <code>Fed-EF</code> citation.</li>
+        <li><strong>[3] Confirm Author Order:</strong> <code>Mohammad Hamim &rarr; Nurul Hakim Asif &rarr; Bishal Poudel &rarr; Vaskar Biswas</code>.</li>
+        <li><strong>[4] Assign Pi Zero 2 W Hardware Owner &amp; Lock Pre-Registered SHA-256 Config Hash</strong> before launching 5-seed Test runs.</li>
+      </ul>
+    </div>
+    <div class="notes-box"><strong>Speaker Notes:</strong> End with these four concrete sign-offs. Once everyone agrees on the <code>{sp_1b, 2b, 4b}</code> menu trim, author order, Pi Zero 2 W owner, and config hash lock, we run the quick 15-minute validation gate and move straight into our 5-seed sweeps.</div>
+  </div>
+  <div class="slide-foot"><span>HeteroComp-FL &middot; Ready for Sign-Off</span><span>10 / 10</span></div>
+</section>
+
+</div>
+
+<script>
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const counter = document.getElementById('counter');
+  let idx = 0;
+
+  function render() {
+    slides.forEach((el, i) => el.classList.toggle('active', i === idx));
+    counter.textContent = `${idx + 1} / ${slides.length}`;
+  }
+  function nextSlide() { idx = (idx + 1) % slides.length; render(); }
+  function prevSlide() { idx = (idx - 1 + slides.length) % slides.length; render(); }
+  function toggleNotes() { document.body.classList.toggle('show-notes'); }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); nextSlide(); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); prevSlide(); }
+    else if (e.key === 's' || e.key === 'S') { toggleNotes(); }
+  });
+</script>
+</body>
+</html>

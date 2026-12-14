@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1246 430" role="img" aria-labelledby="road-title road-desc" id="fig_publication_roadmap-root">
+  <title id="road-title">HeteroComp-FL Gated Publication Roadmap to IEEE IoT-J</title>
+  <desc id="road-desc">Five gated stages from verified Bake-Off v2 through Dec 16 Team Sign-Off and Step D3 check, 5-seed Track A and Track B sweeps, Raspberry Pi Zero 2 W hardware profiling, to 8-page single-blind IEEE IoT-J submission.</desc>
+  <defs>
+      <style>@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500;600&amp;family=Noto+Serif:ital@0;1&amp;family=Noto+Sans+KR:wght@400;500;600&amp;family=Noto+Serif+KR:wght@400&amp;family=Noto+Sans+TC:wght@400;500;600&amp;family=Noto+Serif+TC:wght@400&amp;display=swap');
+      #fig_publication_roadmap-root { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #2d3142; }
+      #fig_publication_roadmap-root .bg-canvas { fill: #ffffff; }
+      #fig_publication_roadmap-root .zone { fill: #f4f6f9; stroke: #cbd5e1; stroke-width: 1.5; rx: 12; }
+      #fig_publication_roadmap-root .zone-center { fill: #fafbfc; stroke: #cbd5e1; stroke-width: 1.5; rx: 12; }
+      #fig_publication_roadmap-root .title-main { font-size: 20px; font-weight: 700; fill: #1f2433; }
+      #fig_publication_roadmap-root .title-sub { font-size: 13px; font-weight: 400; fill: #4f5d75; }
+      #fig_publication_roadmap-root .node-box { fill: #ffffff; stroke: #94a3b8; stroke-width: 1.75; rx: 10; }
+      #fig_publication_roadmap-root .node-accent { fill: #fff6f3; stroke: #bf4520; stroke-width: 2.25; rx: 10; }
+      #fig_publication_roadmap-root .node-blue { fill: #f2f6fc; stroke: #2e5aa8; stroke-width: 2.25; rx: 10; }
+      #fig_publication_roadmap-root .node-green { fill: #f1f9f6; stroke: #2a7b66; stroke-width: 2.0; rx: 10; }
+      #fig_publication_roadmap-root .node-title { font-size: 14px; font-weight: 700; fill: #1f2433; }
+      #fig_publication_roadmap-root .node-title-accent { font-size: 14px; font-weight: 700; fill: #9c3414; }
+      #fig_publication_roadmap-root .node-title-blue { font-size: 14px; font-weight: 700; fill: #204585; }
+      #fig_publication_roadmap-root .node-title-green { font-size: 14px; font-weight: 700; fill: #1e5c4c; }
+      #fig_publication_roadmap-root .node-line { font-size: 11.5px; font-weight: 400; fill: #475569; }
+      #fig_publication_roadmap-root .node-mono { font-size: 11px; font-weight: 500; fill: #334155; font-family: "Consolas", "Courier New", monospace; }
+      #fig_publication_roadmap-root .conn { fill: none; stroke: #475569; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+      #fig_publication_roadmap-root .conn-accent { fill: none; stroke: #bf4520; stroke-width: 2.0; stroke-linecap: round; stroke-linejoin: round; }
+      #fig_publication_roadmap-root .conn-blue { fill: none; stroke: #2e5aa8; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; }
+      #fig_publication_roadmap-root .lbl-mask { fill: #ffffff; }
+      #fig_publication_roadmap-root .lbl-mask-zone1 { fill: #f4f6f9; }
+      #fig_publication_roadmap-root .lbl-mask-zone2 { fill: #fafbfc; }
+      #fig_publication_roadmap-root .lbl-mask-zone3 { fill: #f4f6f9; }
+      #fig_publication_roadmap-root .lbl-txt { font-size: 11px; font-weight: 600; fill: #334155; text-anchor: middle; }
+      #fig_publication_roadmap-root .lbl-txt-accent { font-size: 11px; font-weight: 700; fill: #9c3414; text-anchor: middle; }
+      #fig_publication_roadmap-root .legend-txt { font-size: 11.5px; font-weight: 500; fill: #4f5d75; }</style>
+    <marker id="fig_publication_roadmap-rarr-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 2 L 9 5 L 1 8 z" fill="#475569"/>
+    </marker>
+    <marker id="fig_publication_roadmap-rarr-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 2 L 9 5 L 1 8 z" fill="#bf4520"/>
+    </marker>
+    <marker id="fig_publication_roadmap-rarr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 2 L 9 5 L 1 8 z" fill="#2e5aa8"/>
+    </marker>
+  </defs>
+
+  <!-- 1. Background & Header -->
+  <rect class="bg-canvas" x="0" y="0" width="1246" height="430"/>
+  <text class="title-main" x="32" y="38">HeteroComp-FL — Gated Roadmap from Dec 16 Sync to IEEE IoT-J Submission</text>
+  <text class="title-sub" x="32" y="58">Strict Validation-before-Test discipline: lock {sp_1b, sp_2b, sp_4b} &amp; SHA-256 config hash before any 5-seed Test sweep</text>
+
+  <!-- 2. Zone Track -->
+  <rect class="zone" x="20" y="76" width="1206" height="292" rx="12"/>
+  <text class="eyebrow" x="36" y="98">Execution Gates &amp; Deliverables</text>
+
+  <!-- 3. Connectors (orthogonal straight links with 62px gaps) -->
+  <path class="conn-accent" d="M 220 228 L 280 228" marker-end="url(#fig_publication_roadmap-rarr-accent)"/>
+  <path class="conn" d="M 468 228 L 528 228" marker-end="url(#fig_publication_roadmap-rarr-slate)"/>
+  <path class="conn" d="M 716 228 L 776 228" marker-end="url(#fig_publication_roadmap-rarr-slate)"/>
+  <path class="conn-blue" d="M 964 228 L 1024 228" marker-end="url(#fig_publication_roadmap-rarr-blue)"/>
+
+  <!-- 4. Connector Label Masks (<=48px wide inside 62px gaps, 7px margin from nodes) -->
+  <rect class="lbl-mask-zone1" x="227" y="206" width="48" height="12"/>
+  <text class="lbl-txt-accent" x="251" y="216">Gate 1</text>
+
+  <rect class="lbl-mask-zone1" x="475" y="206" width="48" height="12"/>
+  <text class="lbl-txt" x="499" y="216">Freeze</text>
+
+  <rect class="lbl-mask-zone1" x="723" y="206" width="48" height="12"/>
+  <text class="lbl-txt" x="747" y="216">Verify</text>
+
+  <rect class="lbl-mask-zone1" x="971" y="206" width="48" height="12"/>
+  <text class="lbl-txt" x="995" y="216">Draft</text>
+
+  <!-- 5. Stage Nodes (186 x 220 each) -->
+  <!-- Stage 0: Done -->
+  <rect class="node-green" x="34" y="118" width="186" height="220"/>
+  <text class="node-title-green" x="48" y="144">Stage 0: Verified Base</text>
+  <text class="node-line" x="48" y="170">WISDM-W (20Hz, 8ch): 0.75</text>
+  <text class="node-line" x="48" y="190">Edge-IIoTset F5 leak killed</text>
+  <text class="node-line" x="48" y="210">333,473 exact dupes cut</text>
+  <text class="node-line" x="48" y="230">Golomb-Rice + Dual-Init 2b</text>
+  <text class="node-line" x="48" y="250">Bake-Off v2: 35/35 @ 0% miss</text>
+  <text class="node-line" x="48" y="270">lam10 beats topk2 6/6 (-37.8%)</text>
+  <text class="node-mono" x="48" y="318">STATUS: DONE &amp; ARCHIVED</text>
+
+  <!-- Stage 1: Current Gate (Coral Focal #1) -->
+  <rect class="node-accent" x="282" y="118" width="186" height="220"/>
+  <text class="node-title-accent" x="296" y="144">Stage 1: Dec 16 Sign-Off</text>
+  <text class="node-line" x="296" y="170">Drop sp_8b -&gt; {1b, 2b, 4b}</text>
+  <text class="node-line" x="296" y="190">15m UCI-HAR Track B check</text>
+  <text class="node-line" x="296" y="210">200r horizon + lazy k_cap</text>
+  <text class="node-line" x="296" y="230">0.85 CSI backoff validation</text>
+  <text class="node-line" x="296" y="250">Lock SHA-256 config hash</text>
+  <text class="node-line" x="296" y="270">Lock author order &amp; owners</text>
+  <text class="node-mono" x="296" y="318">GATE: VALIDATION ONLY</text>
+
+  <!-- Stage 2: 5-Seed Sweeps -->
+  <rect class="node-box" x="530" y="118" width="186" height="220"/>
+  <text class="node-title" x="544" y="144">Stage 2: 5-Seed Sweeps</text>
+  <text class="node-line" x="544" y="170">Seeds {13, 29, 47, 71, 101}</text>
+  <text class="node-line" x="544" y="190">Track A + Track B (0.1, 0.5)</text>
+  <text class="node-line" x="544" y="210">3 clean IoT datasets</text>
+  <text class="node-line" x="544" y="230">rc-non-iid swap control</text>
+  <text class="node-line" x="544" y="250">4 core ablations + dropouts</text>
+  <text class="node-line" x="544" y="270">Report censored b2t IQR</text>
+  <text class="node-mono" x="544" y="318">RUNS ON: KAGGLE T4 x2</text>
+
+  <!-- Stage 3: Edge HW & Theory -->
+  <rect class="node-box" x="778" y="118" width="186" height="220"/>
+  <text class="node-title" x="792" y="144">Stage 3: Edge &amp; Theory</text>
+  <text class="node-line" x="792" y="170">Real Pi Zero 2 W training</text>
+  <text class="node-line" x="792" y="190">ARM Golomb + 2b latency</text>
+  <text class="node-line" x="792" y="210">Peak RSS &amp; local overhead</text>
+  <text class="node-line" x="792" y="230">Prop. 1: Dual-Init 2b proof</text>
+  <text class="node-line" x="792" y="250">Cite Fed-EF partial-part.</text>
+  <text class="node-line" x="792" y="270">All figs &amp; tables audited</text>
+  <text class="node-mono" x="792" y="318">AUDIT: 0 UNVERIFIED NUMS</text>
+
+  <!-- Stage 4: Submit (Blue Focal #2) -->
+  <rect class="node-blue" x="1026" y="118" width="186" height="220"/>
+  <text class="node-title-blue" x="1040" y="144">Stage 4: IEEE IoT-J</text>
+  <text class="node-line" x="1040" y="170">Single-blind &lt;= 8 pages</text>
+  <text class="node-line" x="1040" y="190">Traditional ($0 APC route)</text>
+  <text class="node-line" x="1040" y="210">$175/page overlength &gt;8 pp</text>
+  <text class="node-line" x="1040" y="230">4 verified ORCIDs &amp; BIT</text>
+  <text class="node-line" x="1040" y="250">28-30 verified BibTeX refs</text>
+  <text class="node-line" x="1040" y="270">Backup: Ad Hoc Networks</text>
+  <text class="node-mono" x="1040" y="318">TARGET: PAPER + CODE</text>
+
+  <!-- 6. Bottom Legend -->
+  <rect class="node-green" x="32" y="388" width="14" height="14" rx="3"/>
+  <text class="legend-txt" x="54" y="400">Completed &amp; Verified</text>
+  <rect class="node-accent" x="236" y="388" width="14" height="14" rx="3"/>
+  <text class="legend-txt" x="258" y="400">Current Decision Gate (Dec 16)</text>
+  <rect class="node-box" x="498" y="388" width="14" height="14" rx="3"/>
+  <text class="legend-txt" x="520" y="400">Locked Execution Phase</text>
+  <rect class="node-blue" x="720" y="388" width="14" height="14" rx="3"/>
+  <text class="legend-txt" x="742" y="400">Target Venue Submission (IEEE IoT-J)</text>
+</svg>

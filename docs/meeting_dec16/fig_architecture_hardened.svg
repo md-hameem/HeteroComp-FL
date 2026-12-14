@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 600" role="img" aria-labelledby="arch-title arch-desc" id="fig_architecture_hardened-root">
+  <title id="arch-title">HeteroComp-FL Hardened Deadline-Constrained Architecture</title>
+  <desc id="arch-desc">End-to-end IoT federated learning pipeline showing three hardware tiers, 0.85 CSI backoff budget B_max, Golomb-Rice plus bitmask wire coding, online mixed-precision rate-distortion selector, runtime delta_min check, and Fed-EF server aggregation.</desc>
+  <defs>
+      <style>@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500;600&amp;family=Noto+Serif:ital@0;1&amp;family=Noto+Sans+KR:wght@400;500;600&amp;family=Noto+Serif+KR:wght@400&amp;family=Noto+Sans+TC:wght@400;500;600&amp;family=Noto+Serif+TC:wght@400&amp;display=swap');
+      #fig_architecture_hardened-root { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #2d3142; }
+      #fig_architecture_hardened-root .bg-canvas { fill: #ffffff; }
+      #fig_architecture_hardened-root .zone { fill: #f4f6f9; stroke: #cbd5e1; stroke-width: 1.5; rx: 12; }
+      #fig_architecture_hardened-root .zone-center { fill: #fafbfc; stroke: #cbd5e1; stroke-width: 1.5; rx: 12; }
+      #fig_architecture_hardened-root .title-main { font-size: 20px; font-weight: 700; fill: #1f2433; }
+      #fig_architecture_hardened-root .title-sub { font-size: 13px; font-weight: 400; fill: #4f5d75; }
+      #fig_architecture_hardened-root .node-box { fill: #ffffff; stroke: #94a3b8; stroke-width: 1.75; rx: 10; }
+      #fig_architecture_hardened-root .node-accent { fill: #fff6f3; stroke: #bf4520; stroke-width: 2.25; rx: 10; }
+      #fig_architecture_hardened-root .node-blue { fill: #f2f6fc; stroke: #2e5aa8; stroke-width: 2.25; rx: 10; }
+      #fig_architecture_hardened-root .node-green { fill: #f1f9f6; stroke: #2a7b66; stroke-width: 2.0; rx: 10; }
+      #fig_architecture_hardened-root .node-title { font-size: 14px; font-weight: 700; fill: #1f2433; }
+      #fig_architecture_hardened-root .node-title-accent { font-size: 14px; font-weight: 700; fill: #9c3414; }
+      #fig_architecture_hardened-root .node-title-blue { font-size: 14px; font-weight: 700; fill: #204585; }
+      #fig_architecture_hardened-root .node-title-green { font-size: 14px; font-weight: 700; fill: #1e5c4c; }
+      #fig_architecture_hardened-root .node-line { font-size: 11.5px; font-weight: 400; fill: #475569; }
+      #fig_architecture_hardened-root .node-mono { font-size: 11px; font-weight: 500; fill: #334155; font-family: "Consolas", "Courier New", monospace; }
+      #fig_architecture_hardened-root .conn { fill: none; stroke: #475569; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+      #fig_architecture_hardened-root .conn-accent { fill: none; stroke: #bf4520; stroke-width: 2.0; stroke-linecap: round; stroke-linejoin: round; }
+      #fig_architecture_hardened-root .conn-blue { fill: none; stroke: #2e5aa8; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; }
+      #fig_architecture_hardened-root .lbl-mask { fill: #ffffff; }
+      #fig_architecture_hardened-root .lbl-mask-zone1 { fill: #f4f6f9; }
+      #fig_architecture_hardened-root .lbl-mask-zone2 { fill: #fafbfc; }
+      #fig_architecture_hardened-root .lbl-mask-zone3 { fill: #f4f6f9; }
+      #fig_architecture_hardened-root .lbl-txt { font-size: 11px; font-weight: 600; fill: #334155; text-anchor: middle; }
+      #fig_architecture_hardened-root .lbl-txt-accent { font-size: 11px; font-weight: 700; fill: #9c3414; text-anchor: middle; }
+      #fig_architecture_hardened-root .legend-txt { font-size: 11.5px; font-weight: 500; fill: #4f5d75; }</style>
+    <marker id="fig_architecture_hardened-arr-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 2 L 9 5 L 1 8 z" fill="#475569"/>
+    </marker>
+    <marker id="fig_architecture_hardened-arr-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 2 L 9 5 L 1 8 z" fill="#bf4520"/>
+    </marker>
+    <marker id="fig_architecture_hardened-arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 2 L 9 5 L 1 8 z" fill="#2e5aa8"/>
+    </marker>
+  </defs>
+
+  <!-- 1. Background & Title -->
+  <rect class="bg-canvas" x="0" y="0" width="1120" height="600"/>
+  <text class="title-main" x="28" y="36">HeteroComp-FL — Hardened Deadline-Constrained Compression Pipeline</text>
+  <text class="title-sub" x="28" y="56">Online Mixed-Precision Rate-Distortion Selection with Lossless Golomb-Rice Wire Coding and Contractive Error Feedback</text>
+
+  <!-- 2. Zones -->
+  <rect class="zone" x="24" y="76" width="234" height="464" rx="12"/>
+  <text class="eyebrow" x="38" y="98">1. IoT Client &amp; Link</text>
+
+  <rect class="zone-center" x="278" y="76" width="560" height="464" rx="12"/>
+  <text class="eyebrow" x="294" y="98">2. On-Device Controller &amp; Contractive EF</text>
+
+  <rect class="zone" x="858" y="76" width="238" height="464" rx="12"/>
+  <text class="eyebrow" x="874" y="98">3. Federated Server</text>
+
+  <!-- 3. Connectors (orthogonal only, no stacked trunks, >=12px clear of corners) -->
+  <!-- C1: Tier mix -> Fading + CSI -->
+  <path class="conn" d="M 141 214 L 141 258" marker-end="url(#fig_architecture_hardened-arr-slate)"/>
+  <!-- C2: Fading + CSI -> RD Selector -->
+  <path class="conn-accent" d="M 238 300 L 260 300 Q 268 300 268 292 L 268 178 Q 268 170 276 170 L 302 170" marker-end="url(#fig_architecture_hardened-arr-accent)"/>
+  <!-- C3: Local SGD -> RD Selector -->
+  <path class="conn" d="M 238 450 L 280 450 Q 288 450 288 442 L 288 214 Q 288 206 296 206 L 302 206" marker-end="url(#fig_architecture_hardened-arr-slate)"/>
+  <!-- C4: RD Selector -> Golomb-Rice -->
+  <path class="conn-accent" d="M 540 192 L 584 192" marker-end="url(#fig_architecture_hardened-arr-accent)"/>
+  <!-- C5: Golomb-Rice -> Server Aggregator -->
+  <path class="conn-blue" d="M 822 192 L 878 192" marker-end="url(#fig_architecture_hardened-arr-blue)"/>
+  <!-- C6: RD Selector -> Delta_min Check -->
+  <path class="conn" d="M 421 262 L 421 348" marker-end="url(#fig_architecture_hardened-arr-slate)"/>
+  <!-- C7: Delta_min Check -> Error Buffer -->
+  <path class="conn" d="M 540 412 L 584 412" marker-end="url(#fig_architecture_hardened-arr-slate)"/>
+  <!-- C8: Error Buffer -> Local SGD (next round) -->
+  <path class="conn" d="M 703 476 L 703 514 Q 703 522 695 522 L 149 522 Q 141 522 141 514 L 141 500" marker-end="url(#fig_architecture_hardened-arr-slate)"/>
+  <!-- C9: Server Aggregator -> Validation & Telemetry -->
+  <path class="conn-blue" d="M 977 288 L 977 348" marker-end="url(#fig_architecture_hardened-arr-blue)"/>
+
+  <!-- 4. Connector Label Masks (height 12px, width 40-100px, painted BEFORE nodes) -->
+  <rect class="lbl-mask-zone1" x="115" y="230" width="52" height="12"/>
+  <text class="lbl-txt" x="141" y="240">T_max</text>
+
+  <rect class="lbl-mask" x="242" y="226" width="44" height="12"/>
+  <text class="lbl-txt-accent" x="264" y="236">B_max</text>
+
+  <rect class="lbl-mask-zone2" x="272" y="324" width="38" height="12"/>
+  <text class="lbl-txt" x="291" y="334">r_i^t</text>
+
+  <rect class="lbl-mask-zone2" x="542" y="170" width="40" height="12"/>
+  <text class="lbl-txt-accent" x="562" y="180">(k, b)</text>
+
+  <rect class="lbl-mask" x="825" y="170" width="50" height="12"/>
+  <text class="lbl-txt" x="850" y="180">Wire bits</text>
+
+  <rect class="lbl-mask-zone2" x="386" y="298" width="70" height="12"/>
+  <text class="lbl-txt" x="421" y="308">g_hat(k,b)</text>
+
+  <rect class="lbl-mask-zone2" x="542" y="390" width="40" height="12"/>
+  <text class="lbl-txt" x="562" y="400">r-g_hat</text>
+
+  <rect class="lbl-mask-zone2" x="372" y="516" width="110" height="12"/>
+  <text class="lbl-txt" x="427" y="526">e_i^t to round t+1</text>
+
+  <rect class="lbl-mask-zone3" x="935" y="312" width="84" height="12"/>
+  <text class="lbl-txt" x="977" y="322">w_global + logs</text>
+
+  <!-- 5. Nodes -->
+  <!-- Node 1: IoT Tiers -->
+  <rect class="node-box" x="44" y="118" width="194" height="96"/>
+  <text class="node-title" x="58" y="140">3 IoT Tiers (60/30/10%)</text>
+  <text class="node-line" x="58" y="160">T1: ESP32-S3 (0.5W, 1.5s)</text>
+  <text class="node-line" x="58" y="178">T2: Pi Zero 2 W (1.2W, 2.0s)</text>
+  <text class="node-line" x="58" y="196">T3: Jetson Gateway (8W, 2.0s)</text>
+
+  <!-- Node 2: CSI Backoff Budget -->
+  <rect class="node-box" x="44" y="258" width="194" height="98"/>
+  <text class="node-title" x="58" y="280">Wireless + 0.85 Backoff</text>
+  <text class="node-line" x="58" y="300">NB-IoT / LTE-M / HaLow fading</text>
+  <text class="node-mono" x="58" y="318">r_safe = 0.85 * rate_est</text>
+  <text class="node-mono" x="58" y="336">B_max = r_safe*(T-Tacc)-H</text>
+
+  <!-- Node 3: Local SGD + Residual -->
+  <rect class="node-box" x="44" y="402" width="194" height="98"/>
+  <text class="node-title" x="58" y="424">Local SGD &amp; Residual</text>
+  <text class="node-line" x="58" y="444">S=15 steps, batch 32, Non-IID</text>
+  <text class="node-mono" x="58" y="462">r_i^t = clip99.9(g_i + e_i)</text>
+  <text class="node-line" x="58" y="480">No active norm cap (verified)</text>
+
+  <!-- Node 4: Online RD Selector (Coral Accent Focal #1) -->
+  <rect class="node-accent" x="302" y="118" width="238" height="144"/>
+  <text class="node-title-accent" x="318" y="140">Online RD Selector</text>
+  <text class="node-mono" x="318" y="162">min D(k,b) + lam * bits/(32d)</text>
+  <text class="node-line" x="318" y="182">Menu: {sp_1b, sp_2b, sp_4b} U dense</text>
+  <text class="node-line" x="318" y="202">Dual-Init 1-step 2-bit (Prop. 1)</text>
+  <text class="node-line" x="318" y="222">k_cap(b) fallback -&gt; 0.00% miss</text>
+  <text class="node-line" x="318" y="242">Drop sp_8b to prevent Track B stall</text>
+
+  <!-- Node 5: Golomb-Rice + Bitmask Wire Codec -->
+  <rect class="node-box" x="584" y="118" width="238" height="144"/>
+  <text class="node-title" x="600" y="140">Golomb-Rice + Bitmask</text>
+  <text class="node-mono" x="600" y="162">idx = min(golomb_bits, d)</text>
+  <text class="node-mono" x="600" y="182">m = 2^floor(log2(0.69*d/k))</text>
+  <text class="node-line" x="600" y="202">Header 448b (+32b for Dual-Init)</text>
+  <text class="node-line" x="600" y="222">Same lossless codec for baselines</text>
+  <text class="node-line" x="600" y="242">All bytes packed exact to wire bits</text>
+
+  <!-- Node 6: Runtime Delta_min Check -->
+  <rect class="node-box" x="302" y="348" width="238" height="128"/>
+  <text class="node-title" x="318" y="370">Runtime Contraction Gate</text>
+  <text class="node-mono" x="318" y="392">Verify rel_err &lt;= 1 - 0.05</text>
+  <text class="node-line" x="318" y="412">Pass: upload quantized payload</text>
+  <text class="node-line" x="318" y="432">Fail: 385b no_update + 0.9*e_i</text>
+  <text class="node-line" x="318" y="452">Observed min_delta: 0.064 - 0.209</text>
+
+  <!-- Node 7: Local Error Buffer -->
+  <rect class="node-box" x="584" y="348" width="238" height="128"/>
+  <text class="node-title" x="600" y="370">Error Buffer &amp; Outcomes</text>
+  <text class="node-mono" x="600" y="392">e_i^t = r_i^t - g_hat_i(k,b)</text>
+  <text class="node-line" x="600" y="412">TX Energy (J) logged as outcome</text>
+  <text class="node-line" x="600" y="432">(Energy-Bind = 0.0% per audit F3)</text>
+  <text class="node-line" x="600" y="452">-18.3% to -36.7% energy vs topk2</text>
+
+  <!-- Node 8: Server Aggregator (Blue Accent Focal #2) -->
+  <rect class="node-blue" x="878" y="136" width="198" height="152"/>
+  <text class="node-title-blue" x="894" y="160">Fed-EF Aggregator</text>
+  <text class="node-line" x="894" y="182">Lossless Golomb + 2b decode</text>
+  <text class="node-line" x="894" y="202">Active-set unbiased update</text>
+  <text class="node-line" x="894" y="222">Partial participation:</text>
+  <text class="node-line" x="894" y="240">cite Fed-EF convergence</text>
+  <text class="node-line" x="894" y="260">Server solver required: None</text>
+
+  <!-- Node 9: Eval & Telemetry -->
+  <rect class="node-box" x="878" y="348" width="198" height="128"/>
+  <text class="node-title" x="894" y="370">Telemetry &amp; Targets</text>
+  <text class="node-line" x="894" y="392">Val EMA anchor via fedavg_ref</text>
+  <text class="node-line" x="894" y="412">Primary: bytes_to_target (KB)</text>
+  <text class="node-line" x="894" y="432">Co-primary: Miss % (0.00%)</text>
+  <text class="node-line" x="894" y="452">Logs arm share + min_delta</text>
+
+  <!-- 6. Bottom Legend -->
+  <rect class="node-accent" x="28" y="558" width="14" height="14" rx="3"/>
+  <text class="legend-txt" x="50" y="570">Focal: Online RD Selector</text>
+  <rect class="node-blue" x="242" y="558" width="14" height="14" rx="3"/>
+  <text class="legend-txt" x="264" y="570">Server: Fed-EF Unbiased Aggregation</text>
+  <rect class="node-box" x="546" y="558" width="14" height="14" rx="3"/>
+  <text class="legend-txt" x="568" y="570">Deterministic Client Subsystem / Contract</text>
+  <text class="legend-txt" x="860" y="570">Scope: Deadline-Constrained Non-IID IoT</text>
+</svg>
