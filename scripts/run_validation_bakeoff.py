@@ -305,11 +305,11 @@ def _eval_run_against_tau(run_dir: Path, tau: float | None) -> dict[str, Any] | 
             consecutive_required=2,
         )
     else:
-        censor = {"reached_target": False, "bytes_to_target": None, "rounds_to_target": None}
+        censor = {"reached_target": False, "bytes_to_target": None, "round_to_target": None}
     total_kb = float(s["total_sim_bytes"]) / 1024.0
     if censor["reached_target"] and censor["bytes_to_target"] is not None:
         b2t_str = f"{float(censor['bytes_to_target']) / 1024.0:.1f}"
-        r2t_str = f"{int(censor['rounds_to_target'])}"
+        r2t_str = f"{int(censor['round_to_target'])}"
     else:
         b2t_str = f">{total_kb:.1f} (NR)"
         r2t_str = "NR"

@@ -39,6 +39,10 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 from run_kaggle_sweep import run_sweep  # noqa: E402
+from run_validation_bakeoff import (  # noqa: E402
+    BakeoffSpec,
+    generate_bakeoff_report,
+)
 
 
 def _make_synthetic_bundle(name: str = "uci_har") -> DatasetBundle:
@@ -349,6 +353,81 @@ class TestFLRunnerAndLoadersE2E(unittest.TestCase):
                 self.assertIn("arm_dense_1b_pct", s)
                 if method == "unified_rd_controller" and s["min_realized_delta"] is not None:
                     self.assertGreaterEqual(s["min_realized_delta"], 0.05)
+
+            # Verify generate_bakeoff_report works end-to-end on reached & uncensored runs
+            cfg["paths"]["run_root"] = tmp
+            ref_dir = BakeoffSpec(
+                label="fedavg_ref",
+                method="fedavg_ref",
+                lambda_rd=0.0,
+                track="track_a",
+                dataset="uci_har",
+                seed=13,
+                radio_speed="100kbps_tight",
+                subdir="main",
+            ).run_dir(Path(tmp))
+            run_fl_experiment(
+                cfg=cfg,
+                bundle=bundle,
+                track="track_a",
+                method="fedavg_ref",
+                seed=13,
+                run_dir=ref_dir,
+                radio_speed="100kbps_tight",
+                skip_test_eval=True,
+            )
+            rd2_dir = BakeoffSpec(
+                label="unified_rd_lam2",
+                method="unified_rd_controller",
+                lambda_rd=2.0,
+                track="track_a",
+                dataset="uci_har",
+                seed=13,
+                radio_speed="100kbps_tight",
+                subdir="main",
+            ).run_dir(Path(tmp))
+            run_fl_experiment(
+                cfg=cfg,
+                bundle=bundle,
+                track="track_a",
+                method="unified_rd_controller",
+                seed=13,
+                run_dir=rd2_dir,
+                radio_speed="100kbps_tight",
+                lambda_rd=2.0,
+                skip_test_eval=True,
+            )
+            csi_dir = BakeoffSpec(
+                label="unified_rd_lam2_csi15",
+                method="unified_rd_controller",
+                lambda_rd=2.0,
+                rate_est_error_frac=0.15,
+                track="track_a",
+                dataset="uci_har",
+                seed=13,
+                radio_speed="100kbps_tight",
+                subdir="csi_noise_15pct",
+            ).run_dir(Path(tmp))
+            run_fl_experiment(
+                cfg=cfg,
+                bundle=bundle,
+                track="track_a",
+                method="unified_rd_controller",
+                seed=13,
+                run_dir=csi_dir,
+                radio_speed="100kbps_tight",
+                lambda_rd=2.0,
+                rate_est_error_frac=0.15,
+                skip_test_eval=True,
+            )
+            out_md = Path(tmp) / "bakeoff_v1_report.md"
+            md_text = generate_bakeoff_report(
+                cfg=cfg, seed=13, radio_speed="100kbps_tight", report_path=out_md
+            )
+            self.assertTrue(out_md.is_file())
+            self.assertIn("Part 2B", md_text)
+            self.assertIn("unified_rd_lam2", md_text)
+            self.assertNotIn("test_score", md_text.lower())
 
 
 if __name__ == "__main__":
