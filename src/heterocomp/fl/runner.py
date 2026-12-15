@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import copy
+import dataclasses
 import json
+import os
 import statistics
 import time
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +31,7 @@ from heterocomp.data.loaders import DatasetBundle, build_track_clients
 from heterocomp.eval.metrics import evaluate_target_censoring, update_ema
 from heterocomp.fl.server import aggregate_active_updates
 from heterocomp.models import build_model
+from heterocomp.repro import RunRngs, git_commit, protocol_sha256, stable_sha256
 from heterocomp.systems.budget import compute_channel_bit_bounds, compute_max_payload_bits
 from heterocomp.systems.hardware import compute_local_compute_time_s, load_hardware_tiers
 from heterocomp.systems.radio import sample_rayleigh_rate_bps
@@ -58,6 +62,47 @@ def _assign_client_tiers(
     ]
     chosen = rng.choice(names, size=num_clients, p=probs)
     return [tiers[str(name)] for name in chosen]
+
+
+def _true_channel_check(
+    wire_bits: int,
+    rate_bps: float,
+    access_delay_s: float,
+    deadline_s: float,
+    tier: HardwareTier,
+    sim_comp_s: float,
+) -> NoUpdateReason | None:
+    """Physical check of one upload against the TRUE channel; None means it arrives in time.
+
+    Shared by every method branch so that deadline/energy failures are judged identically.
+    """
+    tx_s = wire_bits / rate_bps + access_delay_s
+    energy_j = tier.active_power_w * (sim_comp_s + wire_bits / rate_bps)
+    if tx_s > deadline_s:
+        return NoUpdateReason.DEADLINE_EXCEEDED
+    if energy_j > tier.max_energy_j:
+        return NoUpdateReason.ENERGY_EXCEEDED
+    return None
+
+
+def _next_baseline_residual(
+    r_vec: torch.Tensor,
+    q_vec: torch.Tensor,
+    old_residual: torch.Tensor,
+    sent: bool,
+    update_ef: bool,
+    staleness_decay: float,
+) -> torch.Tensor:
+    """Error-feedback residual after one client-round of a legacy baseline.
+
+    Same no-update rule as the bake-off and controller paths: only a delivered update moves
+    ``q`` out of the residual; on a miss the round's delta is dropped and the old residual decays.
+    """
+    if not update_ef:
+        return torch.zeros_like(r_vec)
+    if sent:
+        return r_vec - q_vec
+    return staleness_decay * old_residual
 
 
 def _evaluate_model(
@@ -160,12 +205,25 @@ def run_fl_experiment(
     skip_test_eval: bool = False,
 ) -> dict[str, Any]:
     """Execute one complete FL run and write all required artifacts."""
+    if bool(cfg.get("project", {}).get("deterministic", False)):
+        # Honour `project.deterministic: true`; warn_only keeps unsupported CUDA ops running.
+        os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
+        torch.use_deterministic_algorithms(True, warn_only=True)
+        torch.backends.cudnn.benchmark = False
+        torch.backends.cudnn.deterministic = True
     torch.manual_seed(seed)
-    rng = np.random.default_rng(seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
     fed_cfg = cfg["federated"]
     comp_cfg = cfg["compression"]
+    rng_mode = str(fed_cfg.get("rng_streams", "split"))
+    unified_cfg = comp_cfg.get("unified", {}) or {}
+    unified_sparse_bits = tuple(int(b) for b in unified_cfg.get("sparse_bits", (1, 2, 4, 8)))
+    unified_sparse_ratios = tuple(
+        float(r) for r in unified_cfg.get("sparse_ratios", (0.02, 0.05, 0.10, 0.25))
+    )
+    capped_ratio_cfg = (comp_cfg.get("capped_ratios", {}) or {}).get(method)
+    capped_ratio = None if capped_ratio_cfg is None else float(capped_ratio_cfg)
     resolved_lr = (
         float(lr)
         if lr is not None
@@ -176,22 +234,33 @@ def run_fl_experiment(
     else:
         resolved_lambda = 0.0 if lambda_rd is None else float(lambda_rd)
 
+    run_settings = {
+        "track": track,
+        "dataset": bundle.name,
+        "method": method,
+        "seed": seed,
+        "alpha": alpha,
+        "radio_speed": radio_speed,
+        "lr": resolved_lr,
+        "lambda_rd": resolved_lambda,
+        "rate_est_error_frac": rate_est_error_frac,
+        "csi_backoff_factor": csi_backoff_factor,
+        "rng_streams": rng_mode,
+    }
+    fingerprints = {
+        "protocol_sha256": protocol_sha256(cfg),
+        "run_config_sha256": stable_sha256({"protocol": protocol_sha256(cfg), **run_settings}),
+        "git_commit": git_commit(),
+    }
+
     run_dir.mkdir(parents=True, exist_ok=True)
     with (run_dir / "config_resolved.yaml").open("w", encoding="utf-8") as fh:
         yaml.safe_dump(
             {
-                "track": track,
-                "dataset": bundle.name,
-                "method": method,
-                "seed": seed,
-                "alpha": alpha,
-                "radio_speed": radio_speed,
-                "lr": resolved_lr,
-                "lambda_rd": resolved_lambda,
-                "rate_est_error_frac": rate_est_error_frac,
-                "csi_backoff_factor": csi_backoff_factor,
+                **run_settings,
                 "skip_test_eval": skip_test_eval,
                 "device": str(device),
+                **fingerprints,
                 "cfg": cfg,
             },
             fh,
@@ -215,8 +284,9 @@ def run_fl_experiment(
     val_x_t = torch.from_numpy(bundle.val_x).to(device)
     test_x_t = None if skip_test_eval else torch.from_numpy(bundle.test_x).to(device)
 
+    rngs = RunRngs(seed, num_clients=num_clients, mode=rng_mode)
     tiers = load_hardware_tiers(cfg)
-    client_tiers = _assign_client_tiers(num_clients, tiers, cfg["tier_mixture"], rng)
+    client_tiers = _assign_client_tiers(num_clients, tiers, cfg["tier_mixture"], rngs.tiers)
     profile_key, median_bps = RADIO_SPEED_KEYS[radio_speed]
     access_delay_s = float(cfg["radio_profiles"][profile_key]["access_delay_s"])
 
@@ -274,6 +344,8 @@ def run_fl_experiment(
     guard_triggers = 0
     energy_binding_count = 0
     energy_drop_count = 0
+    no_update_reasons: Counter[str] = Counter()
+    staleness_decay = float(comp_cfg["residual_staleness_decay"])
     min_realized_delta: float | None = None
     bit_counts = {1: 0, 2: 0, 4: 0, 8: 0, 0: 0}
     arm_counts: dict[str, int] = {
@@ -298,7 +370,7 @@ def run_fl_experiment(
     ):
         for r_idx in range(1, server_rounds + 1):
             t_round0 = time.perf_counter()
-            selected = rng.choice(num_clients, size=k_per_round, replace=False)
+            selected = rngs.selection.choice(num_clients, size=k_per_round, replace=False)
 
             active_deltas: list[list[torch.Tensor]] = []
             active_counts: list[int] = []
@@ -311,9 +383,9 @@ def run_fl_experiment(
                 tier = client_tiers[cid]
                 deadline_s = float(cfg["deadlines"][tier.name][radio_speed])
                 sim_comp_s = compute_local_compute_time_s(local_steps, flops_per_step, tier)
-                rate_bps = sample_rayleigh_rate_bps(median_bps, rng)
+                rate_bps = sample_rayleigh_rate_bps(median_bps, rngs.channel)
                 if rate_est_error_frac > 0.0:
-                    est_noise = float(rng.uniform(-rate_est_error_frac, rate_est_error_frac))
+                    est_noise = float(rngs.csi.uniform(-rate_est_error_frac, rate_est_error_frac))
                     raw_est_bps = max(1e3, rate_bps * (1.0 + est_noise))
                 else:
                     raw_est_bps = rate_bps
@@ -347,7 +419,7 @@ def run_fl_experiment(
                     lr=resolved_lr,
                     momentum=local_momentum,
                     weight_decay=weight_decay,
-                    rng=rng,
+                    rng=rngs.batches(cid),
                     prox_mu=prox_mu,
                     scaffold_correction=scaffold_corr,
                 )
@@ -369,15 +441,12 @@ def run_fl_experiment(
                     valid_update = True
                     send_flat = delta_flat
                 elif method in ("fedavg", "fedprox", "scaffold"):
-                    tx_time_s = wire_bits / rate_bps + access_delay_s
-                    energy_j = tier.active_power_w * (sim_comp_s + wire_bits / rate_bps)
-                    if tx_time_s > deadline_s or energy_j > tier.max_energy_j:
+                    miss_reason = _true_channel_check(
+                        wire_bits, rate_bps, access_delay_s, deadline_s, tier, sim_comp_s
+                    )
+                    if miss_reason is not None:
                         valid_update = False
-                        reason_str = (
-                            NoUpdateReason.DEADLINE_EXCEEDED.value
-                            if tx_time_s > deadline_s
-                            else NoUpdateReason.ENERGY_EXCEEDED.value
-                        )
+                        reason_str = miss_reason.value
                         wire_bits = HEADER_BITS + 1
                     send_flat = delta_flat
                 elif method in BAKEOFF_METHODS:
@@ -397,7 +466,10 @@ def run_fl_experiment(
                         lambda_rd=resolved_lambda,
                         delta_min=float(comp_cfg["delta_min"]),
                         clipping_percentile=float(comp_cfg["clipping_percentile"]),
-                        staleness_decay=float(comp_cfg["residual_staleness_decay"]),
+                        staleness_decay=staleness_decay,
+                        sparse_bits=unified_sparse_bits,
+                        sparse_ratios=unified_sparse_ratios,
+                        capped_ratio=capped_ratio,
                     )
                     valid_update = res.valid_update
                     guard_triggered = res.guard_triggered
@@ -410,22 +482,21 @@ def run_fl_experiment(
                     host_topk_ms = res.host_topk_time_ms
                     reason_str = res.reason_code.value if res.reason_code else "ok"
                     # Physical check against TRUE channel rate (captures CSI estimation errors F11)
+                    miss_reason = (
+                        _true_channel_check(
+                            wire_bits, rate_bps, access_delay_s, deadline_s, tier, sim_comp_s
+                        )
+                        if valid_update
+                        else None
+                    )
                     if valid_update:
-                        true_tx_s = wire_bits / rate_bps + access_delay_s
-                        true_energy_j = tier.active_power_w * (sim_comp_s + wire_bits / rate_bps)
-                        if true_tx_s > deadline_s or true_energy_j > tier.max_energy_j:
+                        if miss_reason is not None:
                             valid_update = False
                             arm_name = "no_update"
                             realized_delta = None
-                            reason_str = (
-                                NoUpdateReason.ENERGY_EXCEEDED.value
-                                if true_energy_j > tier.max_energy_j and true_tx_s <= deadline_s
-                                else NoUpdateReason.DEADLINE_EXCEEDED.value
-                            )
+                            reason_str = miss_reason.value
                             wire_bits = HEADER_BITS + 1
-                            next_e = (
-                                float(comp_cfg["residual_staleness_decay"]) * cur_res
-                            )
+                            next_e = staleness_decay * cur_res
                             send_flat = torch.zeros_like(delta_flat)
                         else:
                             send_flat = (
@@ -447,6 +518,32 @@ def run_fl_experiment(
                     res, next_e = controller.compress(
                         delta_cpu, cur_res, b_max=b_max, infeasible_reason=infeasible_reason
                     )
+                    miss_reason = (
+                        _true_channel_check(
+                            res.wire_bits, rate_bps, access_delay_s, deadline_s, tier, sim_comp_s
+                        )
+                        if res.valid_update
+                        else None
+                    )
+                    if miss_reason is not None:
+                        # Planned against the ESTIMATED rate but too slow on the TRUE channel:
+                        # same no-update rule as the controller's own infeasible path.
+                        next_e = torch.from_numpy(
+                            controller._cap_residual_np(
+                                (staleness_decay * cur_res).numpy(), delta_cpu.numpy()
+                            )
+                        ).reshape_as(cur_res)
+                        res = dataclasses.replace(
+                            res,
+                            valid_update=False,
+                            k=0,
+                            bit_width=None,
+                            wire_bits=HEADER_BITS + 1,
+                            compressed_delta=None,
+                            reason_code=miss_reason,
+                            guard_triggered=False,
+                            alpha_guard=None,
+                        )
                     residuals_cpu[cid] = next_e if ef_enabled else torch.zeros_like(next_e)
                     valid_update = res.valid_update
                     guard_triggered = res.guard_triggered
@@ -622,16 +719,22 @@ def run_fl_experiment(
                             else total_wire_bits(used_k, 32, d_total)
                         )
 
-                    residuals_cpu[cid] = (r_vec - q_vec) if update_ef else torch.zeros_like(r_vec)
-                    tx_time_s = wire_bits / rate_bps + access_delay_s
-                    energy_j = tier.active_power_w * (sim_comp_s + wire_bits / rate_bps)
-                    if tx_time_s > deadline_s or energy_j > tier.max_energy_j:
+                    miss_reason = _true_channel_check(
+                        wire_bits, rate_bps, access_delay_s, deadline_s, tier, sim_comp_s
+                    )
+                    # Residual moves only AFTER the physical check: a missed upload must not
+                    # remove q from the client's error-feedback memory (it never reached the server).
+                    residuals_cpu[cid] = _next_baseline_residual(
+                        r_vec,
+                        q_vec,
+                        residuals_cpu[cid],
+                        sent=miss_reason is None,
+                        update_ef=update_ef,
+                        staleness_decay=staleness_decay,
+                    )
+                    if miss_reason is not None:
                         valid_update = False
-                        reason_str = (
-                            NoUpdateReason.DEADLINE_EXCEEDED.value
-                            if tx_time_s > deadline_s
-                            else NoUpdateReason.ENERGY_EXCEEDED.value
-                        )
+                        reason_str = miss_reason.value
                         wire_bits = HEADER_BITS + 1
                     send_flat = q_vec.to(device)
 
@@ -656,6 +759,7 @@ def run_fl_experiment(
                     )
                 if missed:
                     deadline_misses += 1
+                    no_update_reasons[reason_str] += 1
                     round_misses += 1
                     bit_counts[0] += 1
                     arm_counts["no_update"] += 1
@@ -695,6 +799,9 @@ def run_fl_experiment(
                             "sim_tx_bytes": sim_bytes,
                             "sim_deadline_miss": missed,
                             "energy_binding": true_energy_binding,
+                            "true_rate_bps": rate_bps,
+                            "est_rate_bps": est_rate_bps,
+                            "deadline_s": deadline_s,
                             "host_controller_time_ms": host_ctrl_ms,
                             "host_topk_time_ms": host_topk_ms,
                             "k": used_k,
@@ -783,7 +890,17 @@ def run_fl_experiment(
         "final_val_score": ema_history[-1] if ema_history else 0.0,
         "final_test_score": test_score,
         "total_sim_bytes": cum_bytes,
+        # Legacy name kept for existing reports: counts EVERY no-update (deadline, energy,
+        # contraction, zero residual). Use the explicit rates below in new tables.
         "deadline_miss_rate": deadline_misses / total_cnt,
+        "client_rounds": total_samples_seen,
+        "no_update_rate": deadline_misses / total_cnt,
+        "deadline_exceeded_rate": no_update_reasons[NoUpdateReason.DEADLINE_EXCEEDED.value]
+        / total_cnt,
+        "energy_exceeded_rate": no_update_reasons[NoUpdateReason.ENERGY_EXCEEDED.value] / total_cnt,
+        "no_update_reason_counts": dict(sorted(no_update_reasons.items())),
+        "rng_streams": rng_mode,
+        **fingerprints,
         "guard_trigger_rate": guard_triggers / total_cnt,
         "min_realized_delta": min_realized_delta,
         "energy_binding_pct": 100.0 * energy_binding_count / total_cnt,

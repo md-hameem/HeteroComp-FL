@@ -33,7 +33,12 @@ from heterocomp.eval.plotting import (  # noqa: E402
     summarize_runs,
 )
 from heterocomp.fl.runner import run_fl_experiment  # noqa: E402
-from heterocomp.runtime.kaggle import SweepJob, TimeBudgetGuard, is_run_complete, shard_jobs  # noqa: E402
+from heterocomp.runtime.kaggle import (  # noqa: E402
+    SweepJob,
+    TimeBudgetGuard,
+    is_run_complete,
+    shard_jobs,
+)
 from run_data_diagnostic import _inspect_and_load_edge_iiot, _run_edge_fl_eval  # noqa: E402
 from run_kaggle_sweep import make_fl_executor, run_sweep  # noqa: E402
 

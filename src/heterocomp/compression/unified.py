@@ -379,12 +379,22 @@ def compress_bakeoff_compressor(
     delta_min: float = 0.05,
     clipping_percentile: float = 99.9,
     staleness_decay: float = 0.9,
+    sparse_bits: Sequence[int] = (1, 2, 4, 8),
+    sparse_ratios: Sequence[float] = _BAKEOFF_SPARSE_RATIOS,
+    capped_ratio: float | None = None,
 ) -> tuple[CompressionResult, torch.Tensor]:
-    """Dispatch all 8 Golomb-Rice / Dual-Init bake-off compressors on a shared budget contract."""
+    """Dispatch all 8 Golomb-Rice / Dual-Init bake-off compressors on a shared budget contract.
+
+    ``sparse_bits`` / ``sparse_ratios`` set the UnifiedRD menu (config ``compression.unified``);
+    ``capped_ratio`` overrides the target k/d of ``stc_capped_gr`` (default 0.05) or
+    ``topk{2,4}_capped_gr`` (default 0.25), e.g. for an STC k-sweep (config ``compression.capped_ratios``).
+    """
     if method == "unified_rd_controller":
         ctrl = UnifiedRDController(
             lambda_rd=lambda_rd,
             delta_min=delta_min,
+            sparse_ratios=sparse_ratios,
+            sparse_bits=sparse_bits,
             clipping_percentile=clipping_percentile,
             staleness_decay=staleness_decay,
         )
@@ -486,6 +496,10 @@ def compress_bakeoff_compressor(
         else:
             b_val = 1
             ratio = 0.05
+        if capped_ratio is not None:
+            if not 0.0 < capped_ratio <= 1.0:
+                raise ValueError(f"capped_ratio must lie in (0, 1], got {capped_ratio}")
+            ratio = float(capped_ratio)
         extra_bits = 32 if b_val == 2 else 0
         k_target = max(1, min(d, int(ratio * d)))
         t_top0 = time.perf_counter()

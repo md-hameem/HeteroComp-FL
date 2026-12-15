@@ -112,6 +112,10 @@ federated:
   target_ema_rho: 0.7
   target_consecutive_evals: 2
   ref_window_rounds: 10
+  # split: independent RNG streams for tiers / selection / channel / CSI noise / per-client batches,
+  # so changing one factor (e.g. CSI noise) leaves all other draws identical at the same seed.
+  # legacy: one shared stream (reproduces runs made before 2026-12-15).
+  rng_streams: split
 
 compression:
   selection_mode: rate_distortion
@@ -131,6 +135,15 @@ compression:
   residual_staleness_decay: 0.9
   residual_norm_cap_multiplier: 5.0
   disable_error_feedback: false
+  # UnifiedRDController menu (bake-off path). Defaults equal the previous code constants.
+  unified:
+    sparse_bits: [1, 2, 4, 8]
+    sparse_ratios: [0.02, 0.05, 0.10, 0.25]
+  # Target k/d of the budget-capped Golomb-Rice baselines (previous code constants).
+  capped_ratios:
+    stc_capped_gr: 0.05
+    topk2_capped_gr: 0.25
+    topk4_capped_gr: 0.25
   index_encoding:
     mode: min_index_list_or_bitmask
   header_bytes: 48

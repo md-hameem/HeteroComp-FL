@@ -79,6 +79,21 @@ def validate_spec_v3(cfg: dict[str, Any]) -> None:
         raise ValueError(f"Spec v3.0 requires bit_set [2, 4, 8], got {comp.get('bit_set')!r}")
     if not (0.0 < float(comp.get("delta_min", 0.0)) < 1.0):
         raise ValueError("compression.delta_min must lie in (0, 1)")
+    unified = comp.get("unified", {}) or {}
+    sparse_bits = unified.get("sparse_bits", [1, 2, 4, 8])
+    if not sparse_bits or not set(sparse_bits) <= {1, 2, 4, 8}:
+        raise ValueError(
+            f"compression.unified.sparse_bits must be a non-empty subset of [1, 2, 4, 8], got {sparse_bits!r}"
+        )
+    ratios = list(unified.get("sparse_ratios", [0.02, 0.05, 0.10, 0.25])) + list(
+        (comp.get("capped_ratios", {}) or {}).values()
+    )
+    if any(not (0.0 < float(r) <= 1.0) for r in ratios):
+        raise ValueError(f"compression sparse/capped ratios must lie in (0, 1], got {ratios!r}")
+
+    rng_mode = cfg.get("federated", {}).get("rng_streams", "split")
+    if rng_mode not in ("split", "legacy"):
+        raise ValueError(f"federated.rng_streams must be 'split' or 'legacy', got {rng_mode!r}")
 
     logging_cfg = cfg.get("logging", {})
     if not logging_cfg.get("log_simulated_and_host_separately", False):
