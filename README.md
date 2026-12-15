@@ -3,8 +3,7 @@
 # HeteroComp-FL: Deadline-Constrained Mixed-Precision Golomb-Coded Compression for Non-IID Federated IoT
 
 [![CI](https://github.com/md-hameem/HeteroComp-FL/actions/workflows/ci.yml/badge.svg)](https://github.com/md-hameem/HeteroComp-FL/actions/workflows/ci.yml)
-[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg?logo=python&logoColor=white)](https://www.python.org/)
-[![Flower 1.45.0](https://img.shields.io/badge/Flower-1.45.0-blue.svg)](https://flower.ai/)
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg?logo=python&logoColor=white)](https://www.python.org/)
 [![PyTorch 2.2+](https://img.shields.io/badge/PyTorch-2.2%2B-EE4C2C.svg?logo=pytorch&logoColor=white)](https://pytorch.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Spec v3.0+ Hardened](https://img.shields.io/badge/Spec-v3.0%2B%20Hardened-blueviolet.svg)](configs/base.yaml)
@@ -12,7 +11,6 @@
 **Official reference implementation and reproducibility package for *HeteroComp-FL***  
 Mohammad Hamim, Nurul Hakim Asif, Bishal Poudel, Vaskar Biswas  
 *Target Venue: IEEE Internet of Things Journal (Single-Blind, Traditional \$0 APC Route, $\le 8$ Pages, \$175/page > 8 pp)*
-
 
 [Handbook](PROJECT_HANDBOOK.md) • [Overview](#overview) • [System Architecture](#system-architecture) • [Installation](#installation) • [Datasets](#datasets) • [Reproducibility](#reproducibility--artifact-mapping) • [Research Log](docs/RESEARCH_LOG.md) • [Citation](#citation)
 
@@ -29,7 +27,7 @@ Heterogeneous IoT deployments combine severely resource-constrained microcontrol
 1. **Deadline-Constrained Wire-Bit Feasibility ($B_i^{\max}$) with CSI Backoff:** Each client computes its exact payload bit budget from its estimated uplink throughput with a **`0.85` CSI safety backoff** (`F11`), access delay $T_i^{\text{access}}$, and hard uplink deadline $T_{\max}$ (`Energy-Bind = 0.0%` per Audit `F3`, so TX/active energy in Joules is reported strictly as a **measured secondary outcome**).
 2. **Lossless Golomb-Rice + Bitmask Parity & Online RD Selection:** Clients use exact lossless wire coding—$\min(\text{golomb\_bits}(\text{sorted\_idx}, d), d) + kb + H$ ($m = 2^{\lfloor \log_2(0.69 d / k) \rfloor}$)—across `{sp_1b, sp_2b, sp_4b}` $\cup$ `{dense_1b, dense_2b}` with **Dual-Init 1-step 2-bit calibration (Proposition 1)** and smooth `k_cap(b)` fade fallback (`0.00%` misses).
 3. **Runtime Contraction Guarantee & `Fed-EF` Aggregation:** No active residual norm cap is applied; instead, an explicit runtime check verifies minimum contraction $\delta_{\min} = 0.05$, emitting a 385-bit `no_update` signal with staleness decay ($\rho_{\text{stale}} = 0.9$) only when infeasible, with partial-participation convergence grounded directly in **`Fed-EF`**.
-4. **Physical Edge Verification (`F10`):** Tier 2 Raspberry Pi Zero 2 W end-to-end training and Golomb-Rice / Dual-Init 2-bit compression latency and peak RSS are profiled directly on hardware (`scripts/profile_sbc.py`).
+4. **Physical Edge Verification (`F10`):** Tier 2 Raspberry Pi Zero 2 W end-to-end training and Golomb-Rice / Dual-Init 2-bit compression latency and peak RSS are profiled directly on hardware (`scripts/profile_sbc.py`). All FL simulation experiments execute in native PyTorch ([`src/heterocomp/fl/runner.py`](src/heterocomp/fl/runner.py)).
 
 ---
 
@@ -93,7 +91,7 @@ HeteroComp-FL/
 │   ├── types.py                  # Shared typed dataclasses across modules
 │   ├── runtime/                  # Kaggle T4 x2 job sharding, auto-resume, & time guard
 │   ├── systems/                  # Hardware tiers, radio fading, exact B_max solver
-│   ├── fl/                       # Flower 1.45.0 ClientApp / ServerApp components
+│   ├── fl/                       # Native PyTorch FL simulation runner & server aggregation
 │   ├── compression/              # Wire-bit accounting, quantizer, rate-distortion controller
 │   ├── baselines/                # 11 registered baselines (registry & matched budgets)
 │   ├── data/                     # Leakage-free subject/chunk splitters & Dirichlet skew
@@ -114,8 +112,8 @@ HeteroComp-FL/
 
 ### Prerequisites
 - **OS:** Linux (Ubuntu 22.04+ / Raspberry Pi OS / JetPack), Windows 10/11, or macOS
-- **Python:** 3.10+ (tested on Python 3.11 & 3.13)
-- **Key Dependencies:** `flwr==1.45.0`, `torch>=2.2.0`, `numpy>=1.26.0`, `scipy>=1.11.0`, `scikit-learn>=1.4.0`, `pandas>=2.1.0`
+- **Python:** 3.11+ (constrained `>=3.11,<4.0`, tested on Python 3.11 & 3.13)
+- **Key Dependencies:** `torch>=2.2.0`, `numpy>=1.26.0`, `scipy>=1.11.0`, `scikit-learn>=1.4.0`, `pandas>=2.1.0` (`flwr==1.45.0` declared for optional external transport, not used by `fl/runner.py`)
 
 ### Setup
 
@@ -148,7 +146,7 @@ Full multi-seed simulation sweeps are configured to run on Kaggle's free **GPU T
 
 1. Import [`notebooks/kaggle_runner.ipynb`](notebooks/kaggle_runner.ipynb) directly from GitHub into Kaggle (**Accelerator: GPU T4 x2**, **Internet: On**).
 2. Attach your dataset bundle under `/kaggle/input/<slug>` (or set `HETEROCOMP_DATA_ROOT`).
-3. Bootstrap `flwr==1.45.0` and run Step 0 + sharded sweep preview:
+3. Bootstrap dependencies and run Step 0 + sharded sweep preview:
    ```bash
    python scripts/kaggle_setup.py --config configs/kaggle.yaml --install-deps
    python scripts/run_step0.py --config configs/kaggle.yaml
@@ -179,7 +177,7 @@ Per our [Reproducibility & Artifact Checklist](docs/REPRODUCIBILITY.md), every r
 
 | Paper Artifact | Description | Verification / Command | Status |
 | :--- | :--- | :--- | :---: |
-| **Contract & Budget Checks** | Golomb-Rice wire coding, `F5` Edge-IIoT leak guard, Dual-Init 2-bit, RD controller | `pytest -q` | Verified (`29 passed`) |
+| **Contract & Budget Checks** | Golomb-Rice wire coding, `F5` Edge-IIoT leak guard, split RNG CRN, `protocol_sha256`, RD menu | `pytest -q` | Verified (`42 passed`) |
 | **Validation Bake-Offs `v1` & `v2`** | `F5` leak fix (`PASS`), `65 + 35` Validation-only runs (`0.00%` misses `35/35`, `stc_capped_gr` fails `WISDM-W`, `unified_rd_v2_lam10` `-37.8%` mean `b2t`) | [`experiments/BAKEOFF_V2_REPORT.md`](experiments/BAKEOFF_V2_REPORT.md), [`BAKEOFF_V1_REPORT.md`](experiments/BAKEOFF_V1_REPORT.md) | Done (`Validation Only`, `seed=13`) |
 | **Physical SBC Benchmark (`F10`)** | Real Tier 2 Raspberry Pi Zero 2 W training + compression ms & RSS | `python scripts/profile_sbc.py --dim 24534 --iters 50` | Host CPU verified (`0.380 ms`); Pi Zero 2 W queued |
 | **Dec 16 Sync & Roadmap** | Post-audit architecture & gated publication plan | [`docs/meeting_dec16/dec16_team_sync.md`](docs/meeting_dec16/dec16_team_sync.md) | Ready for Dec 16 sign-off |

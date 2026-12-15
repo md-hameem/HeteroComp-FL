@@ -28,7 +28,7 @@
 
 | Order | Author | Affiliation | Email | GitHub | Primary Track & Ownership | ORCID Status |
 | :---: | :--- | :--- | :--- | :--- | :--- | :---: |
-| **1** | **Mohammad Hamim** | School of Computer Science and Technology, Beijing Institute of Technology, Beijing, China | `3820261041@bit.edu.cn` | [`@md-hameem`](https://github.com/md-hameem) | **Track 1:** Systems, Wireless, Flower `1.45.0` Runtime, Kaggle T4 x2 Runner, Real SBC Profiling | **DONE:** [`0000-0002-2503-4202`](https://orcid.org/0000-0002-2503-4202) |
+| **1** | **Mohammad Hamim** | School of Computer Science and Technology, Beijing Institute of Technology, Beijing, China | `3820261041@bit.edu.cn` | [`@md-hameem`](https://github.com/md-hameem) | **Track 1:** Systems, Wireless, PyTorch FL Runner (`fl/runner.py`), Kaggle T4 x2 Runner, Real SBC Profiling | **DONE:** [`0000-0002-2503-4202`](https://orcid.org/0000-0002-2503-4202) |
 | **2** | **Nurul Hakim Asif** | School of Computer Science and Technology, Beijing Institute of Technology, Beijing, China | `3820261038@bit.edu.cn` | [`@Aatist`](https://github.com/Aatist) | **Track 4:** IEEE IoT-J 8-Page Manuscript, Schematics/Figures, 28–30 BibTeX Audit & Submission Pack | **DONE:** [`0009-0000-8415-0716`](https://orcid.org/0009-0000-8415-0716) |
 | **3** | **Bishal Poudel** | School of Cyberspace Science and Technology, Beijing Institute of Technology, Beijing, China | `bishalpoudel607@gmail.com` | [`@theanxiuser`](https://github.com/theanxiuser) | **Track 2:** Compression Algorithm, Wire-Bit Accounting, RD Controller, Theory (`O(1/sqrt(T))`), Baselines | **DONE:** [`0009-0008-5169-9604`](https://orcid.org/0009-0008-5169-9604) |
 | **4** | **Vaskar Biswas** | School of Computer Science and Technology, Beijing Institute of Technology, Beijing, China | `vaskarstudy@gmail.com` | [`@Vaskar71`](https://github.com/Vaskar71) | **Track 3:** Leakage-Free Datasets (`UCI-HAR`, `WISDM-W`, `Edge-IIoTset`), Models (`<=25k`), Eval & Plots | **DONE:** [`0009-0007-7881-5663`](https://orcid.org/0009-0007-7881-5663) |
@@ -125,7 +125,7 @@ Alongside the `11` registered baselines in `src/heterocomp/baselines/registry.py
 
 | Milestone / Phase | Key Commits | What Happened & Verified Findings |
 | :--- | :--- | :--- |
-| **Phases 1–3: Spec v3.0 & Literature Audit** | `bd6df86`–`9f6af50` | Reconciled 122 papers (`LITERATURE_EVIDENCE_REVIEW.md`), locked `G001`/`G003`, built modular 3-track repo + Flower `1.45.0` runner + Kaggle dual-T4 sweep infra. |
+| **Phases 1–3: Spec v3.0 & Literature Audit** | `bd6df86`–`9f6af50` | Reconciled 122 papers (`LITERATURE_EVIDENCE_REVIEW.md`), locked `G001`/`G003`, built modular 3-track repo + PyTorch FL runner + Kaggle dual-T4 sweep infra. |
 | **Phases 4–8: Pilots v1–v4 (`seed=13`)** | `3d07cd2`–`a273802` | Fixed controller latency (`2.5 ms → 0.38–0.86 ms`), `SCAFFOLD`/`adamc` bugs, mid-riser zero-deadzone (`2-bit MSE 10.13 → 0.61` mid-tread), `GroupNorm` CNNs, & `QSGD` speed (`3.5×`). |
 | **Phase 9: Archived Track A + Forensic Audit** | `b9c8de2` → `8644952` | Ran 453 pre-D2 runs (`66.10%–86.00%` Total-KB / `82.92%–93.15%` `bytes_to_target` savings vs. `FedAvg`; `64%–71%` byte reduction vs. `greedy_mse`). **Forensic audit** exposed: (i) `topk4_ef` silently used `0.10` + `b_max` clamping, (ii) `sufficient_contraction_delta=0.85` over-picked `8-bit` (`72%–94%`), (iii) `WISDM-P` plateaued at `~0.23–0.25`, and (iv) `Edge-IIoTset` zero-padded `46 -> 61` on tiny `2,000`-row chunks. |
 | **Phases 10–11: Diagnostic & Pilot v5** | `e4f3db1`–`6e5fa49` | `kaggle_wisdm_diagnostic.ipynb` solved `WISDM-P -> WISDM-W` (`0.251 -> 0.7515`); Pilot v5 (`68` runs) verified `WISDM-W` (`0.735–0.747`) and Track B `60.3%` byte advantage. |
@@ -176,7 +176,7 @@ HeteroComp-FL/
 ├── paper/                          # IEEEtran manuscript skeleton (`main.tex`, `.bib`)
 ├── scripts/                        # `run_validation_bakeoff.py`, `run_bakeoff_v2.py`, `run_pilot_v5.py`, `profile_sbc.py`, etc.
 ├── src/heterocomp/                 # Core package (`systems`, `fl`, `compression`, `baselines`, `data`, `models`, `eval`, `runtime`)
-└── tests/                          # Unit & contract suite (`29` tests)
+└── tests/                          # Unit & contract suite (`42` tests)
 ```
 
 ### Local Verification Commands
