@@ -14,7 +14,7 @@ authors = [
   {name = "Bishal Poudel", email = "bishalpoudel607@gmail.com"},
   {name = "Vaskar Biswas", email = "vaskarstudy@gmail.com"},
 ]
-requires-python = ">=3.10"
+requires-python = ">=3.11,<4.0"
 dependencies = [
   "flwr==1.45.0",
   "torch>=2.2.0",
@@ -44,7 +44,7 @@ pythonpath = ["src"]
 addopts = "-ra"
 
 [tool.ruff]
-target-version = "py310"
+target-version = "py311"
 line-length = 100
 src = ["src", "tests", "scripts"]
 
@@ -53,7 +53,7 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 ignore = ["E501"]
 
 [tool.mypy]
-python_version = "3.10"
+python_version = "3.11"
 strict = false
 warn_unused_configs = true
 ignore_missing_imports = true

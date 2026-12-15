@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from enum import Enum
+from enum import StrEnum
 from typing import Any
 
 
-class NoUpdateReason(str, Enum):
+class NoUpdateReason(StrEnum):
     """Explicit Spec v3.0 reason codes when a client emits `no_update`."""
 
     ENERGY_EXCEEDED = "energy_exceeded"
