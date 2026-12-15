@@ -13,7 +13,6 @@
 Mohammad Hamim, Nurul Hakim Asif, Bishal Poudel, Vaskar Biswas  
 *Target Venue: IEEE Internet of Things Journal (Single-Blind, Traditional \$0 APC Route, $\le 8$ Pages, \$175/page > 8 pp)*
 
-> **New Co-Authors / Reviewers Start Here:** Read **[`PROJECT_HANDBOOK.md`](PROJECT_HANDBOOK.md)** — the all-in-one onboarding guide covering our problem statement, 122-paper audit + Dec 14 addendum, Validation bake-offs `v1`/`v2`, Dec 16 pause point ([`docs/meeting_dec16/dec16_team_sync.md`](docs/meeting_dec16/dec16_team_sync.md)), and the gated roadmap to *IEEE IoT-J* submission.
 
 [Handbook](PROJECT_HANDBOOK.md) • [Overview](#overview) • [System Architecture](#system-architecture) • [Installation](#installation) • [Datasets](#datasets) • [Reproducibility](#reproducibility--artifact-mapping) • [Research Log](docs/RESEARCH_LOG.md) • [Citation](#citation)
 
