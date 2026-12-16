@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 800" role="img" aria-labelledby="h10-title h10-desc">
+  <title id="h10-title">HeteroComp-FL Heterogeneous 10-Client Testbed — Deferred Future-Work Target</title>
+  <desc id="h10-desc">Deferred future-work target, not a procurement list: ten physical clients matching the 60/30/10 tier mix: six ESP32-S3 microcontrollers, three Raspberry Pi Zero 2 W single-board computers, and one Jetson Orin Nano gateway, connected through an isolated LAN to one x86 laptop running a native binary TCP server, validation, and telemetry. Requires a complete ESP32-S3 C client port first; no Flower runtime, no mandatory power meters, and no tc netem on ESP clients.</desc>
+  <defs>
+    <style>
+      .bg { fill: #f8fafc; }
+      .title { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 24px; font-weight: 700; fill: #1f2433; }
+      .subtitle { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 13px; font-weight: 400; fill: #4f5d75; }
+      .zone { fill: #f4f6f9; stroke: #cbd5e1; stroke-width: 1.5; }
+      .zone-label { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 11px; font-weight: 700; fill: #475569; letter-spacing: 0.08em; }
+      .row { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.25; }
+      .row-title { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 13.5px; font-weight: 700; fill: #1f2433; }
+      .chip { fill: #f8fafc; stroke: #94a3b8; stroke-width: 1.1; }
+      .chip-text { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 9.5px; font-weight: 600; fill: #334155; }
+      .spec { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 11.5px; font-weight: 400; fill: #475569; }
+      .spec-mono { font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace; font-size: 10.5px; font-weight: 500; fill: #0f172a; }
+      .card { fill: #ffffff; stroke: #94a3b8; stroke-width: 1.5; }
+      .card-title { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 15px; font-weight: 700; fill: #1f2433; }
+      .card-sub { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 10.5px; font-weight: 600; fill: #64748b; letter-spacing: 0.05em; }
+      .line { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 11.5px; font-weight: 400; fill: #334155; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace; font-size: 10.5px; font-weight: 500; fill: #0f172a; }
+      .arrow { fill: none; stroke: #475569; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      .link-label { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 10.5px; font-weight: 600; fill: #475569; }
+      .note-title { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 11px; font-weight: 700; fill: #475569; letter-spacing: 0.08em; }
+      .note { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 11.5px; font-weight: 500; fill: #475569; }
+      .caveat { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 11.5px; font-weight: 500; fill: #9a3412; }
+    </style>
+    <marker id="h10-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 2 L 9 5 L 1 8 z" fill="#475569"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1280" height="800"/>
+  <text class="title" x="40" y="42">HeteroComp-FL — Heterogeneous 10-Client Testbed (Deferred Target)</text>
+  <text class="subtitle" x="40" y="66">60% ESP32-S3 · 30% Pi Zero 2 W · 10% Jetson Orin Nano · DEFERRED FUTURE WORK · not a procurement list</text>
+
+  <!-- Client zone -->
+  <rect class="zone" x="30" y="100" width="740" height="500" rx="12"/>
+  <text class="zone-label" x="48" y="126">CLIENT NODES · n = 10</text>
+
+  <!-- Tier 1 -->
+  <rect class="row" x="40" y="140" width="720" height="140" rx="10"/>
+  <rect x="40" y="140" width="6" height="140" rx="3" fill="#2e5aa8"/>
+  <text class="row-title" x="60" y="168">TIER 1 · 6 CLIENTS · 60%</text>
+
+  <rect class="chip" x="58" y="184" width="105" height="28" rx="6"/>
+  <text class="chip-text" x="110.5" y="202" text-anchor="middle">ESP32-S3 #1</text>
+  <rect class="chip" x="173" y="184" width="105" height="28" rx="6"/>
+  <text class="chip-text" x="225.5" y="202" text-anchor="middle">ESP32-S3 #2</text>
+  <rect class="chip" x="288" y="184" width="105" height="28" rx="6"/>
+  <text class="chip-text" x="340.5" y="202" text-anchor="middle">ESP32-S3 #3</text>
+  <rect class="chip" x="58" y="222" width="105" height="28" rx="6"/>
+  <text class="chip-text" x="110.5" y="240" text-anchor="middle">ESP32-S3 #4</text>
+  <rect class="chip" x="173" y="222" width="105" height="28" rx="6"/>
+  <text class="chip-text" x="225.5" y="240" text-anchor="middle">ESP32-S3 #5</text>
+  <rect class="chip" x="288" y="222" width="105" height="28" rx="6"/>
+  <text class="chip-text" x="340.5" y="240" text-anchor="middle">ESP32-S3 #6</text>
+
+  <text class="spec" x="420" y="190">8 MB PSRAM · 512 KB SRAM</text>
+  <text class="spec" x="420" y="214">50 MFLOP/s · 0.5 W · E_max 3 J</text>
+  <text class="spec" x="420" y="238">Wi-Fi · C/TFLite Micro client</text>
+
+  <!-- Tier 2 -->
+  <rect class="row" x="40" y="300" width="720" height="120" rx="10"/>
+  <rect x="40" y="300" width="6" height="120" rx="3" fill="#bf4520"/>
+  <text class="row-title" x="60" y="328">TIER 2 · 3 CLIENTS · 30%</text>
+
+  <rect class="chip" x="58" y="344" width="105" height="30" rx="6"/>
+  <text class="chip-text" x="110.5" y="363" text-anchor="middle">Pi Zero 2 W</text>
+  <rect class="chip" x="173" y="344" width="105" height="30" rx="6"/>
+  <text class="chip-text" x="225.5" y="363" text-anchor="middle">Pi Zero 2 W</text>
+  <rect class="chip" x="288" y="344" width="105" height="30" rx="6"/>
+  <text class="chip-text" x="340.5" y="363" text-anchor="middle">Pi Zero 2 W</text>
+
+  <text class="spec" x="420" y="338">512 MB RAM · Wi-Fi</text>
+  <text class="spec" x="420" y="362">1.5 GFLOP/s · 1.2 W · E_max 8 J</text>
+  <text class="spec" x="420" y="386">Python/PyTorch client (Pi/Jetson) · no mandatory INA219</text>
+
+  <!-- Tier 3 -->
+  <rect class="row" x="40" y="440" width="720" height="110" rx="10"/>
+  <rect x="40" y="440" width="6" height="110" rx="3" fill="#6b4fa0"/>
+  <text class="row-title" x="60" y="468">TIER 3 · 1 CLIENT · 10%</text>
+
+  <rect class="chip" x="58" y="484" width="160" height="34" rx="6"/>
+  <text class="chip-text" x="138" y="505" text-anchor="middle">Jetson Orin Nano</text>
+
+  <text class="spec" x="240" y="478">8 GB RAM · GbE</text>
+  <text class="spec" x="240" y="502">10 GFLOP/s · 8 W · E_max 25 J</text>
+  <text class="spec" x="240" y="526">Linux / CUDA optional</text>
+
+  <!-- AP / switch -->
+  <rect class="card" x="800" y="270" width="150" height="200" rx="10"/>
+  <rect x="800" y="270" width="150" height="5" rx="2.5" fill="#2a7b66"/>
+  <text class="card-title" x="818" y="298">AP + switch</text>
+  <text class="mono" x="818" y="318">192.168.50.1</text>
+  <text class="line" x="818" y="342">isolated LAN</text>
+  <text class="line" x="818" y="364">no WAN</text>
+  <text class="line" x="818" y="386">Wi-Fi + GbE</text>
+  <text class="line" x="818" y="408">existing hardware</text>
+
+  <!-- Laptop -->
+  <rect class="card" x="990" y="220" width="260" height="300" rx="10"/>
+  <rect x="990" y="220" width="260" height="5" rx="2.5" fill="#6b4fa0"/>
+  <text class="card-title" x="1010" y="250">x86 laptop / server</text>
+  <text class="card-sub" x="1010" y="268">DEFERRED · SERVER + LOGGER</text>
+  <text class="line" x="1010" y="300">native binary TCP server</text>
+  <text class="line" x="1010" y="325">shape only on laptop/gateway</text>
+  <text class="line" x="1010" y="350">validation + telemetry</text>
+  <text class="line" x="1010" y="375">run logs · no Flower runtime</text>
+  <text class="line" x="1010" y="400">sim_* / host_* separate</text>
+  <text class="line" x="1010" y="425">existing hardware · not bought</text>
+
+  <!-- Links -->
+  <path class="arrow" d="M 760 210 L 780 210 L 780 320 L 792 320" marker-end="url(#h10-arr)"/>
+  <path class="arrow" d="M 760 360 L 792 360" marker-end="url(#h10-arr)"/>
+  <path class="arrow" d="M 760 495 L 780 495 L 780 420 L 792 420" marker-end="url(#h10-arr)"/>
+  <path class="arrow" d="M 950 360 L 982 360" marker-end="url(#h10-arr)" marker-start="url(#h10-arr)"/>
+  <text class="link-label" x="966" y="351" text-anchor="middle">1 GbE</text>
+
+  <!-- Power + storage strip -->
+  <rect x="40" y="620" width="1210" height="90" rx="10" fill="#eef2f7" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text class="note-title" x="60" y="646">POWER + STORAGE (IF THIS FUTURE TARGET IS EVER BUILT)</text>
+  <text class="note" x="60" y="670">Power: simulated TX energy is the current paper claim · no 10× INA219/PPK2 purchase</text>
+  <text class="note" x="60" y="693">Storage/PSU: microSD + 5 V PSU (Pi) · NVMe + 19 V PSU (Jetson) · USB PSU (ESP32)</text>
+
+  <!-- Caveat -->
+  <rect x="40" y="720" width="1210" height="60" rx="8" fill="#fff7ed" stroke="#fdba74" stroke-width="1.25"/>
+  <text class="caveat" x="60" y="744">Caveat: deferred future-work target, not approved for the current resource envelope. A complete ESP32-S3 C training + wire client is required first.</text>
+  <text class="caveat" x="60" y="765">Until that port passes host golden tests, keep Tier 1 simulated; do not claim measured MCU results and do not buy six boards to display them.</text>
+</svg>

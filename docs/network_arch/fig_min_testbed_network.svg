@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 780" role="img" aria-labelledby="net-title net-desc">
+  <title id="net-title">HeteroComp-FL Minimum Resource Testbed — ESP32-S3-first</title>
+  <desc id="net-desc">One or two ESP32-S3 clients connect over a 2.4 GHz isolated Wi-Fi AP to an existing laptop running the native Python aggregation server and telemetry. No Flower, no switch, no mandatory power meter; a borrowed Raspberry Pi Zero 2 W is optional as a Python parity reference.</desc>
+  <defs>
+    <style>
+      .bg { fill: #f8fafc; }
+      .title { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 24px; font-weight: 700; fill: #1f2433; }
+      .subtitle { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 13px; font-weight: 400; fill: #4f5d75; }
+      .zone { fill: #f4f6f9; stroke: #cbd5e1; stroke-width: 1.5; }
+      .zone-label { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 11px; font-weight: 700; fill: #475569; letter-spacing: 0.08em; }
+      .card { fill: #ffffff; stroke: #94a3b8; stroke-width: 1.5; }
+      .card-dash { fill: #ffffff; stroke: #94a3b8; stroke-width: 1.5; stroke-dasharray: 7 5; }
+      .card-title { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 15px; font-weight: 700; fill: #1f2433; }
+      .card-sub { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 11px; font-weight: 600; fill: #64748b; }
+      .line { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 12px; font-weight: 400; fill: #334155; }
+      .line-bold { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 12px; font-weight: 700; fill: #1f2433; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace; font-size: 11px; font-weight: 500; fill: #0f172a; }
+      .link { fill: none; stroke: #475569; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      .link-dash { fill: none; stroke: #6b4fa0; stroke-width: 1.8; stroke-dasharray: 7 5; stroke-linecap: round; stroke-linejoin: round; }
+      .link-label { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 10.5px; font-weight: 600; fill: #475569; }
+      .note { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 11.5px; font-weight: 600; fill: #334155; }
+      .note-line { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 11px; font-weight: 400; fill: #475569; }
+      .warn { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 11.5px; font-weight: 600; fill: #9a3412; }
+      .legend { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 11px; font-weight: 500; fill: #475569; }
+    </style>
+    <marker id="net-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 2 L 9 5 L 1 8 z" fill="#475569"/>
+    </marker>
+    <marker id="net-arr-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 2 L 9 5 L 1 8 z" fill="#6b4fa0"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1280" height="780"/>
+  <text class="title" x="40" y="42">HeteroComp-FL — Minimum Resource Testbed (ESP32-S3-first)</text>
+  <text class="subtitle" x="40" y="66">Paper F10: 1× ESP32-S3 controller/training profiler · 2nd board optional for 2-client sanity · existing laptop + AP</text>
+
+  <path class="link" d="M 875 38 L 911 38" marker-end="url(#net-arr)"/>
+  <text class="legend" x="920" y="42">binary TCP data / model</text>
+  <path class="link-dash" d="M 1090 38 L 1126 38" marker-end="url(#net-arr-purple)"/>
+  <text class="legend" x="1134" y="42">optional / borrowed</text>
+
+  <!-- Client zone -->
+  <rect class="zone" x="30" y="96" width="400" height="470" rx="12"/>
+  <text class="zone-label" x="48" y="122">CLIENTS · ESP32-S3 · MINIMUM 1, OPTIONAL 2</text>
+
+  <rect class="card" x="50" y="142" width="360" height="156" rx="10"/>
+  <rect x="50" y="142" width="360" height="5" rx="2.5" fill="#2e5aa8"/>
+  <text class="card-title" x="70" y="171">ESP32-S3 #1</text>
+  <text class="card-sub" x="70" y="189">192.168.50.31 · Tier 1 client · REQUIRED</text>
+  <text class="line" x="70" y="214">ESP-IDF C firmware · UnifiedRD {1b,2b,4b}</text>
+  <text class="line" x="70" y="235">EdgeMLP training + wire encoder</text>
+  <text class="line" x="70" y="256">8 MB PSRAM · 512 KB SRAM · 2.4 GHz Wi-Fi</text>
+  <text class="line" x="70" y="277">USB 5 V power · no Linux tc on client</text>
+
+  <rect class="card-dash" x="50" y="318" width="360" height="156" rx="10"/>
+  <rect x="50" y="318" width="360" height="5" rx="2.5" fill="#6b4fa0"/>
+  <text class="card-title" x="70" y="347">ESP32-S3 #2 (optional)</text>
+  <text class="card-sub" x="70" y="365">192.168.50.32 · second client</text>
+  <text class="line" x="70" y="390">Only for 2-client upload / aggregate sanity</text>
+  <text class="line" x="70" y="411">Same firmware, layout manifest, wire format</text>
+  <text class="line" x="70" y="432">Buy only after host C golden tests pass</text>
+  <text class="line" x="70" y="453">No additional switch or adapters required</text>
+
+  <rect x="50" y="494" width="360" height="54" rx="8" fill="#eef2f7" stroke="#cbd5e1" stroke-width="1.25"/>
+  <text class="note" x="68" y="516">Do not procure before Section 6 gates pass</text>
+  <text class="note-line" x="68" y="535">Python unification → frozen wire format → C golden tests</text>
+
+  <!-- Center zone -->
+  <rect class="zone" x="450" y="96" width="250" height="470" rx="12"/>
+  <text class="zone-label" x="468" y="122">EXISTING AP · ISOLATED LAN</text>
+
+  <rect x="475" y="205" width="200" height="190" rx="10" fill="#ffffff" stroke="#2a7b66" stroke-width="2"/>
+  <text class="card-title" x="493" y="234">Wi-Fi AP / router</text>
+  <text class="mono" x="493" y="255">192.168.50.1</text>
+  <text class="line" x="493" y="280">2.4 GHz band required</text>
+  <text class="line" x="493" y="301">WPA2/3 · no WAN route</text>
+  <text class="line" x="493" y="322">Existing hardware</text>
+  <text class="line" x="493" y="343">No managed switch</text>
+  <text class="line" x="493" y="364">No USB-Ethernet</text>
+
+  <rect x="475" y="430" width="200" height="86" rx="8" fill="#fff7ed" stroke="#fdba74" stroke-width="1.25"/>
+  <text class="warn" x="491" y="453">ESP has no tc netem</text>
+  <text class="note-line" x="491" y="472">Shape only at laptop/gateway</text>
+  <text class="note-line" x="491" y="490">or report observed Wi-Fi time</text>
+  <text class="note-line" x="491" y="508">F10 profiling needs no shaping</text>
+
+  <!-- Server zone -->
+  <rect class="zone" x="720" y="96" width="530" height="470" rx="12"/>
+  <text class="zone-label" x="738" y="122">EXISTING LAPTOP · SERVER + TELEMETRY</text>
+
+  <rect class="card" x="745" y="142" width="480" height="215" rx="10"/>
+  <rect x="745" y="142" width="480" height="5" rx="2.5" fill="#2e5aa8"/>
+  <text class="card-title" x="765" y="171">Native Python aggregation server</text>
+  <text class="card-sub" x="765" y="189">192.168.50.10 · BINARY TCP :9000 · NO FLOWER / GRPC</text>
+  <text class="line" x="765" y="216">Decode payload_i with frozen Python codec; verify wire_bits</text>
+  <text class="line" x="765" y="239">Sample-count Fed-EF aggregation + global norm clip</text>
+  <text class="line" x="765" y="262">Broadcast flat global model w_(t+1) to both clients</text>
+  <text class="line" x="765" y="285">Validation + telemetry: sim_* and host_* in separate logs</text>
+  <text class="line" x="765" y="308">Optional network shaping only on laptop/gateway path</text>
+  <text class="mono" x="765" y="333">n = 1 for F10 · n = 2 for optional transport sanity</text>
+
+  <rect class="card-dash" x="745" y="382" width="480" height="150" rx="10"/>
+  <rect x="745" y="382" width="480" height="5" rx="2.5" fill="#6b4fa0"/>
+  <text class="card-title" x="765" y="411">Optional: 1× Raspberry Pi Zero 2 W (borrow only)</text>
+  <text class="card-sub" x="765" y="429">192.168.50.21 · PYTHON PARITY REFERENCE · DO NOT BUY FOR MINIMUM</text>
+  <text class="line" x="765" y="456">Run updated scripts/profile_sbc.py with UnifiedRDController</text>
+  <text class="line" x="765" y="479">Report Pi timings separately; 512 MB RAM / PyTorch OOM risk</text>
+  <text class="line" x="765" y="502">If no Pi is measured, update deck F10 wording to ESP32-S3</text>
+
+  <!-- Links -->
+  <path class="link" d="M 410 220 L 467 220" marker-end="url(#net-arr)" marker-start="url(#net-arr)"/>
+  <text class="link-label" x="422" y="211">Wi-Fi</text>
+  <path class="link-dash" d="M 410 396 L 467 396" marker-end="url(#net-arr)" marker-start="url(#net-arr)"/>
+  <text class="link-label" x="418" y="387">optional</text>
+  <path class="link" d="M 675 300 L 737 300" marker-end="url(#net-arr)" marker-start="url(#net-arr)"/>
+  <text class="link-label" x="682" y="291">TCP :9000</text>
+
+  <!-- Bottom strip -->
+  <rect x="30" y="590" width="1220" height="150" rx="10" fill="#eef2f7" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text class="zone-label" x="50" y="616">FINAL RESOURCE POLICY</text>
+  <text class="note-line" x="50" y="641">1. Buy nothing until D3.1 unification, full wire serializer, C core host build, and golden-vector parity tests pass.</text>
+  <text class="note-line" x="50" y="662">2. Primary paper path: 1× ESP32-S3 F10 profiler (UnifiedRD controller + EdgeMLP training). Add 2nd board only for optional two-client sanity.</text>
+  <text class="note-line" x="50" y="683">3. Not required: switch, USB-Ethernet, INA219/PPK2, Jetson, 10-node set, SDR. Current paper has no measured-energy or real-radio claim.</text>
+  <text class="warn" x="50" y="707">4. Scope sync: deck Slide 9/10 currently names Pi Zero 2 W for F10. Either borrow a Pi for separate Pi logs, or update the deck/paper to ESP32-S3.</text>
+  <text class="note-line" x="50" y="726">Deferred: heterogeneous 10-client target (see fig_hetero10_testbed.png) — future work only, not a procurement list.</text>
+</svg>
