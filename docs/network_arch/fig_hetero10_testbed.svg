@@ -59,7 +59,7 @@
 
   <text class="spec" x="420" y="190">8 MB PSRAM · 512 KB SRAM</text>
   <text class="spec" x="420" y="214">50 MFLOP/s · 0.5 W · E_max 3 J</text>
-  <text class="spec" x="420" y="238">Wi-Fi · C/TFLite Micro client</text>
+  <text class="spec" x="420" y="238">Wi-Fi · C training + wire client</text>
 
   <!-- Tier 2 -->
   <rect class="row" x="40" y="300" width="720" height="120" rx="10"/>

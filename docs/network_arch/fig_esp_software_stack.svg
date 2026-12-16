@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 780" role="img" aria-labelledby="st-title st-desc">
   <title id="st-title">Pre-Hardware Engineering Gates — Python reference to ESP32-S3</title>
-  <desc id="st-desc">Four sequential gates before buying an ESP32-S3: unify the Python reference, freeze golden vectors, build and test a portable C core on x86, then run ESP-IDF firmware on one ESP32-S3. A stop rule prevents hardware procurement before golden-vector parity passes.</desc>
+  <desc id="st-desc">Proposed sequential gates before buying an ESP32-S3: resolve team sign-off and FLOPs/config discrepancy, unify the Python reference under D3.1, run the pre-registered 200-round Pilot v6 gate (conditional D3.2 Top-k only if UCI-HAR Track B still starves), then freeze golden vectors and wire format. Build and test a portable C core on x86; host C controller/training parity gates one-board profiling, while full payload serializer, acknowledgment, and server parity gate the optional two-client phase. One ESP32-S3 then provides partial F10-equivalent profiling of the controller and EdgeMLP training (1 of 3 datasets). No procurement before team sign-off and host gates.</desc>
   <defs>
     <style>
       .bg { fill: #f8fafc; }
@@ -25,39 +25,39 @@
 
   <rect class="bg" x="0" y="0" width="1280" height="780"/>
   <text class="title" x="40" y="42">Pre-Hardware Engineering Gates — Python → C → ESP32-S3</text>
-  <text class="subtitle" x="40" y="66">Do not buy hardware until Gate 3 passes on x86 · Pi is an optional borrowed Python path, not a purchase</text>
+  <text class="subtitle" x="40" y="66">Proposed plan pending team sign-off · one-board profiling gate is split from optional two-client transport gate</text>
 
   <!-- Card 1 -->
   <rect class="card" x="40" y="120" width="275" height="385" rx="12"/>
   <rect x="40" y="120" width="275" height="6" rx="3" fill="#2e5aa8"/>
-  <text class="card-title" x="58" y="150">1 · Python reference</text>
-  <text class="card-sub" x="58" y="168">D3.1 · SOURCE OF TRUTH · X86</text>
-  <text class="line" x="58" y="198">single Pipeline + Budget</text>
+  <text class="card-title" x="58" y="150">1 · Python unification + Pilot v6</text>
+  <text class="card-sub" x="58" y="168">D3.1 · TEAM SIGN-OFF · X86</text>
+  <text class="line" x="58" y="198">single pipeline + gross/net Budget</text>
   <text class="line" x="58" y="224">canonical UnifiedRDController</text>
-  <text class="line" x="58" y="250">menu {1b, 2b, 4b}; drop sp_8b</text>
+  <text class="line" x="58" y="250">dense 1/2b + sparse {1,2,4} menu</text>
   <text class="line" x="58" y="276">Gaussian/log-normal CSI · 200r</text>
-  <text class="line" x="58" y="302">full payload encode + decode</text>
-  <text class="line" x="58" y="328">fix 2-bit centroid/scale gap</text>
-  <text class="line" x="58" y="354">fix scripts/profile_sbc.py</text>
-  <text class="line" x="58" y="380">protocol_sha256 + regression tests</text>
+  <text class="line" x="58" y="302">Pilot v6 kill/reach gate first</text>
+  <text class="line" x="58" y="328">conditional D3.2 Top-k only if</text>
+  <text class="line" x="58" y="354">UCI-HAR Track B still starves</text>
+  <text class="line" x="58" y="380">FLOPs/config decision recorded</text>
   <rect x="56" y="405" width="243" height="82" rx="8" fill="#eef2f7" stroke="#cbd5e1" stroke-width="1.25"/>
   <text class="exit" x="68" y="427">EXIT GATE</text>
   <text class="line" x="68" y="447">42+ tests · ruff · mypy clean</text>
-  <text class="line" x="68" y="466">wire round-trip green on x86</text>
+  <text class="line" x="68" y="466">Pilot/D3.2 decision logged</text>
 
   <!-- Card 2 -->
   <rect class="card" x="345" y="120" width="275" height="385" rx="12"/>
   <rect x="345" y="120" width="275" height="6" rx="3" fill="#2a7b66"/>
   <text class="card-title" x="363" y="150">2 · Freeze golden vectors</text>
-  <text class="card-sub" x="363" y="168">CONTRACT BETWEEN PYTHON AND C</text>
-  <text class="line" x="363" y="198">gradients / residuals / budgets</text>
+  <text class="card-sub" x="363" y="168">ALGORITHM + WIRE FORMAT FROZEN</text>
+  <text class="line" x="363" y="198">true deltas / residuals / budgets</text>
   <text class="line" x="363" y="224">d = 15,247 · 22,302 · 24,534</text>
-  <text class="line" x="363" y="250">exact wire_bits · arm · k · b</text>
-  <text class="line" x="363" y="276">scales incl. 2-bit c1 + c2</text>
+  <text class="line" x="363" y="250">wire_bits · arm · k · b · reason</text>
+  <text class="line" x="363" y="276">2-bit c1+c2 + 32b extra scale</text>
   <text class="line" x="363" y="302">indices · bitmask · α guard</text>
-  <text class="line" x="363" y="328">no_update reasons + decay</text>
-  <text class="line" x="363" y="354">EdgeMLP weights + batch schedule</text>
-  <text class="line" x="363" y="380">tie cases and deep-fade budgets</text>
+  <text class="line" x="363" y="328">ACCEPT/REJECT/no_update + decay</text>
+  <text class="line" x="363" y="354">bytes = ceil(wire_bits/8), zero-pad</text>
+  <text class="line" x="363" y="380">tie cases · float64 parity · fades</text>
   <rect x="361" y="405" width="243" height="82" rx="8" fill="#eef2f7" stroke="#cbd5e1" stroke-width="1.25"/>
   <text class="exit" x="373" y="427">EXIT GATE</text>
   <text class="line" x="373" y="447">small tests/golden files only</text>
@@ -67,61 +67,61 @@
   <rect class="card" x="650" y="120" width="275" height="385" rx="12"/>
   <rect x="650" y="120" width="275" height="6" rx="3" fill="#6b4fa0"/>
   <text class="card-title" x="668" y="150">3 · Portable C core (x86)</text>
-  <text class="card-sub" x="668" y="168">HOST BUILD FIRST · NO BOARD YET</text>
-  <text class="line" x="668" y="198">UnifiedRD controller in C11</text>
-  <text class="line" x="668" y="224">Golomb-Rice / bitmask codec</text>
-  <text class="line" x="668" y="250">EdgeMLP forward/backward + SGD</text>
+  <text class="card-sub" x="668" y="168">HOST BUILD · 1-BOARD PROFILING GATE</text>
+  <text class="line" x="668" y="198">UnifiedRD controller + EdgeMLP SGD</text>
+  <text class="line" x="668" y="224">C11 forward/backward + momentum</text>
+  <text class="line" x="668" y="250">fresh optimizer per client-round</text>
   <text class="line" x="668" y="276">preallocated workspace; PSRAM-aware</text>
   <text class="line" x="668" y="302">no fast-math; fixed reduction order</text>
-  <text class="line" x="668" y="328">C encoder ↔ Python decoder tests</text>
-  <text class="line" x="668" y="354">x86 profiler latency + heap</text>
+  <text class="line" x="668" y="328">payload codec parity before 2-client</text>
+  <text class="line" x="668" y="354">x86 controller/training latency</text>
   <text class="line" x="668" y="380">parameter layout manifest frozen</text>
   <rect x="666" y="405" width="243" height="82" rx="8" fill="#eef2f7" stroke="#cbd5e1" stroke-width="1.25"/>
   <text class="exit" x="678" y="427">EXIT GATE</text>
   <text class="line" x="678" y="447">golden vectors pass on host</text>
-  <text class="line" x="678" y="466">x86 profile matches expectations</text>
+  <text class="line" x="678" y="466">1-board profiling gate passes</text>
 
   <!-- Card 4 -->
   <rect class="card" x="955" y="120" width="285" height="385" rx="12"/>
   <rect x="955" y="120" width="285" height="6" rx="3" fill="#bf4520"/>
   <text class="card-title" x="973" y="150">4 · ESP-IDF on 1× ESP32-S3</text>
-  <text class="card-sub" x="973" y="168">FIRST HARDWARE · ONLY AFTER GATES 1–3</text>
+  <text class="card-sub" x="973" y="168">FIRST HARDWARE · AFTER HOST GATES</text>
   <text class="line" x="973" y="198">controller profiler on real board</text>
-  <text class="line" x="973" y="224">EdgeMLP training profile</text>
+  <text class="line" x="973" y="224">EdgeMLP training (1 of 3 datasets)</text>
   <text class="line" x="973" y="250">workspace in PSRAM; measure peak</text>
-  <text class="line" x="973" y="276">latency p50 / p95 per step + round</text>
+  <text class="line" x="973" y="276">latency p50/p95 per step + round</text>
   <text class="line" x="973" y="302">heap + stack + flash size logs</text>
-  <text class="line" x="973" y="328">repeat ≥ 3; host_* names only</text>
-  <text class="line" x="973" y="354">optional 2nd board sanity later</text>
-  <text class="line" x="973" y="380">no measured-energy claim</text>
+  <text class="line" x="973" y="328">repeat ≥3; host_* names only</text>
+  <text class="line" x="973" y="354">optional 2-client transport only</text>
+  <text class="line" x="973" y="380">after serializer/ACK/server parity</text>
   <rect x="971" y="405" width="253" height="82" rx="8" fill="#fff7ed" stroke="#fdba74" stroke-width="1.25"/>
   <text class="exit" x="983" y="427">EXIT GATE</text>
-  <text class="line" x="983" y="447">F10-equivalent evidence logged</text>
-  <text class="line" x="983" y="466">update deck if device != Pi</text>
+  <text class="line" x="983" y="447">partial F10 evidence logged</text>
+  <text class="line" x="983" y="466">team sign-off for device/scope</text>
 
   <!-- Arrows -->
   <path class="arrow" d="M 315 310 L 337 310" marker-end="url(#st-arr)"/>
   <path class="arrow" d="M 620 310 L 642 310" marker-end="url(#st-arr)"/>
   <path class="arrow" d="M 925 310 L 947 310" marker-end="url(#st-arr)"/>
-  <text class="arrow-label" x="320" y="300">freeze</text>
-  <text class="arrow-label" x="625" y="300">port</text>
-  <text class="arrow-label" x="930" y="300">build</text>
+  <text class="arrow-label" x="316" y="300">unify</text>
+  <text class="arrow-label" x="616" y="300">freeze</text>
+  <text class="arrow-label" x="926" y="300">port</text>
 
   <!-- Bottom strip -->
   <rect x="40" y="535" width="760" height="205" rx="10" fill="#fff7ed" stroke="#fdba74" stroke-width="1.5"/>
-  <text class="note-title" x="60" y="563">STOP RULE BEFORE HARDWARE PURCHASE</text>
-  <text class="warn" x="60" y="588">If any golden vector fails, stop: no board purchase, no firmware timing claims.</text>
-  <text class="note-line" x="60" y="614">Controller parity: wire_bits, arm, k, b, indices and reasons must match the frozen vectors.</text>
-  <text class="note-line" x="60" y="637">Training parity: loss and weights within declared tolerance; local update sign and aggregation checked.</text>
-  <text class="note-line" x="60" y="660">D3.1 regression: 42+ tests, ruff, mypy must stay green after the unification PR.</text>
-  <text class="note-line" x="60" y="683">ESP profiling must log host_* separately from sim_*; do not substitute simulated energy for measurements.</text>
-  <text class="note-line" x="60" y="706">If a Pi Zero 2 W is already available, running the updated profile_sbc.py is optional cross-validation.</text>
+  <text class="note-title" x="60" y="563">STOP RULE BEFORE 1-BOARD SPEND</text>
+  <text class="warn" x="60" y="588">If host controller/training golden vectors fail: stop — do not buy a board or make firmware timing claims.</text>
+  <text class="note-line" x="60" y="614">Controller/training parity: wire_bits, arm, k, b, dual 2b centroids, indices/reasons, ACK gating,</text>
+  <text class="note-line" x="60" y="637">delta = w_t − w_i^S, fresh SGD momentum each round; sign and aggregation checked within tolerance.</text>
+  <text class="note-line" x="60" y="660">1-board profiling: host C controller/training parity. 2-client: also frozen serializer/ACK/server parity.</text>
+  <text class="note-line" x="60" y="683">ESP logs use host_* only, separate from sim_*; EdgeMLP-only scope = 1 of 3 datasets; no measured-energy claim.</text>
+  <text class="note-line" x="60" y="706">If a Pi Zero 2 W is already available, running updated profile_sbc.py is optional cross-validation, never relabeled.</text>
 
   <rect x="825" y="535" width="415" height="100" rx="10" fill="#eef2f7" stroke="#cbd5e1" stroke-width="1.5"/>
   <text class="note-title" x="845" y="561">OPTIONAL BORROWED PI PATH</text>
   <text class="note-line" x="845" y="585">Update profile_sbc.py → UnifiedRDController; run EdgeMLP first.</text>
-  <text class="note-line" x="845" y="606">Report Pi p50/p95 + peak RSS; 512 MB RAM / PyTorch OOM risk.</text>
-  <text class="note-line" x="845" y="627">Never relabel Pi numbers as ESP or x86 numbers as Pi.</text>
+  <text class="note-line" x="845" y="606">Pi p50/p95 + RSS; 512 MB OOM risk (x86 legacy ~545 MB ≠ Pi).</text>
+  <text class="note-line" x="845" y="627">Never relabel Pi, ESP, or x86 results.</text>
 
   <rect x="825" y="650" width="415" height="90" rx="10" fill="#f4f6f9" stroke="#cbd5e1" stroke-width="1.5"/>
   <text class="note-title" x="845" y="676">NOT IN THIS PLAN</text>
