@@ -455,17 +455,29 @@ class TestProtocolServer(unittest.TestCase):
         self.assertEqual(ack.header.message_type, MessageType.ACCEPT)
         self.assertEqual((ack.header.round_id, ack.header.client_id), (1, 0))
 
-        # Duplicate client in same round is rejected explicitly
-        dup = state.process_frame(frame)
+        # Identical retransmission (lost ACK) replays the stored ACK and does not re-aggregate
+        replay = state.process_frame(frame)
+        self.assertTrue(replay.accepted)
+        self.assertFalse(replay.update_applied)
+        self.assertEqual(replay.message_type, "ACCEPT")
+        self.assertEqual(replay.response_frame, out.response_frame)
+        self.assertEqual(len(state._active_deltas), 1)
+
+        # A different frame for the same key is still rejected as a duplicate
+        dup = state.process_frame(
+            _update_frame(round_id=1, client_id=0, sample_count=6, d=7, values=delta)
+        )
         self.assertFalse(dup.accepted)
         self.assertEqual(dup.message_type, "REJECT")
         self.assertEqual(dup.reason, int(RejectCode.DUPLICATE_CLIENT.value))
         dup_resp = decode_payload(dup.response_frame, expected_d=7)
         self.assertEqual(dup_resp.header.reject_reason, RejectCode.DUPLICATE_CLIENT)
 
-        # Stale/future round is rejected
+        # Stale/future round is rejected for a frame/key not in the replay cache
         state.start_round(2)
-        stale = state.process_frame(frame)
+        stale = state.process_frame(
+            _update_frame(round_id=1, client_id=5, sample_count=5, d=7, values=delta)
+        )
         self.assertFalse(stale.accepted)
         self.assertEqual(stale.reason, int(RejectCode.STALE_ROUND.value))
         # Previous round client IDs are reset by start_round
@@ -508,6 +520,105 @@ class TestProtocolServer(unittest.TestCase):
         self.assertFalse(ack_as_request.accepted)
         self.assertEqual(ack_as_request.reason, int(RejectCode.INVALID_FIELD.value))
         self.assertTrue(all("round_id" in e and "message_type" in e for e in state.events))
+
+    def test_lost_ack_replay_after_round_close_and_bounded_cache(self) -> None:
+        state = self._state()
+        delta = np.array([1.0, -1.0, 1.0, -1.0, 1.0, -1.0, 1.0], dtype=np.float32)
+        frame = _update_frame(round_id=1, client_id=0, sample_count=5, d=7, values=delta)
+        out = state.process_frame(frame)
+        self.assertTrue(out.accepted)
+        nun = encode_no_update(
+            round_id=1, client_id=1, sample_count=0,
+            reason=NoUpdateReason.DEADLINE_EXCEEDED, d=7,
+        )
+        nun_out = state.process_frame(nun)
+        self.assertTrue(nun_out.accepted)
+        state.finalize_round()
+        weights_after_close = [w.clone() for w in state.weights]
+
+        # Identical retransmissions still get the stored response after round close
+        replay = state.process_frame(frame)
+        self.assertTrue(replay.accepted)
+        self.assertFalse(replay.update_applied)
+        self.assertEqual(replay.message_type, "ACCEPT")
+        self.assertEqual(replay.response_frame, out.response_frame)
+        nun_replay = state.process_frame(nun)
+        self.assertTrue(nun_replay.accepted)
+        self.assertFalse(nun_replay.update_applied)
+        self.assertEqual(nun_replay.message_type, "NO_UPDATE")
+        self.assertEqual(nun_replay.response_frame, nun_out.response_frame)
+        # Replaying after close did not re-queue updates; another finalize is a no-op
+        state.finalize_round()
+        for got, exp in zip(state.weights, weights_after_close, strict=True):
+            torch.testing.assert_close(got, exp)
+
+        # Different frame for an already-processed key is rejected even after close
+        dup = state.process_frame(
+            _update_frame(round_id=1, client_id=0, sample_count=6, d=7, values=delta)
+        )
+        self.assertFalse(dup.accepted)
+        self.assertEqual(dup.reason, int(RejectCode.DUPLICATE_CLIENT.value))
+        dup_resp = decode_payload(dup.response_frame, expected_d=7)
+        self.assertEqual(dup_resp.header.reject_reason, RejectCode.DUPLICATE_CLIENT)
+
+        # A new key for the closed round is rejected as ROUND_CLOSED
+        closed = state.process_frame(
+            _update_frame(round_id=1, client_id=2, sample_count=5, d=7, values=delta)
+        )
+        self.assertFalse(closed.accepted)
+        self.assertEqual(closed.reason, int(RejectCode.ROUND_CLOSED.value))
+        closed_resp = decode_payload(closed.response_frame, expected_d=7)
+        self.assertEqual(closed_resp.header.reject_reason, RejectCode.ROUND_CLOSED)
+
+        # The replay store is bounded; oldest keys are evicted.
+        bounded = FederatedServerState(
+            model_dim=7,
+            weights=[torch.zeros(4), torch.zeros(3)],
+            current_round=1,
+            max_replay_entries=2,
+        )
+        for cid in range(3):
+            accepted = bounded.process_frame(
+                _update_frame(round_id=1, client_id=cid, sample_count=5, d=7, values=delta)
+            )
+            self.assertTrue(accepted.accepted)
+        self.assertEqual(len(bounded._replay_cache), 2)
+        self.assertEqual(list(bounded._replay_cache.keys()), [(1, 1), (1, 2)])
+
+    def test_round_lifecycle_finalize_closes_and_no_reopen(self) -> None:
+        state = self._state()
+        delta = np.array([1.0, -1.0, 1.0, -1.0, 1.0, -1.0, 1.0], dtype=np.float32)
+        out = state.process_frame(
+            _update_frame(round_id=1, client_id=0, sample_count=5, d=7, values=delta)
+        )
+        self.assertTrue(out.accepted)
+        # Processing a frame in the current round marks it used for start_round purposes
+        with self.assertRaises(ValueError):
+            state.start_round(1)
+        first = state.finalize_round()
+        assert isinstance(first, list)
+        first_snapshot = [w.clone() for w in state.weights]
+        self.assertEqual(state._active_deltas, [])
+        # A second finalize on the same closed round is a no-op and does not reapply updates
+        second = state.finalize_round()
+        assert isinstance(second, list)
+        for got, exp in zip(second, first_snapshot, strict=True):
+            torch.testing.assert_close(got, exp)
+        with self.assertRaises(ValueError):
+            state.start_round(1)
+
+        state.start_round(2)
+        with self.assertRaises(ValueError):
+            state.start_round(2)
+        out2 = state.process_frame(
+            _update_frame(round_id=2, client_id=0, sample_count=5, d=7, values=delta)
+        )
+        self.assertTrue(out2.accepted)
+        with self.assertRaises(ValueError):
+            state.start_round(2)
+        state.finalize_round()
+        with self.assertRaises(ValueError):
+            state.start_round(2)
 
     def test_aggregation_only_accepted_updates_and_empty_active_set(self) -> None:
         state = self._state()

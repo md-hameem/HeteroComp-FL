@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import socket
 import struct
+from collections import OrderedDict
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
@@ -112,13 +114,25 @@ class ProtocolOutcome:
     detail: str = ""
 
 
+@dataclass(frozen=True)
+class _ReplayEntry:
+    """Stored response for an already-processed (round_id, client_id) key."""
+
+    frame_digest: bytes
+    outcome: ProtocolOutcome
+
+
 @dataclass
 class FederatedServerState:
     """Stateful validated server for one or more clients over bounded frames.
 
     The server accepts at most one frame per client per round, validates header
-    bounds/dimension/round/duplicates, aggregates accepted UPDATE vectors with
-    ``aggregate_active_updates``, and logs NO_UPDATE/reject reasons separately.
+    bounds/dimension/round/duplicates/closed-round state, aggregates accepted
+    UPDATE vectors with ``aggregate_active_updates``, and logs NO_UPDATE/reject
+    reasons separately. A bounded replay cache keyed by (round_id, client_id)
+    returns the stored response for an identical retransmission (including after
+    the round closes) without re-aggregating; a different frame for the same key
+    is rejected as a duplicate.
     """
 
     model_dim: int
@@ -129,16 +143,24 @@ class FederatedServerState:
     eps: float = 1e-8
     max_frame_bits: int = MAX_FRAME_BITS
     max_frame_bytes: int = MAX_FRAME_BYTES
+    max_replay_entries: int = 1024
     _seen_clients: set[int] = field(default_factory=set, init=False)
     _active_deltas: list[list[torch.Tensor]] = field(default_factory=list, init=False)
     _active_counts: list[int] = field(default_factory=list, init=False)
     _param_shapes: list[torch.Size] = field(default_factory=list, init=False)
     _param_numels: list[int] = field(default_factory=list, init=False)
+    _used_rounds: set[int] = field(default_factory=set, init=False)
+    _closed_rounds: set[int] = field(default_factory=set, init=False)
+    _replay_cache: OrderedDict[tuple[int, int], _ReplayEntry] = field(
+        default_factory=OrderedDict, init=False
+    )
     events: list[dict[str, Any]] = field(default_factory=list, init=False)
 
     def __post_init__(self) -> None:
         if self.model_dim <= 0:
             raise ValueError("model_dim must be positive")
+        if self.max_replay_entries <= 0:
+            raise ValueError("max_replay_entries must be positive")
         if isinstance(self.weights, torch.Tensor):
             self.weights = _as_flat_weights(self.weights)
             if sum(w.numel() for w in self.weights) != self.model_dim:
@@ -162,14 +184,31 @@ class FederatedServerState:
         return out
 
     def start_round(self, round_id: int) -> None:
-        if not (0 <= int(round_id) <= 0xFFFFFFFF):
+        rid = int(round_id)
+        if not (0 <= rid <= 0xFFFFFFFF):
             raise ValueError("round_id out of uint32 range")
-        if int(round_id) < int(self.current_round):
+        if rid < int(self.current_round):
             raise ValueError("round_id must not move backwards")
-        self.current_round = int(round_id)
+        if rid in self._used_rounds or rid in self._closed_rounds:
+            raise ValueError(f"round {rid} is already used or closed and cannot be reopened")
+        self.current_round = rid
+        self._used_rounds.add(rid)
         self._seen_clients = set()
         self._active_deltas = []
         self._active_counts = []
+
+    def _remember_replay(
+        self,
+        round_id: int,
+        client_id: int,
+        digest: bytes,
+        outcome: ProtocolOutcome,
+    ) -> None:
+        key = (int(round_id), int(client_id))
+        self._replay_cache[key] = _ReplayEntry(frame_digest=digest, outcome=outcome)
+        self._replay_cache.move_to_end(key)
+        while len(self._replay_cache) > self.max_replay_entries:
+            self._replay_cache.popitem(last=False)
 
     def _record(
         self,
@@ -272,6 +311,41 @@ class FederatedServerState:
                 reason=RejectCode.DIMENSION_MISMATCH,
                 detail=f"frame d={header.d}, expected {self.model_dim}",
             )
+        digest = hashlib.sha256(raw).digest()
+        key = (round_id, client_id)
+        cached = self._replay_cache.get(key)
+        if cached is not None:
+            self._replay_cache.move_to_end(key)
+            if cached.frame_digest == digest:
+                prior = cached.outcome
+                return self._record(
+                    round_id=round_id,
+                    client_id=client_id,
+                    outcome=ProtocolOutcome(
+                        response_frame=prior.response_frame,
+                        accepted=prior.accepted,
+                        update_applied=False,
+                        message_type=prior.message_type,
+                        reason=prior.reason,
+                        detail="idempotent replay of stored response",
+                    ),
+                )
+            return self._reject(
+                round_id=round_id,
+                client_id=client_id,
+                reason=RejectCode.DUPLICATE_CLIENT,
+                detail=(
+                    f"different frame for already-processed key "
+                    f"round={round_id} client_id={client_id}"
+                ),
+            )
+        if round_id in self._closed_rounds:
+            return self._reject(
+                round_id=round_id,
+                client_id=client_id,
+                reason=RejectCode.ROUND_CLOSED,
+                detail=f"round {round_id} is closed",
+            )
         if round_id != self.current_round:
             return self._reject(
                 round_id=round_id,
@@ -279,6 +353,7 @@ class FederatedServerState:
                 reason=RejectCode.STALE_ROUND,
                 detail=f"frame round={round_id}, current={self.current_round}",
             )
+        self._used_rounds.add(round_id)
         if client_id in self._seen_clients:
             return self._reject(
                 round_id=round_id,
@@ -303,16 +378,18 @@ class FederatedServerState:
                 reason=no_update_reason,
                 d=self.model_dim,
             )
+            outcome = ProtocolOutcome(
+                response_frame=frame_ack,
+                accepted=True,
+                update_applied=False,
+                message_type="NO_UPDATE",
+                reason=no_update_reason.value,
+            )
+            self._remember_replay(round_id, client_id, digest, outcome)
             return self._record(
                 round_id=round_id,
                 client_id=client_id,
-                outcome=ProtocolOutcome(
-                    response_frame=frame_ack,
-                    accepted=True,
-                    update_applied=False,
-                    message_type="NO_UPDATE",
-                    reason=no_update_reason.value,
-                ),
+                outcome=outcome,
             )
 
         # Valid UPDATE
@@ -342,19 +419,28 @@ class FederatedServerState:
             d=self.model_dim,
             sample_count=header.sample_count,
         )
+        outcome = ProtocolOutcome(
+            response_frame=ack,
+            accepted=True,
+            update_applied=True,
+            message_type="ACCEPT",
+        )
+        self._remember_replay(round_id, client_id, digest, outcome)
         return self._record(
             round_id=round_id,
             client_id=client_id,
-            outcome=ProtocolOutcome(
-                response_frame=ack,
-                accepted=True,
-                update_applied=True,
-                message_type="ACCEPT",
-            ),
+            outcome=outcome,
         )
 
     def finalize_round(self) -> torch.Tensor | list[torch.Tensor]:
-        """Aggregate accepted active updates and return the new global weights."""
+        """Aggregate accepted updates, close the round, and clear pending updates.
+
+        Calling this again for an already-closed round is an idempotent no-op that
+        returns the current weights without applying updates again.
+        """
+        if self.current_round in self._closed_rounds:
+            assert isinstance(self.weights, list)
+            return [w.detach().clone() for w in self.weights]
         current = [w.detach().clone() for w in self.weights]
         next_weights = aggregate_active_updates(
             current,
@@ -366,11 +452,16 @@ class FederatedServerState:
         )
         if isinstance(self.weights, list):
             self.weights = [w.detach().clone() for w in next_weights]
-            if len(self.weights) == 1:
-                return self.weights
-            return self.weights
-        self.weights = next_weights
-        return next_weights
+            result: torch.Tensor | list[torch.Tensor] = self.weights
+        else:
+            self.weights = next_weights
+            result = next_weights
+        self._closed_rounds.add(self.current_round)
+        self._used_rounds.add(self.current_round)
+        self._seen_clients = set()
+        self._active_deltas = []
+        self._active_counts = []
+        return result
 
     def model_payload(self) -> bytes:
         """Flat little-endian float32 downlink payload for the current global model."""
