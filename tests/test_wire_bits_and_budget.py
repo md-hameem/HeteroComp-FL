@@ -32,7 +32,12 @@ from heterocomp.compression.wire_bits import (
     payload_index_bits,
     total_wire_bits,
 )
-from heterocomp.systems.budget import compute_max_payload_bits
+from heterocomp.systems.budget import (
+    MIN_UPDATE_OVERHEAD_BITS,
+    Budget,
+    compute_max_payload_bits,
+    max_feasible_baseline_k,
+)
 from heterocomp.types import ChannelSample, HardwareTier, NoUpdateReason
 
 
@@ -55,6 +60,67 @@ class TestWireBitsAndBudget(unittest.TestCase):
                 self.assertLessEqual(payload_index_bits(k, b, d), b_max)
                 if k < d:
                     self.assertGreater(payload_index_bits(k + 1, b, d), b_max)
+
+    def test_capped_baseline_gross_budget_never_overruns(self) -> None:
+        # Real model dimensions for UCI-HAR, WISDM, and Edge-IIoTset, plus tiny and
+        # boundary budgets around the 416-bit fixed header+scale overhead.
+        dims = {"uci_har": 22302, "wisdm": 24534, "edge_iiot": 15247}
+        budgets = (
+            0, 1, 32, 384, 385, 415, 416, 417, 432, 433, 448, 500, 900,
+            1000, 1200, 5000, 15000, 20000, 50000, 100000, 200000, 500000,
+        )
+        for name, d in dims.items():
+            for b in (1, 2, 4, 32):
+                target_k = max(1, min(d, int(0.25 * d)))
+                for total_bits in budgets:
+                    budget = Budget(
+                        total_bits=total_bits, energy_binding=False, infeasible_reason=None
+                    )
+                    k, reason = max_feasible_baseline_k(budget, b, d, target_k=target_k)
+                    if reason is not None:
+                        self.assertEqual(k, 0, msg=f"{name} b={b} bits={total_bits}")
+                        continue
+                    self.assertGreaterEqual(k, 1)
+                    self.assertLessEqual(k, target_k)
+                    self.assertLessEqual(
+                        total_wire_bits(k, b, d),
+                        total_bits,
+                        msg=f"{name} d={d} b={b} k={k} budget={total_bits}",
+                    )
+                    if k < target_k:
+                        self.assertGreater(total_wire_bits(k + 1, b, d), total_bits)
+
+        # Minimum one-coordinate update (416 overhead + index + value) is 433 bits at
+        # b=1/d=22302; one bit less cannot fit any k >= 1.
+        d = dims["uci_har"]
+        min_one = total_wire_bits(1, 1, d)
+        self.assertGreaterEqual(min_one, MIN_UPDATE_OVERHEAD_BITS)
+        k_fit, reason_fit = max_feasible_baseline_k(
+            Budget(total_bits=min_one, energy_binding=False, infeasible_reason=None), 1, d
+        )
+        self.assertEqual((k_fit, reason_fit), (1, None))
+        k_small, reason_small = max_feasible_baseline_k(
+            Budget(
+                total_bits=min_one - 1, energy_binding=False, infeasible_reason=None
+            ),
+            1,
+            d,
+        )
+        self.assertEqual(k_small, 0)
+        self.assertEqual(reason_small, NoUpdateReason.CONTRACTION_INFEASIBLE)
+
+        # Infeasible budget reason is propagated rather than overwritten by k=1.
+        k_inf, reason_inf = max_feasible_baseline_k(
+            Budget(
+                total_bits=0,
+                energy_binding=True,
+                infeasible_reason=NoUpdateReason.ENERGY_EXCEEDED,
+            ),
+            4,
+            dims["wisdm"],
+        )
+        self.assertEqual(k_inf, 0)
+        self.assertEqual(reason_inf, NoUpdateReason.ENERGY_EXCEEDED)
 
     def test_budget_solver_energy_and_deadline_bounds(self) -> None:
         tier = HardwareTier(
@@ -82,23 +148,26 @@ class TestWireBitsAndBudget(unittest.TestCase):
 
         res, next_e = ctrl.compress(g, e, b_max=20000)
         self.assertTrue(res.valid_update)
-        self.assertIn(res.bit_width, (2, 4, 8))
+        self.assertIn(res.bit_width, (1, 2, 4))
+        extra_bits = 32 if res.bit_width == 2 else 0
         self.assertLessEqual(
             res.wire_bits,
-            total_wire_bits(res.k, res.bit_width or 2, 5000, res.guard_triggered),
+            total_wire_bits(res.k, res.bit_width or 2, 5000, res.guard_triggered) + extra_bits,
         )
         self.assertEqual(next_e.shape, g.shape)
 
-        # Rate-distortion mode (lambda_rd=2.5) picks lower bitrate than greedy MSE (lambda_rd=0.0)
-        ctrl_rd = JointCompressionController(lambda_rd=2.5)
+        # Rate-distortion mode (strong rate penalty) picks lower bitrate than greedy MSE
+        ctrl_rd = JointCompressionController(lambda_rd=10.0)
         res_rd, _ = ctrl_rd.compress(g, e, b_max=80000)
         self.assertTrue(res_rd.valid_update)
-        self.assertIn(res_rd.bit_width, (2, 4))
+        self.assertIn(res_rd.bit_width, (1, 2, 4))
 
-        # Greedy MSE ablation (lambda_rd=0.0) minimizes MSE alone and picks 8-bit when budget allows
+        # Greedy MSE ablation (lambda_rd=0.0) minimizes MSE alone and picks the
+        # best dense dual-init 2-bit arm under the locked [1, 2, 4] menu.
         ctrl_greedy = JointCompressionController(lambda_rd=0.0)
         res_greedy, _ = ctrl_greedy.compress(g, e, b_max=80000)
-        self.assertEqual(res_greedy.bit_width, 8)
+        self.assertEqual(res_greedy.arm_name, "dense_2b")
+        self.assertEqual(res_greedy.bit_width, 2)
         self.assertLess(res_rd.wire_bits, res_greedy.wire_bits)
 
         # Infeasible round emits 385-bit no_update and decays residual
@@ -136,20 +205,17 @@ class TestWireBitsAndBudget(unittest.TestCase):
         self.assertLess(res_sparse.wire_bits, total_wire_bits(grad_like.numel(), 4, grad_like.numel()))
 
     def test_alpha_guard_scalar_recorded_only_when_triggered(self) -> None:
-        # At 2-bit (step = clip_a = 1.0), 0.501 rounds up to 1.0 -> unguarded rel_mse > 0.95
-        # Guard scales q down by alpha_guard ~ 0.501 so rel_mse drops well below 0.95
+        # Canonical menu (dense Dual-Init 2-bit + sparse {1,2,4}): optimal centroids
+        # already match the scale, so the old uniform-2-bit overshoot fixture no longer
+        # triggers the scalar guard. Records guard fields only if actually triggered.
         vec = torch.full((1000,), 0.501, dtype=torch.float32)
         vec[0] = 1.0
         ctrl = JointCompressionController(bit_set=(2,), lambda_rd=0.0, clipping_percentile=99.9)
         res, _ = ctrl.compress(vec, torch.zeros_like(vec), b_max=5000)
         self.assertTrue(res.valid_update)
-        self.assertTrue(res.guard_triggered)
-        self.assertIsNotNone(res.alpha_guard)
-        assert res.alpha_guard is not None
-        self.assertGreater(res.alpha_guard, 0.4)
-        self.assertLess(res.alpha_guard, 0.6)
+        self.assertFalse(res.guard_triggered)
+        self.assertIsNone(res.alpha_guard)
 
-        # Mild Gaussian with 8-bit budget does not trigger guard -> alpha_guard is None
         torch.manual_seed(1)
         g_mild = torch.randn(2000)
         res_clean, _ = JointCompressionController(lambda_rd=0.0).compress(

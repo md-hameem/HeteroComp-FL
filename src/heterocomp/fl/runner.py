@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import copy
-import dataclasses
 import json
 import os
 import statistics
@@ -18,13 +17,15 @@ import yaml
 from sklearn.metrics import accuracy_score, f1_score  # type: ignore[import-untyped]
 from torch import nn
 
-from heterocomp.compression.controller import JointCompressionController
 from heterocomp.compression.quantizer import uniform_quantize_sparse
-from heterocomp.compression.unified import BAKEOFF_METHODS, compress_bakeoff_compressor
+from heterocomp.compression.unified import (
+    BAKEOFF_METHODS,
+    UnifiedRDController,
+    compress_bakeoff_compressor,
+)
 from heterocomp.compression.wire_bits import (
     HEADER_BITS,
     index_bit_width,
-    max_feasible_k,
     total_wire_bits,
 )
 from heterocomp.data.loaders import DatasetBundle, build_track_clients
@@ -32,9 +33,13 @@ from heterocomp.eval.metrics import evaluate_target_censoring, update_ema
 from heterocomp.fl.server import aggregate_active_updates
 from heterocomp.models import build_model
 from heterocomp.repro import RunRngs, git_commit, protocol_sha256, stable_sha256
-from heterocomp.systems.budget import compute_channel_bit_bounds, compute_max_payload_bits
+from heterocomp.systems.budget import compute_client_budget, max_feasible_baseline_k
 from heterocomp.systems.hardware import compute_local_compute_time_s, load_hardware_tiers
-from heterocomp.systems.radio import sample_rayleigh_rate_bps
+from heterocomp.systems.radio import (
+    sample_csi_rate_estimate,
+    sample_rayleigh_rate_bps,
+    validate_csi_parameters,
+)
 from heterocomp.types import ChannelSample, HardwareTier, NoUpdateReason
 
 RADIO_SPEED_KEYS = {
@@ -201,7 +206,9 @@ def run_fl_experiment(
     target_score: float | None = None,
     lambda_rd: float | None = _FROM_CFG,
     rate_est_error_frac: float = 0.0,
-    csi_backoff_factor: float = 1.0,
+    csi_backoff_factor: float | None = None,
+    csi_error_model: str | None = None,
+    csi_error_sigma: float | None = None,
     skip_test_eval: bool = False,
 ) -> dict[str, Any]:
     """Execute one complete FL run and write all required artifacts."""
@@ -218,7 +225,7 @@ def run_fl_experiment(
     comp_cfg = cfg["compression"]
     rng_mode = str(fed_cfg.get("rng_streams", "split"))
     unified_cfg = comp_cfg.get("unified", {}) or {}
-    unified_sparse_bits = tuple(int(b) for b in unified_cfg.get("sparse_bits", (1, 2, 4, 8)))
+    unified_sparse_bits = tuple(int(b) for b in unified_cfg.get("sparse_bits", (1, 2, 4)))
     unified_sparse_ratios = tuple(
         float(r) for r in unified_cfg.get("sparse_ratios", (0.02, 0.05, 0.10, 0.25))
     )
@@ -234,6 +241,42 @@ def run_fl_experiment(
     else:
         resolved_lambda = 0.0 if lambda_rd is None else float(lambda_rd)
 
+    # Resolve CSI estimation-error model without changing historical uniform callers.
+    csi_cfg = cfg.get("csi", {}) or {}
+    if csi_error_model is None:
+        if rate_est_error_frac > 0.0:
+            resolved_csi_model = "uniform"
+        else:
+            resolved_csi_model = str(csi_cfg.get("error_model", "uniform"))
+    else:
+        resolved_csi_model = str(csi_error_model)
+    if resolved_csi_model == "gaussian_log_normal":
+        if rate_est_error_frac > 0.0:
+            raise ValueError(
+                "rate_est_error_frac applies only to the legacy uniform CSI model; "
+                "use csi_error_sigma with gaussian_log_normal"
+            )
+        resolved_csi_sigma = float(
+            csi_error_sigma if csi_error_sigma is not None else csi_cfg.get("sigma", 0.0)
+        )
+        resolved_rate_frac = 0.0
+    else:
+        if csi_error_sigma is not None and float(csi_error_sigma) > 0.0:
+            raise ValueError("csi_error_sigma applies only to gaussian_log_normal CSI")
+        resolved_csi_sigma = 0.0
+        resolved_rate_frac = float(rate_est_error_frac)
+        if resolved_rate_frac == 0.0 and csi_error_model is None:
+            resolved_rate_frac = float(csi_cfg.get("uniform_error_frac", 0.0))
+    resolved_backoff = float(
+        csi_backoff_factor if csi_backoff_factor is not None else csi_cfg.get("backoff_factor", 1.0)
+    )
+    validate_csi_parameters(
+        resolved_csi_model,
+        rate_est_error_frac=resolved_rate_frac,
+        error_sigma=resolved_csi_sigma,
+        backoff_factor=resolved_backoff,
+    )
+
     run_settings = {
         "track": track,
         "dataset": bundle.name,
@@ -243,8 +286,10 @@ def run_fl_experiment(
         "radio_speed": radio_speed,
         "lr": resolved_lr,
         "lambda_rd": resolved_lambda,
-        "rate_est_error_frac": rate_est_error_frac,
-        "csi_backoff_factor": csi_backoff_factor,
+        "rate_est_error_frac": resolved_rate_frac,
+        "csi_error_model": resolved_csi_model,
+        "csi_error_sigma": resolved_csi_sigma,
+        "csi_backoff_factor": resolved_backoff,
         "rng_streams": rng_mode,
     }
     fingerprints = {
@@ -325,17 +370,20 @@ def run_fl_experiment(
     ema_thresh = [0.0 for _ in range(num_clients)]
     avg_var_prev = 0.0
     global_loss_est = 0.0
-    controller = JointCompressionController(
-        bit_set=comp_cfg["bit_set"],
-        delta_min=float(comp_cfg["delta_min"]),
+    # Canonical D3.1 controller: one UnifiedRDController shared by `heterocomp`
+    # and the `unified_rd_controller` bake-off arm; sparse menu is locked by config.
+    controller = UnifiedRDController(
         lambda_rd=resolved_lambda,
+        delta_min=float(comp_cfg["delta_min"]),
+        sparse_ratios=unified_sparse_ratios,
+        sparse_bits=unified_sparse_bits,
         clipping_percentile=float(comp_cfg["clipping_percentile"]),
         staleness_decay=float(comp_cfg["residual_staleness_decay"]),
-        residual_norm_cap_multiplier=float(comp_cfg["residual_norm_cap_multiplier"]),
     )
 
     prox_mu = 0.01 if method == "fedprox" else 0.0
     cum_bytes = 0
+    cum_downlink_bytes = 0
     ema_score: float | None = None
     ema_history: list[float] = []
     bytes_history: list[int] = []
@@ -358,6 +406,14 @@ def run_fl_experiment(
         "stc_1b": 0,
         "no_update": 0,
     }
+    conv_param_total = int(is_conv_param.sum().item())
+    fc_param_total = d_total - conv_param_total
+    accepted_conv_selected = 0
+    accepted_fc_selected = 0
+    sparse_accepted_updates = 0
+    sparse_zero_conv_updates = 0
+    csi_raw_overestimates = 0
+    csi_est_overestimates = 0
     ctrl_times_ms: list[float] = []
     sim_energies_j: list[float] = []
 
@@ -384,12 +440,16 @@ def run_fl_experiment(
                 deadline_s = float(cfg["deadlines"][tier.name][radio_speed])
                 sim_comp_s = compute_local_compute_time_s(local_steps, flops_per_step, tier)
                 rate_bps = sample_rayleigh_rate_bps(median_bps, rngs.channel)
-                if rate_est_error_frac > 0.0:
-                    est_noise = float(rngs.csi.uniform(-rate_est_error_frac, rate_est_error_frac))
-                    raw_est_bps = max(1e3, rate_bps * (1.0 + est_noise))
-                else:
-                    raw_est_bps = rate_bps
-                est_rate_bps = max(1e3, raw_est_bps * float(csi_backoff_factor))
+                raw_est_bps, est_rate_bps = sample_csi_rate_estimate(
+                    rate_bps,
+                    rngs.csi,
+                    model=resolved_csi_model,
+                    rate_est_error_frac=resolved_rate_frac,
+                    error_sigma=resolved_csi_sigma,
+                    backoff_factor=resolved_backoff,
+                )
+                raw_csi_overestimated = raw_est_bps > rate_bps
+                est_csi_overestimated = est_rate_bps > rate_bps
 
                 est_channel = ChannelSample(
                     rate_bps=est_rate_bps, access_delay_s=access_delay_s, deadline_s=deadline_s
@@ -397,11 +457,11 @@ def run_fl_experiment(
                 true_channel = ChannelSample(
                     rate_bps=rate_bps, access_delay_s=access_delay_s, deadline_s=deadline_s
                 )
-                b_max, infeasible_reason = compute_max_payload_bits(tier, est_channel, sim_comp_s)
-                est_total_bits, energy_binding, est_total_reason = compute_channel_bit_bounds(
-                    tier, est_channel, sim_comp_s
-                )
-                _, true_energy_binding, _ = compute_channel_bit_bounds(tier, true_channel, sim_comp_s)
+                # One gross wire-bit Budget ledger shared by every method branch.
+                est_budget = compute_client_budget(tier, est_channel, sim_comp_s)
+                infeasible_reason = est_budget.infeasible_reason
+                true_budget = compute_client_budget(tier, true_channel, sim_comp_s)
+                true_energy_binding = true_budget.energy_binding
 
                 client_loss_val = (
                     _eval_client_loss(global_model, clients_x_t[cid], clients_y_t[cid])
@@ -435,6 +495,9 @@ def run_fl_experiment(
                 used_b = 32
                 wire_bits = d_total * 32 + HEADER_BITS
                 host_topk_ms = 0.0
+                conv_selected_params = 0
+                fc_selected_params = 0
+                sparse_update = False
 
                 if method == "fedavg_ref":
                     # Zero-miss unconstrained FedAvg reference used strictly to anchor tau_{d, alpha}
@@ -449,7 +512,7 @@ def run_fl_experiment(
                         reason_str = miss_reason.value
                         wire_bits = HEADER_BITS + 1
                     send_flat = delta_flat
-                elif method in BAKEOFF_METHODS:
+                elif method == "heterocomp" or method in BAKEOFF_METHODS:
                     delta_cpu = delta_flat.detach().cpu()
                     ef_enabled = not bool(comp_cfg.get("disable_error_feedback", False))
                     cur_res = (
@@ -457,20 +520,28 @@ def run_fl_experiment(
                         if ef_enabled
                         else torch.zeros_like(residuals_cpu[cid])
                     )
-                    res, next_e = compress_bakeoff_compressor(
-                        method=method,
-                        gradient=delta_cpu,
-                        residual=cur_res,
-                        total_bit_budget=est_total_bits,
-                        infeasible_reason=est_total_reason,
-                        lambda_rd=resolved_lambda,
-                        delta_min=float(comp_cfg["delta_min"]),
-                        clipping_percentile=float(comp_cfg["clipping_percentile"]),
-                        staleness_decay=staleness_decay,
-                        sparse_bits=unified_sparse_bits,
-                        sparse_ratios=unified_sparse_ratios,
-                        capped_ratio=capped_ratio,
-                    )
+                    if method in ("heterocomp", "unified_rd_controller"):
+                        res, next_e = controller.compress(
+                            gradient=delta_cpu,
+                            residual=cur_res,
+                            total_bit_budget=est_budget.total_bits,
+                            infeasible_reason=infeasible_reason,
+                        )
+                    else:
+                        res, next_e = compress_bakeoff_compressor(
+                            method=method,
+                            gradient=delta_cpu,
+                            residual=cur_res,
+                            total_bit_budget=est_budget.total_bits,
+                            infeasible_reason=infeasible_reason,
+                            lambda_rd=resolved_lambda,
+                            delta_min=float(comp_cfg["delta_min"]),
+                            clipping_percentile=float(comp_cfg["clipping_percentile"]),
+                            staleness_decay=staleness_decay,
+                            sparse_bits=unified_sparse_bits,
+                            sparse_ratios=unified_sparse_ratios,
+                            capped_ratio=capped_ratio,
+                        )
                     valid_update = res.valid_update
                     guard_triggered = res.guard_triggered
                     alpha_guard = res.alpha_guard
@@ -481,7 +552,22 @@ def run_fl_experiment(
                     wire_bits = res.wire_bits
                     host_topk_ms = res.host_topk_time_ms
                     reason_str = res.reason_code.value if res.reason_code else "ok"
-                    # Physical check against TRUE channel rate (captures CSI estimation errors F11)
+                    if res.valid_update:
+                        if res.selected_indices is not None:
+                            selected_idx_t = torch.as_tensor(
+                                res.selected_indices, dtype=torch.long
+                            )
+                            conv_selected_params = int(
+                                is_conv_param[selected_idx_t].sum().item()
+                            )
+                            fc_selected_params = int(
+                                selected_idx_t.numel() - conv_selected_params
+                            )
+                            sparse_update = True
+                        else:
+                            conv_selected_params = conv_param_total
+                            fc_selected_params = fc_param_total
+                    # Physical check against TRUE channel rate (captures CSI estimation errors F11).
                     miss_reason = (
                         _true_channel_check(
                             wire_bits, rate_bps, access_delay_s, deadline_s, tier, sim_comp_s
@@ -491,12 +577,21 @@ def run_fl_experiment(
                     )
                     if valid_update:
                         if miss_reason is not None:
+                            # Rejected/no-ACK update never commits: decay ONLY the old residual
+                            # (no residual norm cap), matching every other D3.1 path.
                             valid_update = False
                             arm_name = "no_update"
                             realized_delta = None
+                            guard_triggered = False
+                            alpha_guard = None
+                            used_k = 0
+                            used_b = 0
+                            conv_selected_params = 0
+                            fc_selected_params = 0
+                            sparse_update = False
                             reason_str = miss_reason.value
                             wire_bits = HEADER_BITS + 1
-                            next_e = staleness_decay * cur_res
+                            next_e = (staleness_decay * cur_res).to(next_e.dtype)
                             send_flat = torch.zeros_like(delta_flat)
                         else:
                             send_flat = (
@@ -507,62 +602,12 @@ def run_fl_experiment(
                     else:
                         send_flat = torch.zeros_like(delta_flat)
                     residuals_cpu[cid] = next_e if ef_enabled else torch.zeros_like(next_e)
-                elif method == "heterocomp":
-                    delta_cpu = delta_flat.detach().cpu()
-                    ef_enabled = not bool(comp_cfg.get("disable_error_feedback", False))
-                    cur_res = (
-                        residuals_cpu[cid]
-                        if ef_enabled
-                        else torch.zeros_like(residuals_cpu[cid])
-                    )
-                    res, next_e = controller.compress(
-                        delta_cpu, cur_res, b_max=b_max, infeasible_reason=infeasible_reason
-                    )
-                    miss_reason = (
-                        _true_channel_check(
-                            res.wire_bits, rate_bps, access_delay_s, deadline_s, tier, sim_comp_s
-                        )
-                        if res.valid_update
-                        else None
-                    )
-                    if miss_reason is not None:
-                        # Planned against the ESTIMATED rate but too slow on the TRUE channel:
-                        # same no-update rule as the controller's own infeasible path.
-                        next_e = torch.from_numpy(
-                            controller._cap_residual_np(
-                                (staleness_decay * cur_res).numpy(), delta_cpu.numpy()
-                            )
-                        ).reshape_as(cur_res)
-                        res = dataclasses.replace(
-                            res,
-                            valid_update=False,
-                            k=0,
-                            bit_width=None,
-                            wire_bits=HEADER_BITS + 1,
-                            compressed_delta=None,
-                            reason_code=miss_reason,
-                            guard_triggered=False,
-                            alpha_guard=None,
-                        )
-                    residuals_cpu[cid] = next_e if ef_enabled else torch.zeros_like(next_e)
-                    valid_update = res.valid_update
-                    guard_triggered = res.guard_triggered
-                    alpha_guard = res.alpha_guard
-                    used_k = res.k
-                    used_b = res.bit_width or 0
-                    wire_bits = res.wire_bits
-                    host_topk_ms = res.host_topk_time_ms
-                    reason_str = res.reason_code.value if res.reason_code else "ok"
-                    send_flat = (
-                        res.compressed_delta.to(device)
-                        if res.compressed_delta is not None
-                        else torch.zeros_like(delta_flat)
-                    )
                 else:
                     delta_cpu = delta_flat.detach().cpu()
                     bl_cfg = cfg.get("baselines", {})
                     r_vec = delta_cpu + residuals_cpu[cid]
                     update_ef = True
+                    budget_no_update_reason: NoUpdateReason | None = None
                     if method == "qsgd":
                         q_bits = int(bl_cfg.get("qsgd", {}).get("bits", 4))
                         q_vec, _ = uniform_quantize_sparse(
@@ -587,16 +632,24 @@ def run_fl_experiment(
                         topk4_ratio = float(
                             bl_cfg.get("topk4_capped", bl_cfg.get("topk4", {})).get("ratio", 0.25)
                         )
-                        cap_k4 = max_feasible_k(b_max, 4, d_total) if b_max > 0 else 1
-                        used_k = max(1, min(int(topk4_ratio * d_total), cap_k4))
-                        _, top_idx = torch.topk(r_vec.abs(), k=used_k, sorted=False)
-                        q_sub, _ = uniform_quantize_sparse(
-                            r_vec[top_idx], bit_width=4, clip_percentile=99.9
+                        target_k = max(1, min(d_total, int(topk4_ratio * d_total)))
+                        used_k, budget_no_update_reason = max_feasible_baseline_k(
+                            est_budget, 4, d_total, target_k=target_k
                         )
-                        q_vec = torch.zeros_like(r_vec)
-                        q_vec[top_idx] = q_sub
-                        used_b = 4
-                        wire_bits = total_wire_bits(used_k, 4, d_total)
+                        if budget_no_update_reason is not None:
+                            used_k = 0
+                            used_b = 0
+                            q_vec = torch.zeros_like(r_vec)
+                            wire_bits = HEADER_BITS + 1
+                        else:
+                            _, top_idx = torch.topk(r_vec.abs(), k=used_k, sorted=False)
+                            q_sub, _ = uniform_quantize_sparse(
+                                r_vec[top_idx], bit_width=4, clip_percentile=99.9
+                            )
+                            q_vec = torch.zeros_like(r_vec)
+                            q_vec[top_idx] = q_sub
+                            used_b = 4
+                            wire_bits = total_wire_bits(used_k, 4, d_total)
                     elif method == "fl_cate":
                         # Vaishnav et al. (IEEE IoT-J 2025): argmax_B (||S_B(r)||^2/||r||^2) / Cost_B
                         grid_ratios = bl_cfg.get("fl_cate", {}).get(
@@ -704,24 +757,35 @@ def run_fl_experiment(
                         # topk (configurable ratio) or adamc (adaptive sparsity up to max_ratio)
                         if method == "adamc":
                             max_ratio = float(bl_cfg.get("adamc", {}).get("max_ratio", 0.15))
-                            cap_k = max_feasible_k(b_max, 32, d_total) if b_max > 0 else 1
-                            used_k = max(1, min(int(max_ratio * d_total), cap_k))
+                            target_k = max(1, min(d_total, int(max_ratio * d_total)))
+                            used_k, budget_no_update_reason = max_feasible_baseline_k(
+                                est_budget, 32, d_total, target_k=target_k
+                            )
                         else:
                             topk_ratio = float(bl_cfg.get("topk", {}).get("ratio", 0.10))
                             used_k = max(1, min(d_total, int(topk_ratio * d_total)))
-                        _, top_idx = torch.topk(r_vec.abs(), k=used_k, sorted=False)
-                        q_vec = torch.zeros_like(r_vec)
-                        q_vec[top_idx] = r_vec[top_idx]
-                        used_b = 32
-                        wire_bits = (
-                            d_total * 32 + HEADER_BITS
-                            if used_k >= d_total
-                            else total_wire_bits(used_k, 32, d_total)
-                        )
+                        if budget_no_update_reason is not None:
+                            used_k = 0
+                            used_b = 0
+                            q_vec = torch.zeros_like(r_vec)
+                            wire_bits = HEADER_BITS + 1
+                        else:
+                            _, top_idx = torch.topk(r_vec.abs(), k=used_k, sorted=False)
+                            q_vec = torch.zeros_like(r_vec)
+                            q_vec[top_idx] = r_vec[top_idx]
+                            used_b = 32
+                            wire_bits = (
+                                d_total * 32 + HEADER_BITS
+                                if used_k >= d_total
+                                else total_wire_bits(used_k, 32, d_total)
+                            )
 
-                    miss_reason = _true_channel_check(
-                        wire_bits, rate_bps, access_delay_s, deadline_s, tier, sim_comp_s
-                    )
+                    if budget_no_update_reason is not None:
+                        miss_reason = budget_no_update_reason
+                    else:
+                        miss_reason = _true_channel_check(
+                            wire_bits, rate_bps, access_delay_s, deadline_s, tier, sim_comp_s
+                        )
                     # Residual moves only AFTER the physical check: a missed upload must not
                     # remove q from the client's error-feedback memory (it never reached the server).
                     residuals_cpu[cid] = _next_baseline_residual(
@@ -757,6 +821,10 @@ def run_fl_experiment(
                         if min_realized_delta is None
                         else min(min_realized_delta, realized_delta)
                     )
+                if raw_csi_overestimated:
+                    csi_raw_overestimates += 1
+                if est_csi_overestimated:
+                    csi_est_overestimates += 1
                 if missed:
                     deadline_misses += 1
                     no_update_reasons[reason_str] += 1
@@ -770,6 +838,12 @@ def run_fl_experiment(
                         bit_counts[used_b] += 1
                     if arm_name in arm_counts:
                         arm_counts[arm_name] += 1
+                    accepted_conv_selected += conv_selected_params
+                    accepted_fc_selected += fc_selected_params
+                    if sparse_update:
+                        sparse_accepted_updates += 1
+                        if conv_selected_params == 0:
+                            sparse_zero_conv_updates += 1
                 round_bytes += sim_bytes
 
                 if valid_update:
@@ -800,13 +874,22 @@ def run_fl_experiment(
                             "sim_deadline_miss": missed,
                             "energy_binding": true_energy_binding,
                             "true_rate_bps": rate_bps,
+                            "raw_est_rate_bps": raw_est_bps,
                             "est_rate_bps": est_rate_bps,
+                            "csi_error_model": resolved_csi_model,
+                            "csi_error_sigma": resolved_csi_sigma,
+                            "csi_backoff_factor": resolved_backoff,
                             "deadline_s": deadline_s,
                             "host_controller_time_ms": host_ctrl_ms,
                             "host_topk_time_ms": host_topk_ms,
+                            "valid_update": valid_update,
                             "k": used_k,
                             "bit_width": used_b,
                             "arm_name": arm_name,
+                            "conv_selected_params": conv_selected_params,
+                            "fc_selected_params": fc_selected_params,
+                            "conv_param_total": conv_param_total,
+                            "fc_param_total": fc_param_total,
                             "realized_delta": realized_delta,
                             "guard_triggered": guard_triggered,
                             "alpha_guard": alpha_guard,
@@ -833,7 +916,11 @@ def run_fl_experiment(
                 for p, nw in zip(global_model.parameters(), next_weights, strict=True):
                     p.copy_(nw)
 
+            # Server broadcasts the full flat-float32 global model each round. This
+            # downlink is logged separately and is NOT part of uplink-only bytes_to_target.
+            round_downlink_bytes = d_total * 4
             cum_bytes += round_bytes
+            cum_downlink_bytes += round_downlink_bytes
             val_score = _evaluate_model(global_model, val_x_t, bundle.val_y, bundle.metric_name)
             ema_score = update_ema(ema_score, val_score, rho=float(fed_cfg["target_ema_rho"]))
             ema_history.append(ema_score)
@@ -848,6 +935,8 @@ def run_fl_experiment(
                         "no_update_clients": round_misses,
                         "sim_round_bytes": round_bytes,
                         "sim_cum_bytes": cum_bytes,
+                        "sim_round_downlink_bytes": round_downlink_bytes,
+                        "sim_cum_downlink_bytes": cum_downlink_bytes,
                         "val_score": val_score,
                         "ema_score": ema_score,
                         "host_round_wall_clock_s": host_round_s,
@@ -885,11 +974,18 @@ def run_fl_experiment(
         "radio_speed": radio_speed,
         "lr": resolved_lr,
         "lambda_rd": resolved_lambda,
-        "rate_est_error_frac": rate_est_error_frac,
-        "csi_backoff_factor": csi_backoff_factor,
+        "rate_est_error_frac": resolved_rate_frac,
+        "csi_error_model": resolved_csi_model,
+        "csi_error_sigma": resolved_csi_sigma,
+        "csi_backoff_factor": resolved_backoff,
+        "csi_raw_overestimate_rate": csi_raw_overestimates / total_cnt,
+        "csi_est_overestimate_rate": csi_est_overestimates / total_cnt,
         "final_val_score": ema_history[-1] if ema_history else 0.0,
         "final_test_score": test_score,
         "total_sim_bytes": cum_bytes,
+        "total_sim_downlink_bytes": cum_downlink_bytes,
+        "bytes_to_target_accounting": "uplink_only",
+        "downlink_included_in_bytes_to_target": False,
         # Legacy name kept for existing reports: counts EVERY no-update (deadline, energy,
         # contraction, zero residual). Use the explicit rates below in new tables.
         "deadline_miss_rate": deadline_misses / total_cnt,
@@ -902,6 +998,27 @@ def run_fl_experiment(
         "rng_streams": rng_mode,
         **fingerprints,
         "guard_trigger_rate": guard_triggers / total_cnt,
+        "conv_param_fraction": conv_param_total / max(1, d_total),
+        "conv_selected_fraction": (
+            accepted_conv_selected / (accepted_conv_selected + accepted_fc_selected)
+            if (accepted_conv_selected + accepted_fc_selected) > 0
+            else None
+        ),
+        "conv_selection_ratio": (
+            (accepted_conv_selected / (accepted_conv_selected + accepted_fc_selected))
+            / (conv_param_total / d_total)
+            if (accepted_conv_selected + accepted_fc_selected) > 0 and conv_param_total > 0
+            else None
+        ),
+        "accepted_conv_selected_params": accepted_conv_selected,
+        "accepted_fc_selected_params": accepted_fc_selected,
+        "sparse_accepted_updates": sparse_accepted_updates,
+        "sparse_zero_conv_updates": sparse_zero_conv_updates,
+        "sparse_zero_conv_update_rate": (
+            sparse_zero_conv_updates / sparse_accepted_updates
+            if sparse_accepted_updates > 0
+            else None
+        ),
         "min_realized_delta": min_realized_delta,
         "energy_binding_pct": 100.0 * energy_binding_count / total_cnt,
         "energy_drop_pct": 100.0 * energy_drop_count / total_cnt,

@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 900" role="img" aria-labelledby="df-title df-desc">
+  <title id="df-title">HeteroComp-FL ESP32-S3-first Data Flow — Two Parallel Client Lanes</title>
+  <desc id="df-desc">Two parallel ESP32-S3 C client lanes run local training, residual-augmented UnifiedRD compression (dense 1/2-bit arms plus sparse {1b,2b,4b} arms), Golomb-Rice or bitmask packing, and send binary payloads over Wi-Fi to a native Python aggregation server on an existing laptop. The server validates frames, returns explicit accept/reject acknowledgments, aggregates accepted sample-weighted deltas with global norm clipping, and broadcasts the global model downlink; clients commit error feedback only on an accepted ACK. Telemetry keeps sim_* and host_* separate and logs uplink and downlink bytes separately.</desc>
+  <defs>
+    <style>
+      .bg { fill: #f8fafc; }
+      .title { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 24px; font-weight: 700; fill: #1f2433; }
+      .subtitle { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 13px; font-weight: 400; fill: #4f5d75; }
+      .client-card { fill: #ffffff; stroke: #94a3b8; stroke-width: 1.5; }
+      .client-dash { fill: #ffffff; stroke: #94a3b8; stroke-width: 1.5; stroke-dasharray: 7 5; }
+      .client-title { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 15px; font-weight: 700; fill: #1f2433; }
+      .client-sub { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 11px; font-weight: 600; fill: #64748b; }
+      .sub-box { fill: #f8fafc; stroke: #cbd5e1; stroke-width: 1.25; }
+      .sub-title { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 12.5px; font-weight: 700; fill: #1f2433; }
+      .sub-line { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 10.5px; font-weight: 400; fill: #475569; }
+      .sub-mono { font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace; font-size: 10.5px; font-weight: 500; fill: #0f172a; }
+      .shared-card { fill: #ffffff; stroke: #94a3b8; stroke-width: 1.5; }
+      .shared-title { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 15px; font-weight: 700; fill: #1f2433; }
+      .shared-sub { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 10.5px; font-weight: 600; fill: #64748b; letter-spacing: 0.05em; }
+      .line { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 12px; font-weight: 400; fill: #334155; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace; font-size: 11px; font-weight: 500; fill: #0f172a; }
+      .eq { font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace; font-size: 10px; font-weight: 500; fill: #0f172a; }
+      .arrow { fill: none; stroke: #475569; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      .arrow-blue { fill: none; stroke: #2e5aa8; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+      .arrow-label { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 10.5px; font-weight: 600; fill: #475569; }
+      .invariant { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 11.5px; font-weight: 600; fill: #334155; }
+    </style>
+    <marker id="df-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 2 L 9 5 L 1 8 z" fill="#475569"/>
+    </marker>
+    <marker id="df-arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 2 L 9 5 L 1 8 z" fill="#2e5aa8"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1280" height="900"/>
+  <text class="title" x="40" y="42">HeteroComp-FL — ESP32-S3-first Per-Round Data Flow</text>
+  <text class="subtitle" x="40" y="66">Two parallel C client lanes merge at one native laptop aggregation server · no Flower runtime · second lane optional</text>
+
+  <!-- Lane 1 -->
+  <rect class="client-card" x="30" y="120" width="380" height="294" rx="12"/>
+  <rect x="30" y="120" width="380" height="6" rx="3" fill="#2e5aa8"/>
+  <text class="client-title" x="50" y="150">ESP32-S3 #1 · C client lane</text>
+  <text class="client-sub" x="50" y="168">192.168.50.31 · Tier 1 · REQUIRED FOR F10</text>
+
+  <rect class="sub-box" x="48" y="182" width="344" height="58" rx="7"/>
+  <text class="sub-title" x="64" y="202">1 · Local shard (flash / PSRAM)</text>
+  <text class="sub-line" x="64" y="221">feature tensor + labels · never leaves device</text>
+
+  <rect class="sub-box" x="48" y="252" width="344" height="68" rx="7"/>
+  <text class="sub-title" x="64" y="270">2 · C local training</text>
+  <text class="sub-line" x="64" y="286">forward + backward · S = 15 SGD · momentum 0.9</text>
+  <text class="sub-line" x="64" y="300">fresh optimizer/round · δ = w_t − w_i^(t,S)</text>
+  <text class="sub-line" x="64" y="314">batch 32 · weight decay 5e-4 · lr per dataset</text>
+
+  <rect class="sub-box" x="48" y="328" width="344" height="74" rx="7"/>
+  <text class="sub-title" x="64" y="346">3 · C UnifiedRD + wire codec</text>
+  <text class="sub-line" x="64" y="362">dense 1b/2b + sparse {1b,2b,4b} · δ_min=0.05</text>
+  <text class="sub-line" x="64" y="378">GR / bitmask · α guard · no_update + reason</text>
+  <text class="sub-line" x="64" y="394">EF commits on ACK · payload ≤ B_max</text>
+
+  <path class="arrow" d="M 220 240 L 220 250" marker-end="url(#df-arr)"/>
+  <path class="arrow" d="M 220 316 L 220 326" marker-end="url(#df-arr)"/>
+
+  <!-- Lane 2 -->
+  <rect class="client-dash" x="30" y="470" width="380" height="294" rx="12"/>
+  <rect x="30" y="470" width="380" height="6" rx="3" fill="#6b4fa0"/>
+  <text class="client-title" x="50" y="500">ESP32-S3 #2 · C client lane (optional)</text>
+  <text class="client-sub" x="50" y="518">192.168.50.32 · Tier 1 · ONLY FOR 2-CLIENT SANITY</text>
+
+  <rect class="sub-box" x="48" y="532" width="344" height="58" rx="7"/>
+  <text class="sub-title" x="64" y="552">1 · Local shard (flash / PSRAM)</text>
+  <text class="sub-line" x="64" y="571">feature tensor + labels · never leaves device</text>
+
+  <rect class="sub-box" x="48" y="602" width="344" height="68" rx="7"/>
+  <text class="sub-title" x="64" y="620">2 · C local training</text>
+  <text class="sub-line" x="64" y="636">forward + backward · S = 15 SGD · momentum 0.9</text>
+  <text class="sub-line" x="64" y="650">fresh optimizer/round · δ = w_t − w_i^(t,S)</text>
+  <text class="sub-line" x="64" y="664">batch 32 · weight decay 5e-4 · lr per dataset</text>
+
+  <rect class="sub-box" x="48" y="678" width="344" height="74" rx="7"/>
+  <text class="sub-title" x="64" y="696">3 · C UnifiedRD + wire codec</text>
+  <text class="sub-line" x="64" y="712">dense 1b/2b + sparse {1b,2b,4b} · δ_min=0.05</text>
+  <text class="sub-line" x="64" y="728">GR / bitmask · α guard · no_update + reason</text>
+  <text class="sub-line" x="64" y="744">EF commits on ACK · payload ≤ B_max</text>
+
+  <path class="arrow" d="M 220 590 L 220 600" marker-end="url(#df-arr)"/>
+  <path class="arrow" d="M 220 666 L 220 676" marker-end="url(#df-arr)"/>
+
+  <!-- Merge both payloads into AP -->
+  <path class="arrow" d="M 410 330 L 435 330 L 435 680 L 410 680"/>
+  <path class="arrow" d="M 435 505 L 454 505" marker-end="url(#df-arr)"/>
+  <text class="arrow-label" x="414" y="321">payload_1</text>
+  <text class="arrow-label" x="414" y="671">payload_2</text>
+
+  <!-- AP -->
+  <rect class="shared-card" x="460" y="420" width="165" height="180" rx="10"/>
+  <rect x="460" y="420" width="165" height="5" rx="2.5" fill="#2a7b66"/>
+  <text class="shared-title" x="476" y="448">Wi-Fi AP</text>
+  <text class="mono" x="476" y="468">192.168.50.1</text>
+  <text class="line" x="476" y="492">2.4 GHz · isolated</text>
+  <text class="line" x="476" y="512">forwards both payloads</text>
+  <text class="line" x="476" y="532">no tc on ESP client</text>
+  <text class="line" x="476" y="552">observed timing only</text>
+  <text class="line" x="476" y="572">no WAN route</text>
+
+  <!-- Server -->
+  <rect class="shared-card" x="680" y="190" width="275" height="360" rx="12"/>
+  <rect x="680" y="190" width="275" height="6" rx="3" fill="#2e5aa8"/>
+  <text class="shared-title" x="700" y="220">Laptop: native server</text>
+  <text class="shared-sub" x="700" y="238">X86 · BINARY TCP :9000 · NO FLOWER</text>
+  <text class="line" x="700" y="266">decode payload_i (Python codec)</text>
+  <text class="line" x="700" y="290">validate header / bounds / round</text>
+  <text class="line" x="700" y="314">send ACCEPT / REJECT ACK per client</text>
+  <text class="eq" x="700" y="338">agg_t = Σ n_i δ̂_i / (Σ n_i + ε)</text>
+  <text class="eq" x="700" y="358">clip_scale = min(1, C_max/(‖agg_t‖+ε))</text>
+  <text class="eq" x="700" y="378">w_(t+1) = w_t −</text>
+  <text class="eq" x="700" y="396">  η_server · clip_scale · agg_t</text>
+  <text class="line" x="700" y="420">no accepted update: keep w_t</text>
+  <text class="line" x="700" y="444">log uplink bytes; log downlink separately</text>
+  <text class="line" x="700" y="470">n = 1 for F10 profiling</text>
+  <text class="line" x="700" y="494">n = 2 for optional sanity</text>
+  <text class="line" x="700" y="518">measured timing: host_* · never "Flower"</text>
+
+  <!-- AP -> server -->
+  <path class="arrow" d="M 625 505 L 674 505" marker-end="url(#df-arr)"/>
+  <text class="arrow-label" x="632" y="496">TCP</text>
+
+  <!-- Telemetry -->
+  <rect class="shared-card" x="1005" y="150" width="245" height="340" rx="12"/>
+  <rect x="1005" y="150" width="245" height="6" rx="3" fill="#475569"/>
+  <text class="shared-title" x="1025" y="180">Validation + telemetry</text>
+  <text class="shared-sub" x="1025" y="198">LAPTOP · EVIDENCE LAYER</text>
+  <text class="line" x="1025" y="226">accuracy / macro-F1</text>
+  <text class="line" x="1025" y="250">bytes_to_target · not_reached</text>
+  <text class="line" x="1025" y="274">no_update reason histogram</text>
+  <text class="line" x="1025" y="298">active set per round</text>
+  <text class="line" x="1025" y="322">sim_tx_time / sim_energy</text>
+  <text class="line" x="1025" y="346">sim_deadline_miss</text>
+  <text class="line" x="1025" y="370">host_controller_time_ms</text>
+  <text class="line" x="1025" y="394">host_train_step_ms</text>
+  <text class="line" x="1025" y="418">host_peak_heap_bytes</text>
+  <text class="line" x="1025" y="442">protocol_sha256 · run hash</text>
+  <text class="line" x="1025" y="466">next-round trigger</text>
+
+  <path class="arrow" d="M 955 310 L 999 310" marker-end="url(#df-arr)"/>
+  <text class="arrow-label" x="961" y="301">metrics</text>
+
+  <!-- Broadcast back -->
+  <path class="arrow-blue" d="M 817 190 L 817 88 L 18 88 L 18 230 L 24 230" marker-end="url(#df-arr-blue)"/>
+  <path class="arrow-blue" d="M 18 230 L 18 600 L 24 600" marker-end="url(#df-arr-blue)"/>
+  <text class="arrow-label" x="340" y="82">ACK/reject then broadcast global model w_(t+1) + round status (downlink)</text>
+
+  <!-- Invariants strip -->
+  <rect x="30" y="800" width="1220" height="76" rx="10" fill="#eef2f7" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text class="invariant" x="50" y="826">No raw data leaves either ESP · wire_bits ≤ B_max · header 384b + scale 32b + optional guard 32b + 2-bit extra 32b</text>
+  <text class="invariant" x="50" y="848">no_update logged with reason · residual decays ×0.9 on no-update/reject/timeout · EF commits only on ACCEPT ACK</text>
+  <text class="sub-line" x="50" y="868">bytes = ceil(wire_bits/8) with zero padding · Python/C frozen wire format · bytes_to_target is uplink-only (log downlink separately) · sim_* ≠ host_*</text>
+</svg>

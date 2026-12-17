@@ -1,14 +1,13 @@
 """Kaggle environment bootstrapper.
 
-Inspects T4 GPU, CPU, RAM, and /kaggle/working disk space, installs `flwr==1.45.0`
-and `heterocomp-fl` without reinstalling Kaggle's pre-installed PyTorch stack,
+Inspects T4 GPU, CPU, RAM, and /kaggle/working disk space, installs the editable
+`heterocomp-fl` package without reinstalling Kaggle's pre-installed PyTorch stack,
 verifies dataset mount paths, and optionally downloads public CC BY 4.0 datasets.
 """
 
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import os
 import shutil
 import subprocess
@@ -25,8 +24,6 @@ def _ensure_dependencies(install_deps: bool) -> None:
     if not install_deps:
         return
     cmds: list[list[str]] = []
-    if importlib.util.find_spec("flwr") is None:
-        cmds.append([sys.executable, "-m", "pip", "install", "-q", "flwr==1.45.0"])
     cmds.append(
         [sys.executable, "-m", "pip", "install", "-q", "--no-build-isolation", "--no-deps", "-e", "."]
     )
@@ -41,7 +38,7 @@ def main() -> None:
     parser.add_argument(
         "--install-deps",
         action="store_true",
-        help="Install flwr==1.45.0 (if missing) and editable heterocomp-fl package.",
+        help="Install the editable heterocomp-fl package.",
     )
     parser.add_argument(
         "--download-public",

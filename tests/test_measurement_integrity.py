@@ -193,13 +193,23 @@ class TestConfigMenu(unittest.TestCase):
             np.random.default_rng(3).standard_t(df=3, size=5000).astype(np.float32)
         )
         z = torch.zeros_like(g)
-        full, _ = compress_bakeoff_compressor("unified_rd_controller", g, z, 10**7, lambda_rd=2.0)
-        trimmed, _ = compress_bakeoff_compressor(
-            "unified_rd_controller", g, z, 10**7, lambda_rd=2.0, sparse_bits=(1, 2, 4)
+        default_menu, _ = compress_bakeoff_compressor(
+            "unified_rd_controller", g, z, 10**7, lambda_rd=2.0
         )
-        self.assertEqual(full.arm_name, "sp_8b")
-        self.assertNotEqual(trimmed.arm_name, "sp_8b")
-        self.assertNotEqual(trimmed.bit_width, 8)
+        self.assertNotEqual(default_menu.arm_name, "sp_8b")
+        self.assertNotEqual(default_menu.bit_width, 8)
+        self.assertIn(default_menu.bit_width, (1, 2, 4))
+        # Explicit legacy 8-bit fixture remains selectable when passed deliberately.
+        legacy_menu, _ = compress_bakeoff_compressor(
+            "unified_rd_controller", g, z, 10**7, lambda_rd=2.0, sparse_bits=(1, 2, 4, 8)
+        )
+        self.assertEqual(legacy_menu.arm_name, "sp_8b")
+        self.assertEqual(legacy_menu.bit_width, 8)
+        legacy_baseline, _ = compress_bakeoff_compressor(
+            "sparse_02_8b_ef", g, z, 10**7, lambda_rd=2.0
+        )
+        self.assertEqual(legacy_baseline.arm_name, "sp_8b")
+        self.assertEqual(legacy_baseline.bit_width, 8)
 
     def test_stc_ratio_override(self) -> None:
         g = torch.from_numpy(np.random.default_rng(4).normal(size=10_000).astype(np.float32))

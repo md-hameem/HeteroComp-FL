@@ -23,7 +23,11 @@ class TestConfigAndContracts(unittest.TestCase):
         cfg = load_config(REPO_ROOT / "configs" / "base.yaml")
         self.assertEqual(cfg["project"]["spec_version"], "v3.0")
         self.assertEqual(cfg["seeds"], [13, 29, 47, 71, 101])
-        self.assertEqual(cfg["compression"]["bit_set"], [2, 4, 8])
+        self.assertEqual(cfg["compression"]["bit_set"], [1, 2, 4])
+        self.assertEqual(cfg["compression"]["unified"]["sparse_bits"], [1, 2, 4])
+        self.assertAlmostEqual(cfg["models"]["uci_har"]["flops_per_sample_mflops"], 17.632)
+        self.assertAlmostEqual(cfg["models"]["wisdm"]["flops_per_sample_mflops"], 7.245)
+        self.assertAlmostEqual(cfg["models"]["edge_iiot"]["flops_per_sample_mflops"], 0.078)
         self.assertEqual(cfg["compression"]["selection_mode"], "rate_distortion")
         self.assertAlmostEqual(cfg["compression"]["delta_min"], 0.05)
         self.assertAlmostEqual(cfg["compression"]["lambda_rd"], 2.5)
@@ -40,7 +44,38 @@ class TestConfigAndContracts(unittest.TestCase):
         cfg = load_config(REPO_ROOT / "configs" / "step0_sanity.yaml")
         self.assertEqual(cfg["federated"]["server_rounds"], 50)
         self.assertEqual(cfg["seeds"], [13])
-        self.assertEqual(cfg["compression"]["bit_set"], [2, 4, 8])
+        self.assertEqual(cfg["compression"]["bit_set"], [1, 2, 4])
+        self.assertEqual(cfg["compression"]["unified"]["sparse_bits"], [1, 2, 4])
+        self.assertAlmostEqual(cfg["models"]["uci_har"]["flops_per_sample_mflops"], 17.632)
+        self.assertAlmostEqual(cfg["models"]["wisdm"]["flops_per_sample_mflops"], 7.245)
+        self.assertAlmostEqual(cfg["models"]["edge_iiot"]["flops_per_sample_mflops"], 0.078)
+
+    def test_compression_menu_validator_edges(self) -> None:
+        from heterocomp.config import validate_spec_v3
+
+        cfg = load_config(REPO_ROOT / "configs" / "base.yaml")
+        validate_spec_v3(cfg)
+        # Any non-empty duplicate-free subset of the [1, 2, 4] menu is valid.
+        subset_cfg = load_config(REPO_ROOT / "configs" / "base.yaml")
+        subset_cfg["compression"]["bit_set"] = [4, 1]
+        subset_cfg["compression"]["unified"]["sparse_bits"] = [2]
+        validate_spec_v3(subset_cfg)
+        for field, bad in (
+            ("bit_set", []),
+            ("bit_set", [2, 2]),
+            ("bit_set", [8]),
+            ("bit_set", [3]),
+            ("bit_set", "1,2,4"),
+        ):
+            broken = load_config(REPO_ROOT / "configs" / "base.yaml")
+            broken["compression"][field] = bad
+            with self.assertRaises(ValueError):
+                validate_spec_v3(broken)
+        for bad in ([], [1, 1], [8], [3]):
+            broken = load_config(REPO_ROOT / "configs" / "base.yaml")
+            broken["compression"]["unified"]["sparse_bits"] = bad
+            with self.assertRaises(ValueError):
+                validate_spec_v3(broken)
 
     def test_all_models_under_25k_params(self) -> None:
         shapes = {"uci_har": (2, 561), "wisdm": (2, 8, 200), "edge_iiot": (2, 46)}
