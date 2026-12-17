@@ -8,7 +8,7 @@
 project:
   name: HeteroComp-FL
   spec_version: v3.0
-  framework: flwr==1.45.0
+  framework: native-pytorch
   torch_dtype: float32
   deterministic: true
 
@@ -81,19 +81,21 @@ partitions:
     alphas: [0.1, 0.5]
     min_samples_per_class_per_client: 2
 
+# FLOPs convention (D3.1 / Decision 1): measured forward+backward FLOPs per sample,
+# batch 32, multiply-add counted as 2 FLOPs with torch.utils.flop_counter.FlopCounterMode.
 models:
   uci_har:
     arch: cnn1d_two_block
     params_max: 25000
-    flops_per_sample_mflops: 0.20
+    flops_per_sample_mflops: 17.632
   wisdm:
     arch: cnn1d_two_block
     params_max: 25000
-    flops_per_sample_mflops: 0.20
+    flops_per_sample_mflops: 7.245
   edge_iiot:
     arch: mlp_61_128_64
     params_max: 25000
-    flops_per_sample_mflops: 0.05
+    flops_per_sample_mflops: 0.078
 
 federated:
   server_rounds: 200
@@ -119,7 +121,7 @@ federated:
 
 compression:
   selection_mode: rate_distortion
-  bit_set: [2, 4, 8]
+  bit_set: [1, 2, 4]
   delta_min: 0.05
   lambda_rd: 2.5
   sparse_scalar_guard: true
@@ -135,9 +137,9 @@ compression:
   residual_staleness_decay: 0.9
   residual_norm_cap_multiplier: 5.0
   disable_error_feedback: false
-  # UnifiedRDController menu (bake-off path). Defaults equal the previous code constants.
+  # UnifiedRDController (canonical heterocomp) sparse menu locked to [1, 2, 4] (D3.1).
   unified:
-    sparse_bits: [1, 2, 4, 8]
+    sparse_bits: [1, 2, 4]
     sparse_ratios: [0.02, 0.05, 0.10, 0.25]
   # Target k/d of the budget-capped Golomb-Rice baselines (previous code constants).
   capped_ratios:

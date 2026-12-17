@@ -27,8 +27,8 @@ SRC_DIR = ROOT_DIR / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from heterocomp.compression.controller import JointCompressionController  # noqa: E402
 from heterocomp.compression.quantizer import uniform_quantize_sparse  # noqa: E402
+from heterocomp.compression.unified import UnifiedRDController  # noqa: E402
 from heterocomp.compression.wire_bits import (  # noqa: E402
     HEADER_BITS,
     max_feasible_k,
@@ -52,7 +52,7 @@ from heterocomp.fl.runner import (  # noqa: E402
 )
 from heterocomp.fl.server import aggregate_active_updates  # noqa: E402
 from heterocomp.models import CNN1DTwoBlock, build_model, count_parameters  # noqa: E402
-from heterocomp.systems.budget import compute_max_payload_bits  # noqa: E402
+from heterocomp.systems.budget import compute_client_budget  # noqa: E402
 from heterocomp.systems.hardware import (  # noqa: E402
     compute_local_compute_time_s,
     load_hardware_tiers,
@@ -639,13 +639,16 @@ def _run_edge_fl_eval(
 
     residuals_cpu = [torch.zeros(d_total, dtype=torch.float32) for _ in range(num_clients)]
     lambda_val = float(comp_cfg.get("lambda_rd", 2.5))
-    controller = JointCompressionController(
-        bit_set=comp_cfg["bit_set"],
-        delta_min=float(comp_cfg["delta_min"]),
+    unified_cfg = comp_cfg.get("unified", {}) or {}
+    controller = UnifiedRDController(
         lambda_rd=lambda_val,
+        delta_min=float(comp_cfg["delta_min"]),
+        sparse_ratios=tuple(
+            float(r) for r in unified_cfg.get("sparse_ratios", (0.02, 0.05, 0.10, 0.25))
+        ),
+        sparse_bits=tuple(int(b) for b in unified_cfg.get("sparse_bits", (1, 2, 4))),
         clipping_percentile=float(comp_cfg["clipping_percentile"]),
         staleness_decay=float(comp_cfg["residual_staleness_decay"]),
-        residual_norm_cap_multiplier=float(comp_cfg["residual_norm_cap_multiplier"]),
     )
 
     cum_bytes = 0
@@ -664,7 +667,9 @@ def _run_edge_fl_eval(
             sim_comp_s = compute_local_compute_time_s(local_steps, flops_per_step, tier)
             rate_bps = sample_rayleigh_rate_bps(median_bps, rng)
             channel = ChannelSample(rate_bps=rate_bps, access_delay_s=access_delay_s, deadline_s=deadline_s)
-            b_max, infeasible_reason = compute_max_payload_bits(tier, channel, sim_comp_s)
+            budget = compute_client_budget(tier, channel, sim_comp_s)
+            b_max = budget.total_bits
+            infeasible_reason = budget.infeasible_reason
 
             delta_flat = _local_train_step(
                 global_model=global_model,
@@ -690,9 +695,9 @@ def _run_edge_fl_eval(
                 send_flat = delta_flat
             elif method == "heterocomp":
                 res, next_e = controller.compress(
-                    delta_flat.detach().cpu(),
-                    residuals_cpu[cid],
-                    b_max=b_max,
+                    gradient=delta_flat.detach().cpu(),
+                    residual=residuals_cpu[cid],
+                    total_bit_budget=b_max,
                     infeasible_reason=infeasible_reason,
                 )
                 residuals_cpu[cid] = next_e

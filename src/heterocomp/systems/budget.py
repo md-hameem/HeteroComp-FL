@@ -1,12 +1,35 @@
-"""Exact payload bit budget solver B_i^max (Spec v3.0 Section 5.1)."""
+"""Single gross wire-bit budget ledger (Spec v3.0 Section 5.1; D3.1 audit M1)."""
 
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 
+from heterocomp.compression.wire_bits import HEADER_BITS, SCALE_BITS
 from heterocomp.types import ChannelSample, HardwareTier, NoUpdateReason
 
-RESERVED_OVERHEAD_BITS = 384 + 32 + 32  # 48B header + 32b scale A_i + 32b optional alpha_i*
+# Fixed metadata that is always part of an update frame: 384-bit header + 32-bit scale.
+# It is charged once inside the controller/baseline wire-bit formulas, never again by
+# subtracting it from the channel capacity before compression.
+MIN_UPDATE_OVERHEAD_BITS = HEADER_BITS + SCALE_BITS
+
+
+@dataclass(frozen=True)
+class Budget:
+    """Gross wire-bit capacity for one client-round.
+
+    All controllers, baselines, and baselines/codecs compare their exact total `wire_bits`
+    (header + scale + optional 2-bit metadata + optional guard + index/value payload)
+    against `total_bits`. There is no separate net-payload budget path.
+    """
+
+    total_bits: int
+    energy_binding: bool
+    infeasible_reason: NoUpdateReason | None
+
+    @property
+    def feasible(self) -> bool:
+        return self.infeasible_reason is None and self.total_bits > 0
 
 
 def compute_channel_bit_bounds(
@@ -14,7 +37,7 @@ def compute_channel_bit_bounds(
     channel: ChannelSample,
     comp_time_s: float,
 ) -> tuple[int, bool, NoUpdateReason | None]:
-    """Return (total_bit_budget, energy_binding, infeasible_reason) before subtracting headers."""
+    """Return gross (total_wire_bit_budget, energy_binding, infeasible_reason)."""
     avail_time_s = channel.deadline_s - channel.access_delay_s
     if avail_time_s <= 0.0:
         return 0, False, NoUpdateReason.DEADLINE_EXCEEDED
@@ -38,22 +61,25 @@ def compute_channel_bit_bounds(
     return total_bits, energy_binding, None
 
 
+def compute_client_budget(
+    tier: HardwareTier,
+    channel: ChannelSample,
+    comp_time_s: float,
+) -> Budget:
+    """Return the one gross `Budget` object used by every FL method path."""
+    total_bits, energy_binding, reason = compute_channel_bit_bounds(tier, channel, comp_time_s)
+    return Budget(total_bits=total_bits, energy_binding=energy_binding, infeasible_reason=reason)
+
+
 def compute_max_payload_bits(
     tier: HardwareTier,
     channel: ChannelSample,
     comp_time_s: float,
-    reserved_bits: int = RESERVED_OVERHEAD_BITS,
 ) -> tuple[int, NoUpdateReason | None]:
-    """Compute exact B_i^max from hard uplink deadline and energy cap.
+    """Backward-compatible name returning the gross wire-bit budget.
 
-    Returns (max_payload_bits, None) if feasible, or (0, NoUpdateReason) if infeasible.
+    The value is the total channel capacity in bits. Controllers compare exact inclusive
+    `wire_bits` against it; fixed header/scale bits are not reserved a second time.
     """
-    total_bits, energy_binding, reason = compute_channel_bit_bounds(tier, channel, comp_time_s)
-    if reason is not None:
-        return 0, reason
-
-    b_max = total_bits - reserved_bits
-    if b_max <= 0:
-        return 0, (NoUpdateReason.ENERGY_EXCEEDED if energy_binding else NoUpdateReason.DEADLINE_EXCEEDED)
-
-    return b_max, None
+    budget = compute_client_budget(tier, channel, comp_time_s)
+    return budget.total_bits, budget.infeasible_reason

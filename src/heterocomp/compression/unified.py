@@ -89,16 +89,22 @@ def _quantize_sparse_subset(
     vals: np.ndarray,
     bit_width: int,
     clip_percentile: float = 99.9,
-) -> tuple[np.ndarray, float, int]:
-    """Quantize selected coordinates: b=1 sign, b=2 Dual-Init Lloyd-Max, b in {4,8} mid-tread."""
+) -> tuple[np.ndarray, float, float | None]:
+    """Quantize selected coordinates and return ``(q_vals, scale_a, scale_b)``.
+
+    ``b=1`` uses a signed mean scale in ``scale_a``; ``b=2`` Dual-Init exposes both
+    centroids as ``(c1, c2) = (scale_a, scale_b)``; ``b=4/8`` uses symmetric mid-tread
+    clipping with ``clip_a`` in ``scale_a`` (the 8-bit path remains an explicit
+    legacy baseline fixture, not part of the controller menu).
+    """
     if bit_width == 1:
         q_vals, mu = scaled_sign_1bit_quantize_np(vals)
-        return q_vals, mu, 0
+        return q_vals, mu, None
     if bit_width == 2:
-        q_vals, _, c2 = dual_init_2bit_quantize_np(vals, clip_percentile=clip_percentile)
-        return q_vals, c2, 32
+        q_vals, c1, c2 = dual_init_2bit_quantize_np(vals, clip_percentile=clip_percentile)
+        return q_vals, c1, c2
     q_vals, clip_a = _mid_tread_quantize_np(vals, bit_width=bit_width, clip_percentile=clip_percentile)
-    return q_vals, clip_a, 0
+    return q_vals, clip_a, None
 
 
 def _max_feasible_k_golomb(
@@ -149,7 +155,7 @@ class UnifiedRDController:
         lambda_rd: float = 2.0,
         delta_min: float = 0.05,
         sparse_ratios: Sequence[float] = _BAKEOFF_SPARSE_RATIOS,
-        sparse_bits: Sequence[int] = (1, 2, 4, 8),
+        sparse_bits: Sequence[int] = (1, 2, 4),
         clipping_percentile: float = 99.9,
         staleness_decay: float = 0.9,
         eps: float = 1e-12,
@@ -191,7 +197,7 @@ class UnifiedRDController:
         max_allowed_mse = (1.0 - self.delta_min) * denom_r
         norm_bits_denom = 32.0 * max(1, d)
 
-        # (rd_cost, w_bits, mse, rel_delta, k, b, arm_name, full_vec_or_idx, vals_or_none, scale_a, alpha_g, guard_trig)
+        # (rd_cost, w_bits, mse, rel_delta, k, b, arm_name, full_vec_or_idx, vals_or_none, scale_a, scale_b, alpha_g, guard_trig)
         best: (
             tuple[
                 float,
@@ -204,6 +210,7 @@ class UnifiedRDController:
                 np.ndarray,
                 np.ndarray | None,
                 float,
+                float | None,
                 float | None,
                 bool,
             ]
@@ -219,6 +226,7 @@ class UnifiedRDController:
             target_vals: np.ndarray,
             q_vals: np.ndarray,
             scale_a: float,
+            scale_b: float | None,
             idx_or_none: np.ndarray | None,
         ) -> None:
             nonlocal best
@@ -259,6 +267,7 @@ class UnifiedRDController:
                     idx_or_none if idx_or_none is not None else q_eff,
                     q_eff if idx_or_none is not None else None,
                     scale_a,
+                    scale_b,
                     alpha_g,
                     guard_trig,
                 )
@@ -267,13 +276,15 @@ class UnifiedRDController:
         w_d1 = dense_wire_bits(1, d)
         if w_d1 <= total_bit_budget:
             q_d1, mu_d1 = scaled_sign_1bit_quantize_np(r_np)
-            _consider_arm("dense_1b", d, 1, w_d1, 0.0, r_np, q_d1, mu_d1, None)
+            _consider_arm("dense_1b", d, 1, w_d1, 0.0, r_np, q_d1, mu_d1, None, None)
 
         # 2. Dense 2-bit Dual-Init arm
         w_d2 = dense_wire_bits(2, d, extra_scale_bits=32)
         if w_d2 <= total_bit_budget:
-            q_d2, _, c2_d2 = dual_init_2bit_quantize_np(r_np, clip_percentile=self.clipping_percentile)
-            _consider_arm("dense_2b", d, 2, w_d2, 0.0, r_np, q_d2, c2_d2, None)
+            q_d2, c1_d2, c2_d2 = dual_init_2bit_quantize_np(
+                r_np, clip_percentile=self.clipping_percentile
+            )
+            _consider_arm("dense_2b", d, 2, w_d2, 0.0, r_np, q_d2, c1_d2, c2_d2, None)
 
         # 3. Sparse arms across k/d in {0.02, 0.05, 0.10, 0.25} union {k_cap(b)} x b in {1, 2, 4, 8}
         t_top0 = time.perf_counter()
@@ -323,10 +334,21 @@ class UnifiedRDController:
                 )
                 if w_sp > total_bit_budget:
                     continue
-                q_sp, scale_a, _ = _quantize_sparse_subset(
+                q_sp, scale_a, scale_b = _quantize_sparse_subset(
                     vals_k, bit_width=b_cand, clip_percentile=self.clipping_percentile
                 )
-                _consider_arm(f"sp_{b_cand}b", k_cand, b_cand, w_sp, trunc_mse, vals_k, q_sp, scale_a, sorted_idx)
+                _consider_arm(
+                    f"sp_{b_cand}b",
+                    k_cand,
+                    b_cand,
+                    w_sp,
+                    trunc_mse,
+                    vals_k,
+                    q_sp,
+                    scale_a,
+                    scale_b,
+                    sorted_idx,
+                )
 
         if best is None:
             return _no_update_result(
@@ -339,12 +361,28 @@ class UnifiedRDController:
                 topk_ms=topk_ms,
             )
 
-        _, best_w, best_mse, best_rdelta, best_k, best_b, arm_name, buf_a, buf_b, scale_a, alpha_g, g_trig = best
+        (
+            _,
+            best_w,
+            best_mse,
+            best_rdelta,
+            best_k,
+            best_b,
+            arm_name,
+            buf_a,
+            buf_b,
+            scale_a,
+            scale_b,
+            alpha_g,
+            g_trig,
+        ) = best
         if buf_b is None:
             best_cand = buf_a
+            selected_indices: np.ndarray | None = None
         else:
             best_cand = np.zeros(d, dtype=np.float32)
-            best_cand[buf_a] = buf_b
+            selected_indices = buf_a
+            best_cand[selected_indices] = buf_b
 
         # Exact error feedback WITHOUT active-round residual norm capping
         next_e = (r_np - best_cand).astype(np.float32, copy=False)
@@ -357,11 +395,13 @@ class UnifiedRDController:
                 wire_bits=best_w,
                 compressed_delta=torch.from_numpy(best_cand).to(dev).reshape_as(gradient),
                 scale_a=scale_a,
+                scale_b=scale_b,
                 alpha_guard=alpha_g,
                 guard_triggered=g_trig,
                 empirical_mse=best_mse,
                 realized_delta=best_rdelta,
                 arm_name=arm_name,
+                selected_indices=selected_indices,
                 host_controller_time_ms=ms,
                 host_topk_time_ms=topk_ms,
             ),
@@ -379,7 +419,7 @@ def compress_bakeoff_compressor(
     delta_min: float = 0.05,
     clipping_percentile: float = 99.9,
     staleness_decay: float = 0.9,
-    sparse_bits: Sequence[int] = (1, 2, 4, 8),
+    sparse_bits: Sequence[int] = (1, 2, 4),
     sparse_ratios: Sequence[float] = _BAKEOFF_SPARSE_RATIOS,
     capped_ratio: float | None = None,
 ) -> tuple[CompressionResult, torch.Tensor]:
@@ -424,6 +464,8 @@ def compress_bakeoff_compressor(
         w_bits: int,
         scale_a: float,
         arm_name: str,
+        scale_b: float | None = None,
+        selected_indices: np.ndarray | None = None,
         topk_ms: float = 0.0,
     ) -> tuple[CompressionResult, torch.Tensor]:
         if w_bits > total_bit_budget:
@@ -449,9 +491,11 @@ def compress_bakeoff_compressor(
                 wire_bits=w_bits,
                 compressed_delta=torch.from_numpy(q_full).to(dev).reshape_as(gradient),
                 scale_a=scale_a,
+                scale_b=scale_b,
                 empirical_mse=mse,
                 realized_delta=r_delta,
                 arm_name=arm_name,
+                selected_indices=selected_indices,
                 host_controller_time_ms=ms,
                 host_topk_time_ms=topk_ms,
             ),
@@ -465,10 +509,12 @@ def compress_bakeoff_compressor(
 
     if method == "dense_2bit_ef":
         w_bits = dense_wire_bits(2, d, extra_scale_bits=32)
-        q_full, _, c2 = dual_init_2bit_quantize_np(r_np, clip_percentile=clipping_percentile)
-        return _finish_active(q_full, d, 2, w_bits, c2, "dense_2b")
+        q_full, c1, c2 = dual_init_2bit_quantize_np(r_np, clip_percentile=clipping_percentile)
+        return _finish_active(q_full, d, 2, w_bits, c1, "dense_2b", scale_b=c2)
 
     if method in ("sparse_02_8b_ef", "stc_golomb_ef"):
+        # sparse_02_8b_ef is an explicit legacy 8-bit baseline fixture, retained for
+        # bake-off comparability; the canonical controller menu is [1, 2, 4].
         ratio = 0.02 if method == "sparse_02_8b_ef" else 0.05
         b_val = 8 if method == "sparse_02_8b_ef" else 1
         k_val = max(1, min(d, int(round(ratio * d))))
@@ -478,13 +524,23 @@ def compress_bakeoff_compressor(
         sorted_idx = np.sort(part)
         topk_ms = (time.perf_counter() - t_top0) * 1000.0
         w_bits = actual_sparse_wire_bits(sorted_idx, b_val, d)
-        q_sub, scale_a, _ = _quantize_sparse_subset(
+        q_sub, scale_a, scale_b = _quantize_sparse_subset(
             r_np[sorted_idx], bit_width=b_val, clip_percentile=clipping_percentile
         )
         q_full = np.zeros(d, dtype=np.float32)
         q_full[sorted_idx] = q_sub
         arm = "sp_8b" if b_val == 8 else "stc_1b"
-        return _finish_active(q_full, k_val, b_val, w_bits, scale_a, arm, topk_ms=topk_ms)
+        return _finish_active(
+            q_full,
+            k_val,
+            b_val,
+            w_bits,
+            scale_a,
+            arm,
+            scale_b=scale_b,
+            selected_indices=sorted_idx,
+            topk_ms=topk_ms,
+        )
 
     if method in ("topk4_capped_gr", "topk2_capped_gr", "stc_capped_gr"):
         if method == "topk4_capped_gr":
@@ -524,12 +580,22 @@ def compress_bakeoff_compressor(
                 topk_ms=topk_ms,
             )
         sorted_idx = np.sort(desc_idx[:best_k])
-        q_sub, scale_a, _ = _quantize_sparse_subset(
+        q_sub, scale_a, scale_b = _quantize_sparse_subset(
             r_np[sorted_idx], bit_width=b_val, clip_percentile=clipping_percentile
         )
         q_full = np.zeros(d, dtype=np.float32)
         q_full[sorted_idx] = q_sub
-        return _finish_active(q_full, best_k, b_val, w_bits, scale_a, f"sp_{b_val}b", topk_ms=topk_ms)
+        return _finish_active(
+            q_full,
+            best_k,
+            b_val,
+            w_bits,
+            scale_a,
+            f"sp_{b_val}b",
+            scale_b=scale_b,
+            selected_indices=sorted_idx,
+            topk_ms=topk_ms,
+        )
 
     if method == "anycost_rate_map":
         # Offline rate-to-level map: chooses compression level strictly from total_bit_budget
@@ -568,21 +634,31 @@ def compress_bakeoff_compressor(
         arm_name, k_val, b_val, extra_bits = chosen_arm
         if k_val >= d:
             w_bits = dense_wire_bits(b_val, d, extra_scale_bits=extra_bits)
-            q_full, scale_a, _ = _quantize_sparse_subset(
+            q_full, scale_a, scale_b = _quantize_sparse_subset(
                 r_np, bit_width=b_val, clip_percentile=clipping_percentile
             )
-            return _finish_active(q_full, d, b_val, w_bits, scale_a, arm_name)
+            return _finish_active(q_full, d, b_val, w_bits, scale_a, arm_name, scale_b=scale_b)
         t_top0 = time.perf_counter()
         abs_r = np.abs(r_np)
         part = np.argpartition(abs_r, -k_val)[-k_val:]
         sorted_idx = np.sort(part)
         topk_ms = (time.perf_counter() - t_top0) * 1000.0
         w_bits = actual_sparse_wire_bits(sorted_idx, b_val, d, extra_scale_bits=extra_bits)
-        q_sub, scale_a, _ = _quantize_sparse_subset(
+        q_sub, scale_a, scale_b = _quantize_sparse_subset(
             r_np[sorted_idx], bit_width=b_val, clip_percentile=clipping_percentile
         )
         q_full = np.zeros(d, dtype=np.float32)
         q_full[sorted_idx] = q_sub
-        return _finish_active(q_full, k_val, b_val, w_bits, scale_a, arm_name, topk_ms=topk_ms)
+        return _finish_active(
+            q_full,
+            k_val,
+            b_val,
+            w_bits,
+            scale_a,
+            arm_name,
+            scale_b=scale_b,
+            selected_indices=sorted_idx,
+            topk_ms=topk_ms,
+        )
 
     raise ValueError(f"Unknown bake-off compressor: {method!r}")

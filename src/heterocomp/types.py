@@ -47,12 +47,16 @@ class CompressionResult:
     wire_bits: int
     compressed_delta: Any | None
     scale_a: float = 0.0
+    # Second 32-bit metadata value for bit_width == 2: Dual-Init c1/c2 are (scale_a, scale_b).
+    scale_b: float | None = None
     alpha_guard: float | None = None
     guard_triggered: bool = False
     reason_code: NoUpdateReason | None = None
     empirical_mse: float | None = None
     realized_delta: float | None = None
     arm_name: str | None = None
+    # Sorted selected coordinate indices for sparse updates; None for dense updates.
+    selected_indices: Any | None = None
     host_controller_time_ms: float = 0.0
     host_topk_time_ms: float = 0.0
 

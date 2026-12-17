@@ -119,6 +119,7 @@ def summarize_runs(
                 "total_kb": float(total_bytes) / 1024.0,
                 "miss_pct": float(data.get("deadline_miss_rate", 0.0)) * 100.0,
                 "guard_pct": float(data.get("guard_trigger_rate", 0.0)) * 100.0,
+                "bit_1_pct": float(data.get("bit_1_pct", 0.0)),
                 "bit_2_pct": float(data.get("bit_2_pct", 0.0)),
                 "bit_4_pct": float(data.get("bit_4_pct", 0.0)),
                 "bit_8_pct": float(data.get("bit_8_pct", 0.0)),
@@ -204,6 +205,10 @@ def aggregate_summary_table(df: pd.DataFrame) -> pd.DataFrame:
                 "val_ema": round(float(grp["val_score"].mean()), 4),
                 "test_score": round(float(grp["test_score"].mean()), 4),
                 "miss_pct": round(float(grp["miss_pct"].mean()), 2),
+                "bits_1_2_4_no": (
+                    f"{grp['bit_1_pct'].mean():.1f}/{grp['bit_2_pct'].mean():.1f}/"
+                    f"{grp['bit_4_pct'].mean():.1f}/{grp['no_update_pct'].mean():.1f}"
+                ),
                 "bits_2_4_8_no": (
                     f"{grp['bit_2_pct'].mean():.1f}/{grp['bit_4_pct'].mean():.1f}/"
                     f"{grp['bit_8_pct'].mean():.1f}/{grp['no_update_pct'].mean():.1f}"
@@ -412,9 +417,9 @@ def plot_deadline_miss_and_energy(
     axes[0].legend(fontsize=8)
     axes[0].grid(axis="y", alpha=0.3)
 
-    # Panel (b): HeteroComp-FL bit-width selection counts across client logs
+    # Panel (b): canonical D3.1 menu bit-width selection counts across client logs
     hc_dirs = sub[sub["method"] == "heterocomp"]["run_dir"].tolist()
-    bit_counts = {2: 0, 4: 0, 8: 0, 0: 0}
+    bit_counts = {1: 0, 2: 0, 4: 0, 0: 0}
     for rdir in hc_dirs:
         c_path = Path(rdir) / "client_metrics.jsonl"
         if not c_path.is_file():
@@ -422,13 +427,19 @@ def plot_deadline_miss_and_energy(
         for line in c_path.read_text(encoding="utf-8").splitlines():
             if not line:
                 continue
-            bw = int(json.loads(line).get("bit_width", 0))
+            rec = json.loads(line)
+            if rec.get("valid_update") is False:
+                bit_counts[0] += 1
+                continue
+            bw = int(rec.get("bit_width", 0))
             if bw in bit_counts:
                 bit_counts[bw] += 1
+            elif bw == 0:
+                bit_counts[0] += 1
 
-    labels = ["2-bit", "4-bit", "8-bit", "no_update"]
-    vals = [bit_counts[2], bit_counts[4], bit_counts[8], bit_counts[0]]
-    axes[1].bar(labels, vals, color=["#3182ce", "#2b6cb0", "#1a365d", "#e53e3e"])
+    labels = ["1-bit", "2-bit", "4-bit", "no_update"]
+    vals = [bit_counts[1], bit_counts[2], bit_counts[4], bit_counts[0]]
+    axes[1].bar(labels, vals, color=["#63b3ed", "#3182ce", "#2b6cb0", "#e53e3e"])
     axes[1].set_title(f"{dataset} ({label_ctx}): Bit-Width Choices", fontsize=10, pad=8)
     axes[1].set_ylabel("Client-Round Decisions")
     axes[1].grid(axis="y", alpha=0.3)

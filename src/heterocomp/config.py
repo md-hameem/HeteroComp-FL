@@ -75,15 +75,24 @@ def validate_spec_v3(cfg: dict[str, Any]) -> None:
         raise ValueError(f"tier_mixture fractions must sum to 1.0, got {frac_sum}")
 
     comp = cfg.get("compression", {})
-    if comp.get("bit_set") != [2, 4, 8]:
-        raise ValueError(f"Spec v3.0 requires bit_set [2, 4, 8], got {comp.get('bit_set')!r}")
+    bit_set = comp.get("bit_set")
+    if not isinstance(bit_set, list) or not bit_set or not set(bit_set) <= {1, 2, 4}:
+        raise ValueError(
+            f"compression.bit_set must be a non-empty subset of [1, 2, 4] (D3.1 lock), got {bit_set!r}"
+        )
+    if len(set(bit_set)) != len(bit_set):
+        raise ValueError(f"compression.bit_set contains duplicate widths, got {bit_set!r}")
     if not (0.0 < float(comp.get("delta_min", 0.0)) < 1.0):
         raise ValueError("compression.delta_min must lie in (0, 1)")
     unified = comp.get("unified", {}) or {}
-    sparse_bits = unified.get("sparse_bits", [1, 2, 4, 8])
-    if not sparse_bits or not set(sparse_bits) <= {1, 2, 4, 8}:
+    sparse_bits = unified.get("sparse_bits", [1, 2, 4])
+    if not isinstance(sparse_bits, list) or not sparse_bits or not set(sparse_bits) <= {1, 2, 4}:
         raise ValueError(
-            f"compression.unified.sparse_bits must be a non-empty subset of [1, 2, 4, 8], got {sparse_bits!r}"
+            f"compression.unified.sparse_bits must be a non-empty subset of [1, 2, 4], got {sparse_bits!r}"
+        )
+    if len(set(sparse_bits)) != len(sparse_bits):
+        raise ValueError(
+            f"compression.unified.sparse_bits contains duplicate widths, got {sparse_bits!r}"
         )
     ratios = list(unified.get("sparse_ratios", [0.02, 0.05, 0.10, 0.25])) + list(
         (comp.get("capped_ratios", {}) or {}).values()
