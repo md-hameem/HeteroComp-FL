@@ -117,7 +117,7 @@ The network plan proposed an **ESP32-S3-first, resource-minimal** testbed. Five 
 
 ## P0 completion — Gaussian/log-normal CSI and Pilot v6 preregistration
 
-**Status:** Implemented and verified on `bi-network-architecture`; this completes **P0**. The empirical run belongs to the **next stage, P0.5**, and is blocked locally by absent raw datasets.
+**Status:** Implemented and verified on `bi-network-architecture`; this completes **P0**. **All Pilot v6 code is complete** (CSI model, config validation, runner telemetry, anchors/jobs/report harness, and tests); **only the empirical 108-run experiment remains** in the next stage, **P0.5**, blocked locally by absent raw datasets.
 
 **CSI model semantics (pre-registered):** the true channel in `src/heterocomp/systems/radio.py` is log-normal shadowing × Rayleigh exponential gain, so CSI error is multiplicative and modeled as Gaussian in log-rate: `log(raw_est / true_rate) ~ N(0, sigma^2)`, equivalently `raw_est = true_rate * exp(sigma * z)` with `z ~ N(0, 1)` drawn from the isolated `csi` RNG stream. This is a **log-normal** rate estimate (not additive linear Gaussian noise). After applying `backoff_factor`, `est = max(1e3, raw_est * backoff_factor)`. Because the log-normal tail is unbounded above, overestimation remains possible (for example `sigma = 0.10`, `beta = 0.85` still has `P(est > true) ≈ 5.2%`), so misses and overestimation rates must be reported honestly rather than assumed zero. The legacy bounded `uniform` model with `rate_est_error_frac` is retained unchanged for explicit historical callers and tests; zero-error configurations consume no RNG draw, preserving split-stream CRN. The `csi` config block validates model/sigma/backoff/fraction, and CSI policy flows through `protocol_sha256`.
 
