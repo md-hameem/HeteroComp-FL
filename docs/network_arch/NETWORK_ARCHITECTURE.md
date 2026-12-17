@@ -67,7 +67,7 @@
 
 | Check | Audited baseline (`2dec8be`) | Implemented state on `bi-network-architecture` | Evidence |
 | :--- | :--- | :--- | :--- |
-| Test suite | **42 passed** | **57 passed** (includes protocol/unified contracts) | `.venv/bin/python -m pytest -q` |
+| Test suite | **42 passed** | **60 passed** (includes protocol/unified contracts) | `.venv/bin/python -m pytest -q` |
 | Lint | clean | clean | `.venv/bin/ruff check src tests scripts` |
 | Types | clean (31 files) | clean (31 files) | `.venv/bin/mypy src` |
 | Active FL loop | In-process native PyTorch; not distributed | Same in-process native PyTorch runner; canonical `UnifiedRDController` path | `src/heterocomp/fl/runner.py` |
@@ -184,11 +184,14 @@ The deck drops unused Flower claims, and Flower gRPC/protobuf is too heavy for a
 - **Header:** fixed 384-bit (48-byte) header (`>BBHBBBBIHIIII18s`): version, message type (`UPDATE`/`NO_UPDATE`/`ACCEPT`/`REJECT`), round number, client ID, sample count, flags (index mode, guard), arm, `k`, `b`, logical `wire_bits`, scale/metadata fields, and branch-specific index payload (Golomb-Rice bitstream or bitmask) followed by quantized value codes.
 - **Byte padding rule:** `wire_bits` is a logical bit count, not necessarily a multiple of 8 (e.g., `NO_UPDATE_WIRE_BITS = 385`; dense 1-bit at `d=22,302` is 22,718 bits). Bytes on the wire are `ceil(wire_bits / 8)` with defined zero padding at the end; `wire_bits` is carried/validated separately.
 - **2-bit metadata:** the 2-bit Dual-Init arm needs both centroid/scale values; accounting reserves 384 header + 32 base scale + extra 32 bits for that arm, and the serializer carries both `scale_a`/`scale_b` (`c1`, `c2`) alongside selected indices.
-- **Bounds and validation:** the codec enforces a maximum frame length; requires `d` to match the frozen model layout, `1 ≤ k ≤ d` for sparse/valid updates, strictly ascending indices in `[0, d)`, `wire_bits ≤ B_max` and `wire_bits ≤ max_frame_bits`, finite scales/α guard values, valid reason codes, canonical bitmask mode, and correct round/client IDs. Malformed, truncated, padded incorrectly, duplicate, or stale-round frames are rejected without mutating residual or model state.
+- **Bounds and validation:** the codec enforces a maximum frame length; requires `d` to match the frozen model layout, `1 ≤ k ≤ d` for sparse/valid updates, strictly ascending indices in `[0, d)`, `wire_bits ≤ B_max` and `wire_bits ≤ max_frame_bits`, finite scales/α guard values, valid reason codes, canonical bitmask mode, and correct round/client IDs. Malformed, truncated, padded incorrectly, stale-round, or conflicting-duplicate frames are rejected without mutating residual or model state; an identical retransmission of an already-processed key replays the stored response without re-aggregation.
 - **Acceptance/acknowledgment semantics:** after verifying and decoding a client frame, the laptop server replies with a round response indicating `ACCEPT` or `REJECT`/`NO_UPDATE` with a reason code, plus round status. A client commits its EF residual **only after an accepted ACK**; on rejection, timeout/no ACK, or `no_update`, it decays the old residual by `0.9` without a norm cap. `no_update` is an explicit 385-logical-bit (49-byte padded) frame carried with a reason code, not silence; the server logs the reason histogram.
+- **Lost-ACK replay and round lifecycle:** `FederatedServerState` keeps a bounded replay cache keyed by `(round_id, client_id)` storing the frame digest and response. An identical retransmission returns the stored response without re-aggregating, including after the round closes; a different frame for the same key is rejected as `DUPLICATE_CLIENT`. `finalize_round()` closes the round and clears pending updates (a repeated finalize is a no-op); new keys for a closed round get `ROUND_CLOSED`; a used or closed round cannot be reopened by `start_round()`. If all ACK retries fail, the client receives no accepted ACK and follows the unified rule by decaying its old residual by `0.9` without a norm cap; any update the server already accepted remains aggregated, and the ACK/transport timeout is logged separately from modeled channel misses. Client retry policy and socket timeouts are P4 work.
 - **Downlink:** the server response includes the next global model as flat float32 parameter bytes in a frozen layout. This downlink is **not** part of current `bytes_to_target` accounting (`deadlines.include_downlink: false`; the runner only counts client uplink bytes). Log uplink and downlink separately; do not present uplink-only accounting as total network traffic. Changing the accounting policy requires a separate team decision.
 
-**Implementation status:** the bounded wire serializer/decoder, `ACCEPT`/`REJECT`/`NO_UPDATE` outcomes, stateful server validation/aggregation, model payload codec, and length-prefixed TCP framing helpers are implemented in `compression/wire_bits.py` and `fl/server.py`, with round-trip and malformed-frame tests. The C encoder/decoder and host Python/C parity remain future work before the optional two-client phase; the frozen format and golden vectors must match before firmware.
+**Implementation status:** the bounded wire serializer/decoder, `ACCEPT`/`REJECT`/`NO_UPDATE` outcomes, stateful server validation/aggregation, bounded replay/round-lifecycle state, model payload codec, and length-prefixed TCP framing helpers are implemented in `compression/wire_bits.py` and `fl/server.py`, with round-trip, replay, lifecycle, and malformed-frame tests. The C encoder/decoder and host Python/C parity remain future work before the optional two-client phase; the frozen format and golden vectors must match before firmware.
+
+**`ProtocolTCPServer` scope:** in `fl/server.py` it is only a minimal blocking length-prefixed framing helper around `FederatedServerState`; it serves one connection at a time and does **not** run rounds, broadcast model weights, handle concurrent clients, or enforce socket timeouts/deadlines. Full server runtime work — round orchestration/finalization, model downlink broadcast loop, concurrent client handling, lost-ACK retry/timeout policy, and socket timeouts — is **P4 work**, not part of the current single-board phase.
 
 ### 3.4 Network emulation boundary
 
@@ -236,11 +239,13 @@ r_i^t = \Delta_i^t + e_i^{t-1}
 $$
 
 $$
-(k_i^t,b_i^t) = \arg\min_{k,b} \; D_i(k,b) + \lambda_{\mathrm{rd}} \frac{R_i(k,b)}{32d}
+(k_i^t,b_i^t) = \arg\min_{k,b} \;
+\frac{\|r_i^t - \hat{\Delta}_i^t\|_2^2}{\|r_i^t\|_2^2 + \varepsilon}
++ \lambda_{\mathrm{rd}} \frac{R_i(k,b)}{32d}
 \quad \text{s.t. } R_i(k,b) \le B_{\max,i}^t
 $$
 
-- $D_i(k,b)$ is empirical squared distortion between $r_i^t$ and the dequantized reconstruction $\hat{\Delta}_i^t$; $R_i(k,b)$ is exact wire bits including fixed header/scale (and 2-bit extra metadata when applicable).
+- $D_i(k,b) = \|r_i^t - \hat{\Delta}_i^t\|_2^2 / (\|r_i^t\|_2^2 + \varepsilon)$ is the empirical squared distortion between residual $r_i^t$ and dequantized reconstruction $\hat{\Delta}_i^t$, normalized by residual energy as in `unified.py` ($\varepsilon = 10^{-12}$); $R_i(k,b)$ is exact wire bits including fixed header/scale (and 2-bit extra metadata when applicable).
 - $\delta_{\min}=0.05$ is checked against $r$ (relative squared error $\le (1-\delta_{\min})\|r\|^2$); if violated, the controller may try an $\alpha$ guard clamped to $[0,1]$ if the guard bits fit.
 
 **Error feedback:** on an accepted update only,
@@ -337,7 +342,7 @@ Approved changes and implementation status on this branch:
 4. **Protocol preregistration (remaining before Pilot v6/P2):** implement Gaussian/log-normal CSI estimation error ($\sigma \in \{10\%, 20\%\}$) across backoff $\beta \in \{1.0, 0.90, 0.85\}$ for the 200-round horizon; the runner currently uses uniform CSI error. Update `protocol_sha256` and re-anchor targets only as the deck pre-registers.
 5. **Migrated `profile_sbc.py` (done):** uses `UnifiedRDController`, exposes controller/dimension/budget/warm-up/iteration/thread/device options, enforces at least 50 measured iterations, and reports median/p95 latency, peak/current RSS, swap, torch threads, and device identity. Never imports the legacy controller; label x86/Pi/ESP results separately.
 6. **Removed unused Flower dependency/claims (done):** `flwr` removed from `pyproject.toml` and `scripts/kaggle_setup.py`; native protocol server path is clear.
-7. **Regression gate (expanded and passing):** 57 tests pass, ruff clean, mypy clean. Added tests cover gross budget, wire update/no-update/ACK/REJECT round-trips, malformed/padding/bounds rejection, server state/duplicate/stale/dimension/no-update/aggregation, residual commit/decay/no-cap, model payload/TCP framing, runner path parity, downlink accounting, plotting menu columns, profiler schema/CLI floor, and protocol-hash sensitivity. Gaussian noise tests remain part of the preregistration work above.
+7. **Regression gate (expanded and passing):** 60 tests pass, ruff clean, mypy clean. Added tests cover gross budget and capped-baseline gross-budget caps (UCI-HAR/WISDM/Edge dimensions, tiny/boundary budgets), wire update/no-update/ACK/REJECT round-trips, malformed/padding/bounds rejection, server state/duplicate/lost-ACK replay/closed-round/finalize-idempotence/start-round/stale/dimension/no-update/aggregation, residual commit/decay/no-cap, model payload/TCP framing, runner path parity and sent-update budget fit, downlink accounting, plotting menu columns, profiler schema/CLI floor, and protocol-hash sensitivity. Gaussian noise tests remain part of the preregistration work above.
 
 #### 6.1.1 Pre-registered Pilot v6 gate and conditional D3.2 (before freezing C)
 
@@ -448,7 +453,8 @@ Pi needs time, not a C port:
 
 ### 6.4 Server and logging implementation
 
-- Implemented in `fl/server.py`: length-prefixed TCP framing helpers, `ProtocolTCPServer`, model payload encode/decode, and `FederatedServerState` with bounded frame validation, explicit accept/reject ACK outcomes, duplicate/stale/dimension/no-update handling, active-sample-weighted aggregation, and residual commit/decay helpers. Accepted updates aggregate with sample counts and global norm clip; empty active sets keep the model.
+- Implemented in `fl/server.py`: length-prefixed TCP framing helpers, `ProtocolTCPServer`, model payload encode/decode, and `FederatedServerState` with bounded frame validation, explicit accept/reject ACK outcomes, bounded replay cache for lost-ACK duplicate retransmissions, closed-round/used-round lifecycle handling, duplicate/stale/dimension/no-update handling, active-sample-weighted aggregation, and residual commit/decay helpers. Accepted updates aggregate with sample counts and global norm clip; empty active sets keep the model.
+- **Scope limit:** `ProtocolTCPServer` is only a blocking single-connection framing helper; it does not orchestrate rounds, broadcast model weights, serve concurrent clients, or enforce socket timeouts. Full server runtime (round loop/finalization, model downlink broadcast, concurrent clients, lost-ACK retry/timeout policy, socket deadlines) remains P4 work.
 - Log per-client and per-round JSONL with `sim_*` and `host_*` names separate. Include device identity, firmware Git commit, model layout hash, protocol hash, run seed/config hash. Log client uplink bytes and server downlink model bytes separately (`sim_round_downlink_bytes`, `sim_cum_downlink_bytes`, totals) and keep `bytes_to_target` explicitly uplink-only (`bytes_to_target_accounting: uplink_only`, `downlink_included_in_bytes_to_target: false`).
 - The approved FLOPs values, menus, and budget/protocol contract are now recorded in [`NOTE.md`](NOTE.md) and covered by `protocol_sha256`; add ablation/test overrides only under `configs/ablations/`. Do not mutate frozen `configs/base.yaml` directly for experiments.
 
@@ -463,7 +469,7 @@ Pi needs time, not a C port:
 | **P1** | Golden vectors + portable C core on x86 + x86 profiler | Bit-exact wire bits/arms/indices/reasons on golden vectors; host tests pass; x86 latency/heap logged; one-board profiling purchase now permitted (not full wire/server parity) | **$0** |
 | **P2** | 5-seed simulation campaign (main paper evidence) per deck | Pre-registered protocol + FLOPs/budget decisions finalized; Pareto curves/CIs; no Test access until locked | **$0 compute on Kaggle/CPU** |
 | **P3** | ESP-IDF firmware on **1× ESP32-S3**: controller profiler, then EdgeMLP training profile (1 of 3 datasets) | ≥3 repeats; p50/p95 controller/training ms + heap/PSRAM high-water + stack headroom; logs separate from `sim_*`; label partial coverage and no energy claim | **~US$10–25** |
-| **P4 (optional)** | Two-client binary FL sanity with **2× ESP32-S3** + laptop server | Requires frozen full serializer/ACK/server parity and P3 board path; one round completes with correct decode/aggregation/ACK; observed Wi-Fi timing logged | **+~US$10–25** |
+| **P4 (optional)** | Two-client binary FL sanity with **2× ESP32-S3** + laptop server. Server runtime work: round orchestration/finalization, model downlink broadcast loop, concurrent client handling, lost-ACK retry/timeout policy, and socket timeouts. | Requires frozen full serializer/ACK/server parity and P3 board path; one round completes with correct decode/aggregation/ACK; observed Wi-Fi timing logged | **+~US$10–25** |
 | **P5** | Finalize 8-page manuscript; update deck/paper F10 device/scope wording and claims to the approved ESP32-S3 + EdgeMLP-only scope | Claims match evidence; acceptance gates in Section 9 pass; no unresolved FLOPs/config mismatch | **$0** |
 | **Deferred** | 10-client heterogeneous set, Jetson, measured energy, SDR/real radio | Separate scope/funding and full C training port | Do not buy |
 
@@ -597,7 +603,7 @@ xmllint --noout docs/network_arch/*.svg
 Run repository checks on the current branch:
 
 ```bash
-.venv/bin/python -m pytest -q          # 57 passed
+.venv/bin/python -m pytest -q          # 60 passed
 .venv/bin/ruff check src tests scripts # clean
 .venv/bin/mypy src                     # 31 files clean
 xmllint --noout docs/network_arch/*.svg
