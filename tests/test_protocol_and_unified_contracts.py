@@ -34,7 +34,7 @@ from heterocomp.compression.wire_bits import (
 from heterocomp.config import load_config
 from heterocomp.data.loaders import DatasetBundle
 from heterocomp.eval.plotting import aggregate_summary_table, summarize_runs
-from heterocomp.fl.runner import run_fl_experiment
+from heterocomp.fl.runner import _true_channel_check, run_fl_experiment
 from heterocomp.fl.server import (
     FederatedServerState,
     aggregate_active_updates,
@@ -885,6 +885,93 @@ class TestUnifiedRunnerAndMenu(unittest.TestCase):
         changed_flops = copy.deepcopy(cfg)
         changed_flops["models"]["uci_har"]["flops_per_sample_mflops"] = 5.0
         self.assertNotEqual(protocol_sha256(changed_flops), base_hash)
+
+    def test_enforce_energy_cap_flag_in_budget_and_channel_check(self) -> None:
+        tier = _tier(effective_flops=50e6, active_power_w=0.5, max_energy_j=3.0)
+        channel = ChannelSample(rate_bps=100_000.0, access_delay_s=0.05, deadline_s=1.5)
+        comp_time_s = 169.2672
+
+        capped = compute_client_budget(tier, channel, comp_time_s, enforce_energy_cap=True)
+        self.assertEqual(capped.infeasible_reason, NoUpdateReason.ENERGY_EXCEEDED)
+        self.assertTrue(capped.energy_binding)
+        self.assertEqual(capped.total_bits, 0)
+        self.assertEqual(
+            _true_channel_check(
+                32_000,
+                channel.rate_bps,
+                channel.access_delay_s,
+                channel.deadline_s,
+                tier,
+                comp_time_s,
+                enforce_energy_cap=True,
+            ),
+            NoUpdateReason.ENERGY_EXCEEDED,
+        )
+
+        uncapped = compute_client_budget(tier, channel, comp_time_s, enforce_energy_cap=False)
+        self.assertIsNone(uncapped.infeasible_reason)
+        self.assertFalse(uncapped.energy_binding)
+        self.assertEqual(uncapped.total_bits, 145_000)
+        self.assertIsNone(
+            _true_channel_check(
+                32_000,
+                channel.rate_bps,
+                channel.access_delay_s,
+                channel.deadline_s,
+                tier,
+                comp_time_s,
+                enforce_energy_cap=False,
+            )
+        )
+
+    def test_runner_enforce_energy_cap_false_unblocks_tier1_and_logs_energy(self) -> None:
+        bundle = _synthetic_bundle()
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg_on = _run_cfg(rounds=3)
+            cfg_on["models"]["edge_iiot"]["flops_per_sample_mflops"] = 50.0
+            cfg_on["deadlines"]["enforce_energy_cap"] = True
+            summary_on = run_fl_experiment(
+                cfg=cfg_on,
+                bundle=bundle,
+                track="track_a",
+                method="heterocomp",
+                seed=13,
+                run_dir=Path(tmp) / "cap_on",
+                radio_speed="100kbps_tight",
+                skip_test_eval=True,
+            )
+            self.assertGreater(summary_on["energy_exceeded_rate"], 0.0)
+
+            cfg_off = _run_cfg(rounds=3)
+            cfg_off["models"]["edge_iiot"]["flops_per_sample_mflops"] = 50.0
+            self.assertFalse(cfg_off["deadlines"]["enforce_energy_cap"])
+            run_off_dir = Path(tmp) / "cap_off"
+            summary_off = run_fl_experiment(
+                cfg=cfg_off,
+                bundle=bundle,
+                track="track_a",
+                method="heterocomp",
+                seed=13,
+                run_dir=run_off_dir,
+                radio_speed="100kbps_tight",
+                skip_test_eval=True,
+            )
+            self.assertFalse(summary_off["enforce_energy_cap"])
+            self.assertEqual(summary_off["energy_exceeded_rate"], 0.0)
+            records = [
+                json.loads(line)
+                for line in (run_off_dir / "client_metrics.jsonl")
+                .read_text(encoding="utf-8")
+                .splitlines()
+                if line.strip()
+            ]
+            tier1_accepted = [
+                rec
+                for rec in records
+                if rec.get("tier") == "tier1_esp32s3" and rec.get("valid_update") is True
+            ]
+            self.assertGreater(len(tier1_accepted), 0)
+            self.assertTrue(any(rec["sim_energy_j"] > 3.0 for rec in tier1_accepted))
 
 
 if __name__ == "__main__":

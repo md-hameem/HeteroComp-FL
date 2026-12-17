@@ -159,11 +159,11 @@
       </div>
       <div class="card card-green">
         <h3>PR #1 + PR #2 Baseline (<code>431c7b2</code>)</h3>
-        <p style="margin:0;font-size:12.5px;"><span class="pill pill-ok">42 passed</span> <code>pytest</code> &middot; <strong>31</strong> <code>mypy</code>-clean files &middot; <code>ruff</code> clean.<br>Zero Test peeking in <code>bakeoff_v1/v2</code>.</p>
+        <p style="margin:0;font-size:12.5px;"><span class="pill pill-ok">73 passed</span> <code>pytest</code> &middot; <strong>31</strong> <code>mypy</code>-clean files &middot; <code>ruff</code> clean &middot; <code>native-pytorch</code> (no <code>flwr</code>).<br>FLOPs <code>17.632/7.245/0.078</code> &middot; <code>enforce_energy_cap: false</code> &middot; <code>uplink_only</code> bytes.</p>
       </div>
       <div class="card card-accent">
         <h3>Today's Goal (Dec 16)</h3>
-        <p style="margin:0;font-size:12.5px;">Lock <strong>Step D3.1</strong> unification (<code>UnifiedRD</code> &rarr; <code>heterocomp</code>), <code>[1,2,4]</code> menu, Gaussian CSI, &amp; Pi Zero 2 W owner.</p>
+        <p style="margin:0;font-size:12.5px;">Lock Pilot v6 preflight (<code>[1,2,4]</code>, <code>enforce_energy_cap: false</code>) &amp; <code>ESP32-S3</code> <code>Edge-IIoTset</code> (<code>F10</code>) owner.</p>
       </div>
     </div>
     <table>
@@ -277,7 +277,7 @@
       </div>
       <div class="card">
         <h3>Prop. 1 + Fed-EF Server</h3>
-        <p style="margin:0;font-size:12px;">Dual-Init 1-step 2-bit guarantees contraction; runtime check enforces <code>delta_min &ge; 0.05</code>; native PyTorch FL runner (drop unused <code>flwr</code> claims).</p>
+        <p style="margin:0;font-size:12px;">Dual-Init 1-step 2-bit guarantees contraction; runtime check enforces <code>delta_min &ge; 0.05</code>; native PyTorch FL runner (<code>flwr</code> removed); <code>uplink_only</code> <code>bytes_to_target</code> (+ separate downlink log); primary <code>F10</code> target = <strong>ESP32-S3-DevKitC-1 N8R8</strong> on <code>EdgeMLP</code>/<code>Edge-IIoTset</code> (partial 1-of-3 scope).</p>
       </div>
     </div>
     <div class="notes-box"><strong>Speaker Notes:</strong> Be explicit that while <code>compression.unified.sparse_bits</code> is now config-wired in PR #2, promoting <code>UnifiedRDController</code> to replace legacy <code>JointCompressionController</code> and unifying the single 448b <code>Budget</code> object is Step D3.1's engineering gate.</div>
@@ -399,7 +399,7 @@
   <div class="slide-head">
     <div class="kicker">Slide 8 &middot; Literature Positioning &amp; Defensible Novelty</div>
     <h1>Honest Contribution Scope &amp; Competitive Positioning Matrix</h1>
-    <div class="subtitle">Pareto curves + 95% CIs + Proposition 1 + <code>Fed-EF</code> + Pi Zero 2 W hardware profiling</div>
+    <div class="subtitle">Pareto curves + 95% CIs + Proposition 1 + <code>Fed-EF</code> + <code>ESP32-S3</code> <code>Edge-IIoTset</code> profiling (<code>F10</code>)</div>
   </div>
   <div class="slide-body">
     <table>
@@ -409,12 +409,12 @@
       <tbody>
         <tr><td><strong>STC</strong> (<em>IEEE TNNLS</em> 2020)</td><td class="ctr">Static 1b (<code>{-&mu;,0,+&mu;}</code>)</td><td class="ctr">Golomb-Rice</td><td class="ctr">EF (no &delta;<sub>min</sub>)</td><td>Cheapest bytes on easy regimes, but stalls on <code>WISDM-B</code> (<code>0.4992</code>); Pareto curve comparison</td></tr>
         <tr><td><strong>AnycostFL</strong> (<em>INFOCOM</em> 2023)</td><td class="ctr">Offline rate map</td><td class="ctr">No</td><td class="ctr warn">5%&ndash;8% drops</td><td>Tail-aware distortion + runtime &delta;<sub>min</sub> check + CRN CSI backoff</td></tr>
-        <tr><td><strong>SQFL / JointSQ</strong> (2024)</td><td class="ctr">Joint (idealized)</td><td class="ctr">Idealized</td><td class="ctr">Channel opt.</td><td>Lossless Golomb/bitmask + Dual-Init 2b + Pi Zero 2 W HW</td></tr>
+        <tr><td><strong>SQFL / JointSQ</strong> (2024)</td><td class="ctr">Joint (idealized)</td><td class="ctr">Idealized</td><td class="ctr">Channel opt.</td><td>Lossless Golomb/bitmask + Dual-Init 2b + <code>ESP32-S3</code> HW</td></tr>
         <tr><td><strong>FL-CATE</strong> (<em>IEEE IoT-J</em> 2025)</td><td class="ctr">FP32 Top-B</td><td class="ctr">Packet FP32</td><td class="ctr">EF only</td><td>Collapses to <code>k/d=0.01</code>; quantized <code>{1b,2b,4b}</code> stays feasible</td></tr>
         <tr><td><strong>adaMC / GRACE-FL / EFSkip</strong> (2025)</td><td class="ctr">FP32 / skip / single</td><td class="ctr">No</td><td class="ctr">Aux / skip</td><td>Zero +2 MB aux-net MCU RAM; intra-round deadline adaptation</td></tr>
         <tr><td><strong>FedSparQ</strong> (<em>IEEE FLTA</em> 2025)</td><td class="ctr">EMA Top-k FP16</td><td class="ctr">FP16</td><td class="ctr warn">50%+ misses</td><td>8&times;&ndash;16&times; denser bit-widths under tight fading uplinks</td></tr>
         <tr><td><strong>FedAdaptQ</strong> (<em>DCHPC</em> 2026)</td><td class="ctr">Heuristic 8b/4b</td><td class="ctr">No</td><td class="ctr warn">No EF</td><td>Adds contractive EF + lossless wire coding</td></tr>
-        <tr style="background:var(--accent-soft);"><td><strong>HeteroComp-FL (Ours)</strong></td><td class="ctr win">Online {1b,2b,4b}</td><td class="ctr win">Golomb/Bitmask</td><td class="ctr win">Prop. 1 + Fed-EF</td><td><strong>Wins 6/6 vs. topk2; full Pareto + Pi Zero 2 W hardware timing</strong></td></tr>
+        <tr style="background:var(--accent-soft);"><td><strong>HeteroComp-FL (Ours)</strong></td><td class="ctr win">Online {1b,2b,4b}</td><td class="ctr win">Golomb/Bitmask</td><td class="ctr win">Prop. 1 + Fed-EF</td><td><strong>Wins 6/6 vs. topk2; <code>ESP32-S3</code> Edge-IIoTset HW (1-of-3 scope; opt. Pi parity)</strong></td></tr>
       </tbody>
     </table>
     <div class="notes-box"><strong>Speaker Notes:</strong> Emphasize PR #1's honest claim framing: we report full accuracy-vs-bytes Pareto curves with bootstrap/5-seed CIs across all baselines, rather than claiming "beats every baseline on every scalar."</div>
@@ -427,7 +427,7 @@
   <div class="slide-head">
     <div class="kicker">Slide 9 &middot; Execution Plan to Submission</div>
     <h1>Gated Publication Roadmap &amp; Compact 8-Page Experimental Plan</h1>
-    <div class="subtitle">D3.1 Unification &rarr; Conditional D3.2 &rarr; Pilot v6 &rarr; 5-Seed Campaign &rarr; Pi Zero 2 W &rarr; IEEE IoT-J ($0 APC)</div>
+    <div class="subtitle">D3.1 + Preflight &rarr; Pilot v6 &rarr; 5-Seed Campaign &rarr; <code>ESP32-S3</code> (<code>F10</code>) &rarr; IEEE IoT-J ($0 APC)</div>
   </div>
   <div class="slide-body">
     <div class="fig-box">
@@ -436,15 +436,15 @@
     <div class="grid-3">
       <div class="card">
         <h3>D3.1 &rarr; Pilot v6 Gate</h3>
-        <p style="margin:0;font-size:12px;">Single pipeline + single <code>Budget</code>, drop unused <code>flwr</code> claims, freeze <code>[1,2,4]</code> + 200r + Gaussian F11 via <code>protocol_sha256</code>. Gate D3.2 on <code>UCI-HAR-B</code> starvation.</p>
+        <p style="margin:0;font-size:12px;">Unified pipeline + <code>Budget</code>, <code>flwr</code> removed (<code>native-pytorch</code>), <code>enforce_energy_cap: false</code>, <code>[1,2,4]</code> + 200r + Gaussian F11 locked via <code>protocol_sha256</code>.</p>
       </div>
       <div class="card">
         <h3>5-Seed + Pareto + 4 Ablations</h3>
         <p style="margin:0;font-size:12px;">Seeds <code>{13,29,47,71,101}</code> across Track A/B, <code>rc-non-iid</code> swap, 4 core ablations, 10%/30% dropouts. Deposit <code>summary.json</code> + JSONL + 95% CIs.</p>
       </div>
       <div class="card card-blue">
-        <h3>Real Pi Zero 2 W &amp; Draft (F10)</h3>
-        <p style="margin:0;font-size:12px;">Profile unified <code>heterocomp</code> + local SGD on real <strong>Pi Zero 2 W</strong> (p50/p95 ms, peak RSS); compile &le; 8 pp IEEEtran PDF ($0 APC).</p>
+        <h3>Physical <code>ESP32-S3</code> &amp; Draft (<code>F10</code>)</h3>
+        <p style="margin:0;font-size:12px;"><strong>1&times; ESP32-S3-DevKitC-1 N8R8</strong> on <code>EdgeMLP</code>/<code>Edge-IIoTset</code> only (partial 1-of-3 scope; borrowed Pi Zero 2 W optional Python parity); compile &le; 8 pp PDF ($0 APC).</p>
       </div>
     </div>
     <div class="notes-box"><strong>Speaker Notes:</strong> Point to both this roadmap and PR #1's <code>audit_brief/fig_d3_to_journal_roadmap.svg</code> showing the March 15 IEEE IoT-J submission target (<code><= 8</code> pp, Traditional $0 APC).</div>
@@ -465,7 +465,7 @@
         <tr><th>Co-Author</th><th>Track &amp; Modules</th><th>Dec 16 &rarr; Submission Deliverables</th></tr>
       </thead>
       <tbody>
-        <tr><td><strong>Mohammad Hamim</strong> (<code>@md-hameem</code>)</td><td><strong>Track 1:</strong> Systems, Runner, Pi HW</td><td>Execute D3.1 <code>Budget</code> + <code>runner.py</code> unification, drop unused <code>flwr</code> claims, run Pilot v6 + 5-seed sweeps &amp; Pi Zero 2 W profiling (<code>F10</code>)</td></tr>
+        <tr><td><strong>Mohammad Hamim</strong> (<code>@md-hameem</code>)</td><td><strong>Track 1:</strong> Systems, Runner, ESP32 HW</td><td>Pilot v6 preflight (<code>enforce_energy_cap: false</code>, <code>73+</code> tests), 5-seed sweeps &amp; <code>ESP32-S3</code> <code>Edge-IIoTset</code> <code>F10</code> profiling (opt. Pi Zero 2 W parity)</td></tr>
         <tr><td><strong>Nurul Hakim Asif</strong> (<code>@Aatist</code>)</td><td><strong>Track 4:</strong> Manuscript &amp; Figures</td><td>8-page IEEEtran <code>main.tex</code> (fix <code>WISDM-P &rarr; WISDM-W</code>), Pareto figs/tables, 28&ndash;30 BibTeX audit, $0 APC + PSPB AI disclosure</td></tr>
         <tr><td><strong>Bishal Poudel</strong> (<code>@theanxiuser</code>)</td><td><strong>Track 2:</strong> Compression &amp; Theory</td><td>Promote <code>UnifiedRDController</code> as canonical <code>heterocomp</code>, conditional D3.2 gate, STC/Gaussian-CSI parity, Prop. 1 + <code>Fed-EF</code> section</td></tr>
         <tr><td><strong>Vaskar Biswas</strong> (<code>@Vaskar71</code>)</td><td><strong>Track 3:</strong> Data &amp; Evaluation</td><td>Pareto curves + 95% CIs across 5 seeds, deposit <code>runs/</code> JSONLs, <code>target_streak_stats()</code> tables, <code>rc-non-iid</code> + ablations</td></tr>
@@ -478,7 +478,7 @@
         <li><strong>[2] Menu, Horizon &amp; CSI:</strong> Lock <code>sparse_bits: [1,2,4]</code> + pre-registered <code>200r</code> horizon (re-anchor &tau;) + Gaussian CSI (&sigma; &isin; {10%, 20%}); gate D3.2 per-tensor strictly on <code>UCI-HAR-B</code> conv starvation.</li>
         <li><strong>[3] Metrics &amp; STC Honesty:</strong> Primary = accuracy vs. cumulative wire bytes (95% CIs); include <code>stc_capped_gr</code> + <code>target_streak_stats()</code>.</li>
         <li><strong>[4] Pre-Registered Config Freeze:</strong> Lock <code>protocol_sha256</code> (PR #2) &amp; commit/deposit <code>runs/</code> JSONLs before Test sweeps.</li>
-        <li><strong>[5] Confirm Author Order (<code>Hamim &rarr; Asif &rarr; Poudel &rarr; Biswas</code>) &amp; Assign Pi Zero 2 W Profiling Owner.</strong></li>
+        <li><strong>[5] Lock <code>F10</code> Scope (<code>ESP32-S3-DevKitC-1 N8R8</code> + <code>EdgeMLP</code> on <code>Edge-IIoTset</code>, opt. Pi parity), Author Order &amp; Owner.</strong></li>
       </ul>
     </div>
     <div class="notes-box"><strong>Speaker Notes:</strong> Once the team signs off on these 5 concrete decisions, Track 1 + Track 2 execute D3.1 unification, run Pilot v6 on Validation with the new Gaussian F11 protocol and SHA-256 lock, and advance cleanly into the 5-seed campaign.</div>

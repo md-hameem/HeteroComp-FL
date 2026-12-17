@@ -36,6 +36,7 @@ def compute_channel_bit_bounds(
     tier: HardwareTier,
     channel: ChannelSample,
     comp_time_s: float,
+    enforce_energy_cap: bool = True,
 ) -> tuple[int, bool, NoUpdateReason | None]:
     """Return gross (total_wire_bit_budget, energy_binding, infeasible_reason)."""
     avail_time_s = channel.deadline_s - channel.access_delay_s
@@ -43,6 +44,12 @@ def compute_channel_bit_bounds(
         return 0, False, NoUpdateReason.DEADLINE_EXCEEDED
 
     b_time = channel.rate_bps * avail_time_s
+    if not enforce_energy_cap:
+        total_bits = max(0, math.floor(b_time))
+        if total_bits <= 0:
+            return 0, False, NoUpdateReason.DEADLINE_EXCEEDED
+        return total_bits, False, None
+
     rem_energy_j = (
         tier.max_energy_j
         - tier.active_power_w * comp_time_s
@@ -65,9 +72,12 @@ def compute_client_budget(
     tier: HardwareTier,
     channel: ChannelSample,
     comp_time_s: float,
+    enforce_energy_cap: bool = True,
 ) -> Budget:
     """Return the one gross `Budget` object used by every FL method path."""
-    total_bits, energy_binding, reason = compute_channel_bit_bounds(tier, channel, comp_time_s)
+    total_bits, energy_binding, reason = compute_channel_bit_bounds(
+        tier, channel, comp_time_s, enforce_energy_cap=enforce_energy_cap
+    )
     return Budget(total_bits=total_bits, energy_binding=energy_binding, infeasible_reason=reason)
 
 
@@ -75,13 +85,16 @@ def compute_max_payload_bits(
     tier: HardwareTier,
     channel: ChannelSample,
     comp_time_s: float,
+    enforce_energy_cap: bool = True,
 ) -> tuple[int, NoUpdateReason | None]:
     """Backward-compatible name returning the gross wire-bit budget.
 
     The value is the total channel capacity in bits. Controllers compare exact inclusive
     `wire_bits` against it; fixed header/scale bits are not reserved a second time.
     """
-    budget = compute_client_budget(tier, channel, comp_time_s)
+    budget = compute_client_budget(
+        tier, channel, comp_time_s, enforce_energy_cap=enforce_energy_cap
+    )
     return budget.total_bits, budget.infeasible_reason
 
 

@@ -125,6 +125,17 @@ def validate_spec_v3(cfg: dict[str, Any]) -> None:
         backoff_factor=csi_backoff,
     )
 
+    deadlines_cfg = cfg.get("deadlines", {}) or {}
+    if not isinstance(deadlines_cfg, dict):
+        raise ValueError("deadlines must be a mapping")
+    if "enforce_energy_cap" in deadlines_cfg and not isinstance(
+        deadlines_cfg["enforce_energy_cap"], bool
+    ):
+        raise ValueError(
+            "deadlines.enforce_energy_cap must be a boolean, "
+            f"got {deadlines_cfg['enforce_energy_cap']!r}"
+        )
+
     logging_cfg = cfg.get("logging", {})
     if not logging_cfg.get("log_simulated_and_host_separately", False):
         raise ValueError("Spec v3.0 requires strict sim_* vs host_* metric separation")

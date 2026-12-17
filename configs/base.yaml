@@ -235,6 +235,10 @@ deadlines:
   include_downlink: false
   include_access_delay: true
   deadline_miss_target_pct: [15, 35]
+  # Decouple uplink bit budgets from Tier-1 CNN local compute energy (84.6 J UCI-HAR / 34.8 J WISDM > 3.0 J)
+  # under F3 deadline-constrained uplink framing while continuing to log full compute + TX sim_energy_j.
+  # Set true for opt-in energy-cap ablations.
+  enforce_energy_cap: false
 
 baselines:
   fedavg: {}
