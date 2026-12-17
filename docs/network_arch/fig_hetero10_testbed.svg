@@ -126,6 +126,6 @@
 
   <!-- Caveat -->
   <rect x="40" y="720" width="1210" height="60" rx="8" fill="#fff7ed" stroke="#fdba74" stroke-width="1.25"/>
-  <text class="caveat" x="60" y="744">Caveat: deferred future-work target, not approved for the current resource envelope. A complete ESP32-S3 C training + wire client is required first.</text>
+  <text class="caveat" x="60" y="744">Caveat: deferred future-work target, excluded from the approved resource envelope. A complete ESP32-S3 C training + wire client is required first.</text>
   <text class="caveat" x="60" y="765">Until that port passes host golden tests, keep Tier 1 simulated; do not claim measured MCU results and do not buy six boards to display them.</text>
 </svg>

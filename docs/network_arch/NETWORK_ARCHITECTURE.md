@@ -1,20 +1,20 @@
 # HeteroComp-FL — Network Architecture, Minimum Testbed, and Pre-Hardware Engineering Plan
 
-**Status:** Proposed plan — pending team sign-off (see [`TEAM_SIGNOFF.md`](TEAM_SIGNOFF.md))<br>
-**Date:** 16 Dec 2026<br>
-**Evidence baseline:** `2dec8be`; initial committed revision on branch `bi-network-architecture` was `d11b76e`; this corrected revision is committed on the same branch.<br>
+**Status:** Approved plan and implementation record — decisions recorded in [`NOTE.md`](NOTE.md); code/config/protocol fixes landed on branch `bi-network-architecture`<br>
+**Date:** 17 Dec 2026 (plan proposed 16 Dec 2026)<br>
+**Evidence baseline:** `2dec8be`; docs revisions `d11b76e` and `9f3d41c`; D3.1/protocol/accounting implementation on branch `bi-network-architecture`<br>
 **Companion figures:** `fig_min_testbed_network.png`, `fig_min_testbed_dataflow.png`, `fig_esp_software_stack.png`, `fig_hetero10_testbed.png` (deferred target)<br>
-**Companion decision note:** `TEAM_SIGNOFF.md` (open decisions requiring team approval before code/config changes or hardware purchase)
+**Companion decision note:** [`NOTE.md`](NOTE.md) (approved choices, implementation record, and remaining gates)
 
 > **What changed from the previous draft.** The earlier document described a two-Raspberry-Pi physical FL testbed with a Flower server, mandatory INA219 metering, and a 10-client hardware set. Verification against the Dec 16 deck and the code at `2dec8be` showed that:
 > 1. The deck's only physical-evidence gate (F10) is **controller + training profiling on a real device**, not a two-client distributed FL loop or a 10-node rack.
 > 2. The codebase has **no distributed Flower runtime**, the deck plans to **drop Flower claims**, and `fl/client.py` is a telemetry stub.
-> 3. `profile_sbc.py` still profiles the **legacy** controller, while the deck requires `UnifiedRDController`.
+> 3. `profile_sbc.py` previously profiled the **legacy** controller, while the deck requires `UnifiedRDController`; the profiler has now been migrated.
 > 4. Measured energy is **not a current paper claim**; the deck reframed the energy claim to simulated TX energy. Mandatory INA219/PPK2 hardware was over-scoped.
 > 5. `tc netem` cannot run on an ESP32-S3. Network shaping for ESP clients must happen at the gateway/router ingress or with ingress IFB on the laptop, not by running `tc` on the ESP client or shaping server egress.
-> 6. The deck's device for F10 is **Pi Zero 2 W** (Slides 4, 8, 9, 10 and Slide 10 Decision #5). Choosing ESP32-S3 as the primary hardware requires team sign-off and corresponding deck/paper updates. Also, the proposed on-device training profile covers **EdgeMLP only (1 of 3 datasets)** unless CNN training is also ported and profiled.
+> 6. The deck's device for F10 was **Pi Zero 2 W** (Slides 4, 8, 9, 10 and Slide 10 Decision #5). The team approved **ESP32-S3-first, one board, EdgeMLP-only (1 of 3 datasets)** profiling; deck/paper wording still needs to be updated to match.
 >
-> **Further corrections in this revision (audit follow-up):** server aggregation equation, residual/EF acknowledgment semantics, source-confirmed Edge-IIoT shard size, protocol byte padding/bounds, dense+sparse controller arms, FLOPs-vs-config discrepancy, uplink-only byte accounting, and duplicated/missing gates. See `TEAM_SIGNOFF.md` for decisions that require team approval before touching code or `configs/base.yaml`.
+> **Approved corrections now implemented on this branch (audit follow-up):** measured forward+backward FLOPs (`17.632/7.245/0.078` MFLOP/sample), menus `[1, 2, 4]` with explicit legacy 8-bit baseline fixtures, canonical `UnifiedRDController`, single gross `Budget` ledger, unified residual/EF miss rule (accepted-ACK commit; reject/timeout/no-update decay `0.9` without norm cap), uplink-only `bytes_to_target` with separate downlink logging, bounded wire serializer/ACK/server framework, updated profiler, and updated tests. See [`NOTE.md`](NOTE.md) for the signed-off decisions and implementation status.
 
 ---
 
@@ -23,13 +23,13 @@
 | # | Section | What it answers |
 | --: | :--- | :--- |
 | 0 | [Executive decision](#0-executive-decision) | What to buy, what not to buy, and the order of work |
-| 1 | [Verified baseline and corrections](#1-verified-baseline-and-corrections) | What is actually in the repo and deck at `2dec8be`, plus open FLOPs issue |
+| 1 | [Verified baseline and corrections](#1-verified-baseline-and-corrections) | What was audited at `2dec8be`, what changed, and the resolved FLOPs convention |
 | 2 | [Claim-to-evidence map](#2-claim-to-evidence-map) | Which claims need simulation, which need hardware |
-| 3 | [Proposed network architecture](#3-proposed-network-architecture) | ESP-first minimal topology, addressing, protocol, emulation limits |
+| 3 | [Approved network architecture](#3-approved-network-architecture) | ESP-first minimal topology, addressing, protocol, emulation limits |
 | 4 | [Per-round data flow](#4-per-round-data-flow) | Two ESP client lanes, wire payload, server aggregation, telemetry |
 | 5 | [Minimum hardware and BOM](#5-minimum-hardware-and-bom) | 1-board F10 set, optional second board, Pi comparison, costs |
 | 6 | [Engineering plan before physical realization](#6-engineering-plan-before-physical-realization) | D3.1 fixes, pre-registered gate, wire format, C core, model training |
-| 7 | [Phased execution](#7-phased-execution) | Exact gates from current code to hardware evidence |
+| 7 | [Phased execution](#7-phased-execution) | Exact gates from implemented Python code to hardware evidence |
 | 8 | [Deferred heterogeneous 10-client target](#8-deferred-heterogeneous-10-client-target) | What the 10-node diagram is and why not to buy it now |
 | 9 | [Measurement and logging protocol](#9-measurement-and-logging-protocol) | What to measure, repeat count, censoring, `sim_*`/`host_*` |
 | 10 | [Risks and mitigations](#10-risks-and-mitigations) | The real failure modes in an ESP-first plan |
@@ -37,25 +37,25 @@
 | A | [Appendix A — Models and memory](#appendix-a--models-and-memory) | Verified parameter counts, budgets, storage feasibility |
 | B | [Appendix B — Glossary](#appendix-b--glossary) | Terms |
 | C | [Appendix C — Repository anchors](#appendix-c--repository-anchors) | Code and report locations |
-| D | [Team sign-off note](TEAM_SIGNOFF.md) | Decisions needing approval before code/config changes or purchases |
+| D | [Approved decision note](NOTE.md) | Approved choices, implementation record, and remaining gates |
 
 ---
 
 ## 0. Executive decision
 
-**Decision proposed: ESP32-S3-first, simulation-first, one board before two, zero boards before the team decisions and software gates pass.**
+**Approved decision: ESP32-S3-first, simulation-first, one board before two, zero boards before the host C parity and verification gates pass.**
 
-| Question | Proposed answer |
+| Question | Approved answer |
 | :--- | :--- |
-| What is the minimum hardware to buy now? | **Nothing yet.** Resolve the decisions in `TEAM_SIGNOFF.md`, starting with the FLOPs/config discrepancy, before using simulation evidence or buying hardware. |
-| What is the minimum physical set for the paper? | **1× ESP32-S3-DevKitC-1 N8R8** for proposed F10-equivalent profiling of the UnifiedRD controller and EdgeMLP training (Edge-IIoTset only; 1 of 3 models). This is a proposal; the deck currently names Pi Zero 2 W. |
+| What is the minimum hardware to buy now? | **Nothing yet.** The decisions in [`NOTE.md`](NOTE.md) are approved; buy after the Python prerequisites and host C controller/training parity gate pass. |
+| What is the minimum physical set for the paper? | **1× ESP32-S3-DevKitC-1 N8R8** for approved F10-equivalent profiling of the UnifiedRD controller and EdgeMLP training (Edge-IIoTset only; 1 of 3 models). |
 | When add a second board? | Only for a 2-client transport/aggregation sanity check, after the host C core, frozen payload serializer, acknowledgment protocol, and golden vectors pass. **2× ESP32-S3** total. |
 | What about Raspberry Pi Zero 2 W? | **Borrow one** if already available as a Python parity reference; do not buy one for the minimum plan. If used for F10, report it as Pi measurements and do not relabel them as ESP results. |
-| What about Flower? | **Do not use it.** The deck drops unused Flower claims; the physical protocol is a small native TCP binary server on the existing laptop. |
+| What about Flower? | **Do not use it.** Unused Flower dependency/claims are removed; the physical protocol is a small native TCP binary server on the existing laptop. |
 | What about INA219/PPK2? | **Not required.** Current paper claims use simulated TX energy; add power meters only if a separate measured-energy claim is added. |
-| What about 10 clients / Jetson / switch / SDR? | **Do not buy.** Deferred future-work target; see Section 8. |
+| What about 10 clients / Jetson / switch / SDR? | **Do not buy.** Excluded from the approved plan; deferred future-work target only (Section 8). |
 | What about network emulation on ESP? | **Not on the client.** ESP32-S3 has no Linux `tc`. If shaping is ever needed, shape at the router/gateway ingress or with ingress IFB on the laptop; shaping laptop/server egress affects downlink/acks, not ESP uplink. Otherwise report observed Wi-Fi timing only. |
-| What must change in the deck? | Slides 4, 8, 9, and 10 (including Decision #5/ownership) currently say Pi Zero 2 W for F10. Changing the device and scope to ESP32-S3 + EdgeMLP-only profiling requires **team sign-off**, not an autonomous wording edit. |
+| What must change in the deck? | Slides 4, 8, 9, and 10 (including Decision #5/ownership) still say Pi Zero 2 W for F10. The approved scope is ESP32-S3 + EdgeMLP-only profiling, so those slides and paper wording must be updated to match. |
 
 **Indicative hardware spend for the minimum plan:** one ESP32-S3-DevKitC-1 N8R8 plus a Micro-USB data cable/5 V supply is roughly **US$10–25**; a second identical board brings the set to roughly **US$20–50**. These are rough purchase ranges, not quotes, and exclude the existing laptop and Wi-Fi AP.
 
@@ -63,25 +63,26 @@
 
 ## 1. Verified baseline and corrections
 
-### 1.1 Repository and deck checks at `2dec8be`
+### 1.1 Repository and deck checks: audited baseline `2dec8be` and current branch
 
-| Check | Result | Evidence |
-| :--- | :--- | :--- |
-| Test suite | **42 passed** at the audited baseline | `.venv/bin/python -m pytest -q` |
-| Lint | **clean** at the audited baseline | `.venv/bin/ruff check src tests scripts` |
-| Types | **clean, 31 files** at the audited baseline | `.venv/bin/mypy src` |
-| Active FL loop | In-process native PyTorch; **not distributed** | `src/heterocomp/fl/runner.py` |
-| Flower usage | `flwr==1.45.0` declared; no runtime use in `runner.py`; `fl/client.py` is a 29-line telemetry stub | `fl/client.py`, `fl/server.py`, `README.md` |
-| Physical profiler | `scripts/profile_sbc.py` imports legacy `JointCompressionController` | `scripts/profile_sbc.py:24,34` |
-| Current compression config | `compression.bit_set: [2, 4, 8]`; `compression.unified.sparse_bits: [1, 2, 4, 8]` | `configs/base.yaml` |
-| Deck-locked menu | `{sp_1b, sp_2b, sp_4b}`; `sp_8b` drop is **not yet landed** | Deck Slides 4, 7, 9, 10; `AUDIT.md` C3/M4 |
-| Config validator gate | `security_spec_v3` requires `compression.bit_set == [2, 4, 8]`; removing the legacy `bit_set` path needs a `config.py` change | `src/heterocomp/config.py:77-79` |
-| ESP32 client code | **None** in `src/` or `scripts/`; ESP exists only as simulation config | `configs/base.yaml`, `systems/hardware.py` |
-| Wire payload serializer | **No full encode/decode of values + scales + header**; only Golomb-Rice index codec and bit counters exist | `compression/wire_bits.py` |
-| Local raw datasets | Absent (`data/` contains only README and `.gitkeep`) | `data/` |
-| Model parameter counts | UCI-HAR CNN **22,302**; WISDM CNN **24,534**; Edge-IIoT MLP **15,247** | computed from `models/` |
-| Model FLOPs vs config | **Mismatch / open issue** — see §1.4; config assumes 0.20/0.20/0.05 MFLOP/sample while measured forward+backward is 17.63/7.24/0.078 MFLOP/sample | `configs/base.yaml:84-96`, `models/`, `torch.utils.flop_counter` |
-| Indicative PyTorch process RSS | **~545 MB RSS** on this x86 host on re-run (535.0 MB in an earlier run); legacy controller, `--dim 1000 --iters 3`, 5 warmups, no model/training | `scripts/profile_sbc.py --dim 1000 --iters 3` (host measurement, not Pi; varies with environment) |
+| Check | Audited baseline (`2dec8be`) | Implemented state on `bi-network-architecture` | Evidence |
+| :--- | :--- | :--- | :--- |
+| Test suite | **42 passed** | **57 passed** (includes protocol/unified contracts) | `.venv/bin/python -m pytest -q` |
+| Lint | clean | clean | `.venv/bin/ruff check src tests scripts` |
+| Types | clean (31 files) | clean (31 files) | `.venv/bin/mypy src` |
+| Active FL loop | In-process native PyTorch; not distributed | Same in-process native PyTorch runner; canonical `UnifiedRDController` path | `src/heterocomp/fl/runner.py` |
+| Flower usage | `flwr==1.45.0` declared; no runtime use; `fl/client.py` telemetry stub | `flwr` dependency/install logic removed; telemetry stub remains | `fl/client.py`, `pyproject.toml`, `scripts/kaggle_setup.py` |
+| Physical profiler | `scripts/profile_sbc.py` imported legacy `JointCompressionController` | Migrated to `UnifiedRDController`; records median/p95 latency, RSS, swap, threads, device label | `scripts/profile_sbc.py` |
+| Compression config | `compression.bit_set: [2, 4, 8]`; `unified.sparse_bits: [1, 2, 4, 8]` | `compression.bit_set: [1, 2, 4]`; `unified.sparse_bits: [1, 2, 4]` | `configs/base.yaml` |
+| Config validator | Required `compression.bit_set == [2, 4, 8]` | Validates non-empty duplicate-free subsets of `[1, 2, 4]` for both menus | `src/heterocomp/config.py` |
+| Controller menu | Defaults still included 8-bit paths | Defaults `(1, 2, 4)`; explicit legacy 8-bit baseline fixtures retained separately | `src/heterocomp/compression/unified.py` |
+| Budget ledger | Two inconsistent ledgers (net 448-bit reserve vs gross) | Single gross `Budget`; compatibility `compute_max_payload_bits` returns gross budget | `src/heterocomp/systems/budget.py` |
+| ESP32 client code | **None** in `src/` or `scripts/`; ESP exists only as simulation config | Unchanged — firmware is a later phase | `configs/base.yaml`, `systems/hardware.py` |
+| Wire payload serializer | Only Golomb-Rice index codec and bit counters | Bounded encode/decode for UPDATE/NO_UPDATE/ACCEPT/REJECT, payload, model broadcast, and TCP framing | `src/heterocomp/compression/wire_bits.py`, `src/heterocomp/fl/server.py` |
+| Local raw datasets | Absent (`data/` contains only README and `.gitkeep`) | Absent; not committed | `data/` |
+| Model parameter counts | UCI-HAR CNN **22,302**; WISDM CNN **24,534**; Edge-IIoT MLP **15,247** | Unchanged (all ≤25k) | computed from `models/` |
+| Model FLOPs vs config | Mismatch: old config 0.20/0.20/0.05 vs measured fwd+bwd 17.632/7.245/0.078 | **Resolved:** config now uses measured forward+backward values | `configs/base.yaml`, `models/`, `torch.utils.flop_counter` |
+| Indicative PyTorch process RSS | ~545 MB RSS on this x86 host (legacy controller `--dim 1000 --iters 3`) | Legacy measurement retained as caveat only; migrated profiler reports its own host metrics | host measurement, not Pi |
 
 ### 1.2 Corrections to the earlier draft
 
@@ -91,43 +92,43 @@
 | "Laptop runs Flower server on gRPC `:8080`." | The repo has no Flower runtime and the deck drops Flower claims. Use a **native TCP binary server**; if Flower is ever integrated, it is a separate future change. |
 | "INA219 is mandatory on each Pi." | **Not mandatory.** Simulated TX energy is the claim. Power meters are optional and only for a measured-energy claim. |
 | "`tc netem` shapes each client's egress." | `tc` requires Linux; it cannot run on ESP32-S3. Use gateway/router ingress shaping or ingress IFB on the laptop; server egress shaping affects downlink, not client uplink. Otherwise report observed Wi-Fi timing. |
-| "Wire codec is complete." | Index coding exists; **full payload serialization is missing**, the 2-bit Dual-Init arm has additional scale/centroid fields, and the protocol needs bounded parsing plus acceptance/acknowledgment semantics (Section 6.2.3). Freeze the format before any C port. |
+| "Wire codec is complete." | Full bounded payload serializer/decoder and ACK/server state are now implemented and tested; the 2-bit Dual-Init arm carries both centroid scales (`scale_a`, `scale_b`) and selected indices. Freeze this format with golden vectors before the C port. |
 | "Aggregation is `Σ n_i ĝ_i / Σ n_i`." | `fl/server.py` computes `w_{t+1} = w_t − lr_server · clip_scale · Σ n_i δ̂_i/(Σ n_i + ε)` with global norm clip `C_max=10`; an empty active set keeps `w_t`. |
-| "Residual is `clip_99.9(g + e)` and EF is committed on send." | The unified path uses `r = Δ + e` with no unconditional pre-clip; quantizers clip/calibrate internally at the configured percentile. EF commits on an **accepted ACK**; rejection/timeout/no-update decays the old residual (`×0.9`). |
+| "Residual is `clip_99.9(g + e)` and EF is committed on send." | All paths now use `r = Δ + e` with no unconditional pre-clip; quantizers clip/calibrate internally at the configured percentile. EF commits only on an **accepted ACK**; rejection/timeout/no-update decays the old residual (`×0.9`) with **no residual norm cap**. |
 | "Edge-IIoT shard is ~34.7 MB/client." | The loader scales to 15 chunks of ~20,000 rows target (10 train chunks for 10 clients): ~**3.7 MB/client** float32 features, not 188,573 rows/client. Verify exact counts on mounted data; microSD is not required by shard size. |
-| "The network diagram shows the current architecture." | It shows the **proposed target**. It must not imply existing Flower/gRPC or existing two-client runtime. The figures are labelled accordingly. |
+| "The network diagram shows the current architecture." | It shows the **approved target**. It must not imply existing Flower/gRPC or existing two-client runtime. The figures are labelled accordingly. |
 
 ### 1.3 What the deck actually commits to
 
 From `docs/meeting_dec16/dec16_team_sync.md` (Slides 4, 7–10):
 
-1. **D3.1 unification:** promote `UnifiedRDController` to canonical `heterocomp`, one `Budget` object, drop legacy duplicate branch and unused `flwr` claims, lock `sparse_bits: [1, 2, 4]`.
+1. **D3.1 unification (implemented):** promote `UnifiedRDController` to canonical `heterocomp`, one gross `Budget` object, drop legacy duplicate branch and unused `flwr` claims, lock `bit_set`/`sparse_bits` to `[1, 2, 4]` with explicit legacy 8-bit baseline fixtures.
 2. **Protocol:** pre-register `200`-round horizon, Gaussian/log-normal CSI error ($\sigma \in \{10\%, 20\%\}$) across backoff $\beta \in \{1.0, 0.90, 0.85\}$, and re-anchor targets.
 3. **Pilot v6 kill gate then conditional D3.2:** run the pre-registered 200-round pilot after D3.1; add per-tensor Top-$k$ (D3.2) **only if** UCI-HAR Track B still shows convolution-layer starvation after D3.1. Freeze the algorithm/wire format only after this decision.
 4. **5-seed simulation campaign:** seeds $\{13, 29, 47, 71, 101\}$, 3 datasets, Track A + Track B, ablations, dropout stress, Pareto curves with CIs. This is the paper's main evidence and needs **no physical clients**.
-5. **F10 physical evidence:** benchmark unified controller + training latency (ms) and peak RSS (MB) on a real Pi Zero 2 W. Slide 10 assigns this to Track 1; Slide 10 Decision #5 assigns a Pi profiling owner. The plan proposes ESP32-S3 + EdgeMLP-only profiling instead, which requires team sign-off.
+5. **F10 physical evidence:** benchmark unified controller + training latency (ms) and peak RSS/memory on a real device. The deck named Pi Zero 2 W; the approved plan uses **one ESP32-S3** for controller + EdgeMLP-only training profiling (1 of 3 datasets) and updates the deck/paper wording accordingly. A borrowed Pi may provide separate Python parity evidence.
 
 The deck does **not** require a distributed two-client FL loop, a 10-node testbed, measured energy, real radio, or Jetson hardware. Those were proposed add-ons in the earlier document.
 
-### 1.4 Open repository issue — model FLOPs vs `configs/base.yaml` (requires team sign-off)
-
-This issue is outside `docs/network_arch/`, but it affects the plan's simulator assumptions and must be resolved before simulation evidence is treated as final. No config or model file was changed in this docs revision.
+### 1.4 Resolved repository issue — model FLOPs convention and `configs/base.yaml`
 
 Measured on this host with `torch.utils.flop_counter.FlopCounterMode` (batch 32, multiply-add counted as 2 FLOPs; forward-only and forward+backward including the training loss backward):
 
-| Model | Params | Forward MFLOP/sample | Forward+backward MFLOP/sample | `base.yaml` value |
+| Model | Params | Forward MFLOP/sample | Forward+backward MFLOP/sample | Approved `base.yaml` value |
 | :--- | --: | --: | --: | --: |
-| UCI-HAR `CNN1DTwoBlock` | 22,302 | 5.937 | 17.632 | 0.20 |
-| WISDM `CNN1DTwoBlock` | 24,534 | 2.586 | 7.245 | 0.20 |
-| Edge-IIoT `EdgeIIoTMLP` | 15,247 | 0.030 | 0.078 | 0.05 |
+| UCI-HAR `CNN1DTwoBlock` | 22,302 | 5.937 | 17.632 | **17.632** |
+| WISDM `CNN1DTwoBlock` | 24,534 | 2.586 | 7.245 | **7.245** |
+| Edge-IIoT `EdgeIIoTMLP` | 15,247 | 0.030 | 0.078 | **0.078** |
 
-`runner.py:299-300,385` computes compute time as `S × batch_size × flops_per_sample / effective_flops` with no backward multiplier. Using the measured forward+backward numbers (and even forward-only for the CNNs):
+**Decision recorded:** The team approved the measured **forward+backward** convention (Decision 1 in [`NOTE.md`](NOTE.md)); `configs/base.yaml` now stores `17.632 / 7.245 / 0.078` and the schema/config hash flows through `protocol_sha256`. Rerun affected simulations and targets before treating prior Tier 1 outputs as final.
 
-- **Tier 1 ESP32-S3 (50 MFLOP/s, 0.5 W, $E_{\max}=3$ J):** UCI-HAR ≈ **169 s/round** and ≈ **84.6 J** compute energy; WISDM ≈ **69.6 s/round** and ≈ **34.8 J**. Even forward-only, UCI-HAR ≈ 57 s/≈ 28.4 J and WISDM ≈ 25 s/≈ 12.4 J. Every Tier 1 CNN client would be energy-infeasible before transmission (`energy_exceeded`/no-update).
+`runner.py` computes compute time as `S × batch_size × flops_per_sample / effective_flops` with no separate backward multiplier because the configured value already includes forward+backward work. Consequences under the approved values:
+
+- **Tier 1 ESP32-S3 (50 MFLOP/s, 0.5 W, $E_{\max}=3$ J):** UCI-HAR ≈ **169 s/round** and ≈ **84.6 J** compute energy; WISDM ≈ **69.6 s/round** and ≈ **34.8 J**. Every Tier 1 CNN client is energy-infeasible before transmission (`energy_exceeded`/no-update). Even forward-only would still exceed the energy cap.
 - **Tier 2 Pi Zero 2 W (1.5 GFLOP/s, 1.2 W, $E_{\max}=8$ J):** UCI-HAR ≈ 5.6 s/≈ 6.8 J compute energy; WISDM ≈ 2.3 s/≈ 2.8 J.
-- **Edge-IIoT MLP:** ≈ 0.75 s/≈ 0.38 J on Tier 1 at forward+backward FLOPs (still fits, but differs from the 0.05 config value).
+- **Edge-IIoT MLP:** ≈ 0.75 s/≈ 0.38 J on Tier 1 at forward+backward FLOPs; it remains feasible and is the approved on-device training target.
 
-Team decision required: define the FLOPs convention (forward vs forward+backward; FLOPs vs MACs), measure/replace the config values, update the protocol hash/spec, and re-run any affected simulations and targets. If the measured numbers are confirmed as the modeling basis, Tier 1 CNN feasibility and paper claims must be revisited. Details and sign-off boxes are in `TEAM_SIGNOFF.md`.
+Supporting implications: Tier 1 CNN feasibility and related paper claims must be revisited under the approved convention; EdgeMLP profiling is partial coverage (1 of 3 datasets), not a substitute for CNN measurements.
 
 ---
 
@@ -136,8 +137,8 @@ Team decision required: define the FLOPs convention (forward vs forward+backward
 | Claim | Evidence needed | Where it is produced | Hardware needed |
 | :--- | :--- | :--- | :--- |
 | Compressed updates beat baselines on bytes/accuracy | 5-seed simulation Pareto curves, `bytes_to_target`, CIs | In-process runner on Kaggle/CPU | **None** |
-| Method works under Gaussian CSI error and fading deadlines | 200-round pre-registered Pilot v6, then 5-seed campaign | Runner, D3.1 (after FLOPs/config sign-off) | **None** |
-| Controller is feasible on target hardware | p50/p95 controller ms, peak memory/RSS | Updated profiler on real device | **1× ESP32-S3** (proposed; deck names Pi Zero 2 W) or 1× borrowed Pi Zero 2 W |
+| Method works under Gaussian CSI error and fading deadlines | 200-round pre-registered Pilot v6, then 5-seed campaign | Runner after approved D3.1/FLOPs config plus Gaussian CSI preregistration | **None** |
+| Controller is feasible on target hardware | p50/p95 controller ms, peak memory/RSS | Updated profiler on real device | **1× ESP32-S3** (approved) or 1× borrowed Pi Zero 2 W |
 | On-device local training is feasible for a target model | Per-step forward/backward + SGD latency, memory high-water mark | C profiler on real device | **1× ESP32-S3** after C training port; **EdgeMLP only (1 of 3 datasets)** is the minimum target |
 | Full training coverage across UCI-HAR/WISDM/Edge-IIoTset models on ESP | C CNN forward/backward + stats/pooling parity and profiling | C profiler on real device | **Not in minimum plan**; requires porting CNN training and team scope decision |
 | Two-client upload/aggregate/broadcast works end to end | One round completes with correct wire decode/ack and aggregation | Laptop server + 2 clients | **2× ESP32-S3** (optional sanity check after serializer/server parity) |
@@ -145,22 +146,22 @@ Team decision required: define the FLOPs convention (forward vs forward+backward
 | Real radio/NB-IoT behavior | RF traces or SDR measurements | None in current plan | **Deferred / separate paper** |
 | Measured energy | Power meter traces per client-round | INA219/PPK2 | **Not a current claim** |
 
-**Rules:** never use ESP measurements to support a sentence that says "measured on Raspberry Pi Zero 2 W"; never present simulated Tier 1 numbers as ESP hardware measurements; never present EdgeMLP-only profiling as full-model coverage across all three datasets without team sign-off.
+**Rules:** never use ESP measurements to support a sentence that says "measured on Raspberry Pi Zero 2 W"; never present simulated Tier 1 numbers as ESP hardware measurements; always state that EdgeMLP-only profiling is partial coverage (1 of 3 datasets), not full-model coverage across all three.
 
 ---
 
-## 3. Proposed network architecture
+## 3. Approved network architecture
 
 ### 3.1 Topology
 
 ![Minimum resource testbed network](fig_min_testbed_network.png)
 
-**Minimum physical topology (ESP32-S3-first proposal):**
+**Minimum physical topology (approved ESP32-S3-first plan):**
 
-- **Client #1:** ESP32-S3-DevKitC-1 N8R8 at `192.168.50.31`, C firmware, USB 5 V power, 2.4 GHz Wi-Fi. This one board is sufficient for proposed F10-equivalent profiling of the UnifiedRD controller + EdgeMLP training **only** (1 of 3 datasets; deck/team sign-off required).
+- **Client #1:** ESP32-S3-DevKitC-1 N8R8 at `192.168.50.31`, C firmware, USB 5 V power, 2.4 GHz Wi-Fi. This one board is sufficient for approved F10-equivalent profiling of the UnifiedRD controller + EdgeMLP training **only** (1 of 3 datasets; partial coverage must be stated).
 - **Client #2 (optional):** identical board at `192.168.50.32`, dashed/secondary. Add only for two-client transport sanity after the full serializer/ack server path passes host tests.
 - **Access point:** the existing Wi-Fi router/AP at `192.168.50.1`, isolated from the internet, **2.4 GHz** band (ESP32-S3 is 2.4 GHz only).
-- **Server:** existing x86_64 laptop at `192.168.50.10`, running the native Python aggregation server, validation, and telemetry logger over a small bounded binary TCP protocol (proposed port `9000/tcp`).
+- **Server:** existing x86_64 laptop at `192.168.50.10`, running the native Python aggregation server, validation, and telemetry logger over a small bounded binary TCP protocol (port `9000/tcp`).
 - **Optional Pi:** one borrowed Raspberry Pi Zero 2 W on the same LAN, used only as a Python parity reference. Not purchased for the minimum plan; reporting Pi results requires separate labels.
 - **Not present:** managed switch, USB-Ethernet adapters, INA219/PPK2, Jetson, 10-node rack, SDR.
 
@@ -170,7 +171,7 @@ Team decision required: define the FLOPs convention (forward vs forward+backward
 | :--- | :--- | :--- |
 | Laptop server | `192.168.50.10/24` | TCP `9000` binary protocol; SSH for admin/logs |
 | AP / router | `192.168.50.1/24` | Isolated LAN, no WAN route, 2.4 GHz for ESP32-S3 |
-| ESP32-S3 #1 | `192.168.50.31/24` | Tier 1 C client; proposed controller/training profile |
+| ESP32-S3 #1 | `192.168.50.31/24` | Tier 1 C client; approved controller/training profile |
 | ESP32-S3 #2 (optional) | `192.168.50.32/24` | Tier 1 C client for two-client sanity only |
 | Optional Pi | `192.168.50.21/24` | Python parity reference, if borrowed |
 | Onboard flash / PSRAM | internal | ESP32-S3 N8R8; Edge-IIoT loader shard ≈3.7 MB/client at prepared scale (verify on mounted data); microSD not required by shard size |
@@ -180,14 +181,14 @@ Team decision required: define the FLOPs convention (forward vs forward+backward
 The deck drops unused Flower claims, and Flower gRPC/protobuf is too heavy for an ESP32-S3 client. The physical testbed protocol is therefore a small native binary protocol over TCP:
 
 - **Frames are length-prefixed and versioned**, with explicit `UPDATE`, `NO_UPDATE`, and server `ACK`/round-response message types.
-- **Header:** fixed 384-bit header (48 bytes in current wire accounting): version, message type, round number, client ID, sample count, flags (index mode, guard), arm, `k`, `b`, logical `wire_bits`, scale/metadata fields, and branch-specific index payload (Golomb-Rice bitstream or bitmask) followed by quantized value codes.
+- **Header:** fixed 384-bit (48-byte) header (`>BBHBBBBIHIIII18s`): version, message type (`UPDATE`/`NO_UPDATE`/`ACCEPT`/`REJECT`), round number, client ID, sample count, flags (index mode, guard), arm, `k`, `b`, logical `wire_bits`, scale/metadata fields, and branch-specific index payload (Golomb-Rice bitstream or bitmask) followed by quantized value codes.
 - **Byte padding rule:** `wire_bits` is a logical bit count, not necessarily a multiple of 8 (e.g., `NO_UPDATE_WIRE_BITS = 385`; dense 1-bit at `d=22,302` is 22,718 bits). Bytes on the wire are `ceil(wire_bits / 8)` with defined zero padding at the end; `wire_bits` is carried/validated separately.
-- **2-bit metadata:** the 2-bit Dual-Init arm needs both centroid/scale values; current accounting reserves 384 header + 32 base scale + extra 32 bits for that arm. The serializer must explicitly carry the packed/defined representation of both values (`c1`, `c2`) rather than only one `scale_a`.
-- **Bounds and validation:** freeze a maximum frame length; require `d` to match the frozen model layout, `1 ≤ k ≤ d` for sparse/valid updates, strictly ascending indices in `[0, d)`, `wire_bits ≤ B_max` and `wire_bits ≤ max_frame_bits`, finite scales/α guard values, valid reason codes, and correct round/client IDs. Reject malformed, truncated, duplicate, or stale-round frames without mutating residual or model state.
-- **Acceptance/acknowledgment semantics:** after verifying and decoding a client frame, the laptop server replies with a round response indicating `ACCEPT` or `REJECT`/`NO_UPDATE` with a reason code, plus round status. A client commits its EF residual **only after an accepted ACK**; on rejection, timeout/no ACK, or `no_update`, it uses the decayed old residual. `no_update` is an explicit frame with a reason code (385 logical bits in current accounting), not silence; the server logs the reason histogram.
-- **Downlink:** the server response includes the next global model as flat float32 parameter bytes in a frozen layout. This downlink is **not** part of current `bytes_to_target` accounting (`deadlines.include_downlink: false`; the runner only counts client uplink bytes). Log uplink and downlink separately; do not present uplink-only accounting as total network traffic. Changing the accounting policy requires team sign-off.
+- **2-bit metadata:** the 2-bit Dual-Init arm needs both centroid/scale values; accounting reserves 384 header + 32 base scale + extra 32 bits for that arm, and the serializer carries both `scale_a`/`scale_b` (`c1`, `c2`) alongside selected indices.
+- **Bounds and validation:** the codec enforces a maximum frame length; requires `d` to match the frozen model layout, `1 ≤ k ≤ d` for sparse/valid updates, strictly ascending indices in `[0, d)`, `wire_bits ≤ B_max` and `wire_bits ≤ max_frame_bits`, finite scales/α guard values, valid reason codes, canonical bitmask mode, and correct round/client IDs. Malformed, truncated, padded incorrectly, duplicate, or stale-round frames are rejected without mutating residual or model state.
+- **Acceptance/acknowledgment semantics:** after verifying and decoding a client frame, the laptop server replies with a round response indicating `ACCEPT` or `REJECT`/`NO_UPDATE` with a reason code, plus round status. A client commits its EF residual **only after an accepted ACK**; on rejection, timeout/no ACK, or `no_update`, it decays the old residual by `0.9` without a norm cap. `no_update` is an explicit 385-logical-bit (49-byte padded) frame carried with a reason code, not silence; the server logs the reason histogram.
+- **Downlink:** the server response includes the next global model as flat float32 parameter bytes in a frozen layout. This downlink is **not** part of current `bytes_to_target` accounting (`deadlines.include_downlink: false`; the runner only counts client uplink bytes). Log uplink and downlink separately; do not present uplink-only accounting as total network traffic. Changing the accounting policy requires a separate team decision.
 
-**Before the protocol can exist:** implement the missing full wire serializer/decoder (Section 6.2.3), acknowledgment/validation rules, and server loop. The existing `fl/server.py` aggregation function is reusable; transport is new.
+**Implementation status:** the bounded wire serializer/decoder, `ACCEPT`/`REJECT`/`NO_UPDATE` outcomes, stateful server validation/aggregation, model payload codec, and length-prefixed TCP framing helpers are implemented in `compression/wire_bits.py` and `fl/server.py`, with round-trip and malformed-frame tests. The C encoder/decoder and host Python/C parity remain future work before the optional two-client phase; the frozen format and golden vectors must match before firmware.
 
 ### 3.4 Network emulation boundary
 
@@ -217,9 +218,9 @@ The figure shows two fully parallel ESP32-S3 client lanes (the second lane is op
 | --: | :--- | :--- | :--- |
 | 1 | ESP32-S3 | Read the client-local shard from onboard flash/PSRAM (microSD optional only if future data exceeds internal storage). | Feature batch; never leaves the board |
 | 2 | ESP32-S3 | Local training: $S=15$ SGD steps, momentum $0.9$, weight decay $5\times10^{-4}$, batch 32, fresh optimizer per client-round. Returns local displacement $\Delta_i^t = w_t - w_i^{t,S}$. | Local delta $\Delta_i^t$, training wall-clock `host_train_step_ms` |
-| 3 | ESP32-S3 | Add residual: $r_i^t = \Delta_i^t + e_i^{t-1}$. No unconditional pre-quantization clip; quantizers clip/calibrate internally at the configured 99.9 percentile (4/8-bit clipping; 2-bit centroid initialization). | Residual-augmented vector |
-| 4 | ESP32-S3 | C `UnifiedRDController` selects a dense 1b/2b arm or sparse $\{1b,2b,4b\}$ arm (across ratio grid and budget-capped $k_{\mathrm{cap}}(b)$) minimizing empirical distortion + rate cost under $B_{\max}$ with $\delta_{\min}=0.05$; depends on D3.1/D3.2 and team budget/FLOPs sign-off. | $(k_i^t,b_i^t)$, arm, `wire_bits ≤ B_max`, controller time |
-| 5 | ESP32-S3 | Quantize, pack Golomb-Rice indices or bitmask, optional $\alpha$ guard; send `UPDATE` or `NO_UPDATE` frame over Wi-Fi TCP. **Wait for server ACK** before committing local EF residual. | `payload_i`; EF commit on accepted ACK, otherwise residual decay; `no_update` with reason |
+| 3 | ESP32-S3 | Add residual: $r_i^t = \Delta_i^t + e_i^{t-1}$. No unconditional pre-quantization clip; quantizers clip/calibrate internally at the configured 99.9 percentile (4-bit clipping; 8-bit only in explicit legacy baseline fixtures; 2-bit centroid initialization). | Residual-augmented vector |
+| 4 | ESP32-S3 | C `UnifiedRDController` selects a dense 1b/2b arm or sparse $\{1b,2b,4b\}$ arm (across ratio grid and budget-capped $k_{\mathrm{cap}}(b)$) minimizing empirical distortion + rate cost under the single gross `Budget` with $\delta_{\min}=0.05$; D3.2 only if Pilot v6 triggers it. | $(k_i^t,b_i^t)$, arm, `wire_bits ≤ B_max`, controller time |
+| 5 | ESP32-S3 | Quantize, pack Golomb-Rice indices or bitmask, optional $\alpha$ guard; send `UPDATE` or `NO_UPDATE` frame over Wi-Fi TCP. **Wait for server ACK** before committing local EF residual. | `payload_i`; EF commit on accepted ACK, otherwise `0.9` residual decay without norm cap; `no_update` with reason |
 | 6 | Laptop | Decode each frame with matching Python codec; verify header, bounds, round, `wire_bits`, indices/values; mark active set and send ACK/reject. | Decoded update vectors; accepted active set; ACK/reason |
 | 7 | Laptop | Aggregate accepted updates by active sample counts with global norm clip; broadcast/return $w_{t+1}$ and round status to clients. | Next global model; active set; uplink bytes; downlink bytes separately |
 | 8 | Laptop | Validation + telemetry logging. | Accuracy / macro-F1, `bytes_to_target`, `not_reached`, `sim_*` and `host_*` |
@@ -254,7 +255,7 @@ $$
 e_i^t = \gamma\, e_i^{t-1}, \qquad \gamma = 0.9 .
 $$
 
-The legacy `heterocomp` miss path also applies a residual norm cap, while the unified/bake-off paths currently do not; D3.1 must freeze one unified rule before the C port.
+This is the single unified rule across the canonical `heterocomp`/bake-off paths: **no residual norm cap** on decay after rejection, timeout, or no-update. Accepted ACK is the only event that commits the new error residual.
 
 **Server aggregation (verified in `fl/server.py`):**
 
@@ -270,19 +271,19 @@ $$
 
 If $\mathcal{A}_t=\varnothing$, keep $w_{t+1}=w_t$. Current code defaults: $\eta_{\mathrm{server}}=1.0$ (`lr_server`), $C_{\max}=10.0$ (`aggregation.norm_clip_global`), $\varepsilon=10^{-8}$ (`aggregation.denominator_epsilon`).
 
-**Controller arms/menu:** the current unified controller considers dense `dense_1b`/`dense_2b` arms plus sparse arms over `sparse_ratios` ($0.02, 0.05, 0.10, 0.25$) and exact budget-capped `k_cap(b)` pairs. The planned D3.1 lock is the **sparse** menu `[1, 2, 4]` (dropping `sp_8b` from the controller menu); current defaults still include 8, and legacy `bit_set: [2, 4, 8]` is enforced by `config.py`. Bake-off baseline methods are separate and include other compressors/baseline ladders (e.g., `anycost_rate_map` and `sparse_02_8b_ef` still reference 8-bit paths in code); D3.1 must explicitly decide how those baseline fixtures are handled rather than silently porting an obsolete menu into C.
+**Controller arms/menu (implemented D3.1 contract):** the canonical `UnifiedRDController` considers dense `dense_1b`/`dense_2b` arms plus sparse arms over `sparse_bits: [1, 2, 4]`, `sparse_ratios` ($0.02, 0.05, 0.10, 0.25$), and exact budget-capped `k_cap(b)` pairs; `compression.bit_set` and `compression.unified.sparse_bits` are both validated as non-empty duplicate-free subsets of `[1, 2, 4]`. `sp_8b` is not in the default controller menu. Legacy 8-bit baseline fixtures (for example `anycost_rate_map` and `sparse_02_8b_ef`) remain explicit baseline-only test fixtures and are not ported into the controller menu or C default path.
 
-**`no_update` path:** if the estimated channel/budget is infeasible, residual is zero, validation bounds fail, or the contraction check cannot be satisfied, the client emits an explicit `NO_UPDATE` frame with a reason code (`energy_exceeded`, `deadline_exceeded`, `contraction_infeasible`, `zero_residual`). Current accounting uses `385` logical bits (384-bit header + 1 reason bit; `49` bytes padded) for `no_update`; the residual decays by `0.9` unless a later accepted update replaces it, and the reason histogram is logged. A missed/rejected/ACK-timeout upload follows the same decay rule.
+**`no_update` path:** if the estimated channel/budget is infeasible, residual is zero, validation bounds fail, or the contraction check cannot be satisfied, the client emits an explicit `NO_UPDATE` frame with a reason code (`energy_exceeded`, `deadline_exceeded`, `contraction_infeasible`, `zero_residual`). Accounting uses `385` logical bits (384-bit header + 1 reason field; `49` bytes padded) for `no_update`; the residual decays by `0.9` without a norm cap unless a later accepted update replaces it, and the reason histogram is logged. A missed/rejected/ACK-timeout upload follows the same decay rule.
 
 ---
 
 ## 5. Minimum hardware and BOM
 
-### 5.1 Proposed minimum BOM (ESP32-S3-first)
+### 5.1 Approved minimum BOM (ESP32-S3-first)
 
 | Item | Qty | Minimum specification | Why |
 | :--- | --: | :--- | :--- |
-| ESP32-S3-DevKitC-1 N8R8 | **1** | 8 MB PSRAM, 512 KB SRAM, 2.4 GHz Wi-Fi, USB | Proposed controller + EdgeMLP (1/3 datasets) profiler; verify board revision |
+| ESP32-S3-DevKitC-1 N8R8 | **1** | 8 MB PSRAM, 512 KB SRAM, 2.4 GHz Wi-Fi, USB | Approved controller + EdgeMLP (1/3 datasets) profiler; verify board revision |
 | Micro-USB data cable + 5 V supply | 1 | Data-capable, stable 5 V; standard DevKitC-1 uses Micro-USB (not USB-C; verify board revision) | Flashing and power |
 | Existing x86_64 laptop | 1 (existing) | Linux, 8 GB+ RAM, Wi-Fi/LAN | Developer host, aggregation server, telemetry |
 | Existing Wi-Fi AP | 1 (existing) | 2.4 GHz, isolated SSID, no WAN | ESP connectivity |
@@ -294,7 +295,7 @@ If $\mathcal{A}_t=\varnothing$, keep $w_{t+1}=w_t$. Current code defaults: $\eta
 
 **Indicative spend:** one board + cable ≈ US$10–25; two boards ≈ US$20–50. Verify local availability and prices; hardware estimates are not research results.
 
-### 5.2 Why ESP32-S3-first, honestly
+### 5.2 Why ESP32-S3-first, honestly (approved)
 
 The user's real-world constraint is availability and cost, and ESP32-S3 is the paper's Tier 1 device (60% of the simulated mixture). It is the right **primary** device under that constraint, but the engineering cost and scope change are real:
 
@@ -304,17 +305,17 @@ The user's real-world constraint is availability and cost, and ESP32-S3 is the p
 | Runs current Python/PyTorch | Yes, with 512 MB memory risk | No |
 | Needs C port before hardware evidence | No controller port; update profiler script | **Yes: controller + training + wire codec/ACK** |
 | Time to first host-tested profiler | Hours after D3.1 | Days–weeks (host C + golden tests) |
-| Directly matches deck F10 wording | **Yes** (deck names Pi Zero 2 W on Slides 4/8/9/10) | No — requires team sign-off and deck/paper device/scope change |
+| Directly matches deck F10 wording | **Yes** as currently written (deck names Pi Zero 2 W on Slides 4/8/9/10) | Not yet — team approved this scope; deck/paper wording must be updated |
 | Matches Tier 1 claim (60% of paper design) | No (Tier 2) | **Yes** |
 | Model coverage in F10-equivalent profile | Could run all PyTorch models if memory/swap allows; verify | **EdgeMLP only (1 of 3 datasets)** unless CNN training is ported |
 | Memory constraint | 512 MB total; PyTorch process risk (~545 MB x86 group RSS on legacy d=1000 profile—not a Pi measurement) | 512 KB SRAM + 8 MB PSRAM; model/optimizer state + workspace must be designed carefully; measure high-water |
 | Dataset storage | microSD/Linux filesystem | UCI-HAR/WISDM shards fit; Edge-IIoT loader ~20k rows/client ≈3.7 MB float32 fits PSRAM with limited headroom; verify mounted data |
 
-**Proposed policy:** ESP32-S3 is the primary physical-device proposal. If a Pi Zero 2 W is already available at zero cost, run the updated Python profiler too and report Pi results separately; it is useful cross-validation. Do not buy a Pi if none is available; instead obtain team sign-off to update the deck/paper F10 device and scope wording to ESP32-S3.
+**Approved policy:** ESP32-S3 is the primary physical device. If a Pi Zero 2 W is already available at zero cost, run the updated Python profiler too and report Pi results separately; it is useful cross-validation. Do not buy a Pi if none is available; the deck/paper F10 device and scope wording must be updated to ESP32-S3 + EdgeMLP-only profiling.
 
 ### 5.3 Walk-away rule
 
-Do not order even one board until the team decisions in `TEAM_SIGNOFF.md` are recorded and the Python unification, host C controller/training core, and golden-vector parity tests pass. For **one-board profiling**, full TCP payload serializer/server parity is not required; it is required before the optional two-client transport phase. A board that cannot talk to a verified protocol should not be used to claim end-to-end results, and buying six boards to display them is never justified.
+The team decisions in [`NOTE.md`](NOTE.md) are recorded. Do not order even one board until the Python unification checks, host C controller/training core, and golden-vector parity tests pass. For **one-board profiling**, full TCP payload serializer/server parity is not required; it is required before the optional two-client transport phase. A board that cannot talk to a verified protocol should not be used to claim end-to-end results, and buying six boards to display them is never justified.
 
 ---
 
@@ -328,15 +329,15 @@ This is the core of the plan. Physical realization is the **last** step, not the
 
 Files: `configs/base.yaml`, `src/heterocomp/config.py`, `src/heterocomp/fl/runner.py`, `src/heterocomp/compression/unified.py`, `src/heterocomp/compression/controller.py`, `src/heterocomp/compression/wire_bits.py`, `scripts/profile_sbc.py`, `tests/`.
 
-Required changes (code/config changes need team sign-off; this document revision makes none):
+Approved changes and implementation status on this branch:
 
-1. **Single pipeline:** make `UnifiedRDController` the canonical `heterocomp` implementation. Remove or archive `JointCompressionController` after byte-parity verification on the same inputs; `runner.py` method `heterocomp` must use the same controller as the bake-off path.
-2. **Single `Budget` object:** remove the double-reserve inconsistency (`compute_max_payload_bits` subtracts 448 reserved bits, while legacy `heterocomp`/some baselines compare total `wire_bits` including header/scale against that net budget; bake-off methods compare against gross `est_total_bits`). Define one ledger — either both budget and wire bits include fixed overhead, or both exclude it — and record it in `protocol_sha256`. (Audit M1.)
-3. **Lock the menu:** set `compression.unified.sparse_bits: [1, 2, 4]` for the controller menu (dropping `sp_8b`). Note: `config.py:77-79` currently requires `compression.bit_set == [2, 4, 8]`; changing/removing the legacy `bit_set`/`sp_8b` path requires a `config.py` validator update plus test changes, and defaults at `unified.py:152,382` plus runner arm/bit counters still mention 8. Follow the distinct `compression.bit_set` contract unless the team approves changing it. Clarify how baseline methods retaining 8-bit code paths (e.g., `anycost_rate_map`) are treated. Do not port the old menu into C.
-4. **Protocol preregistration:** implement Gaussian/log-normal CSI estimation error ($\sigma \in \{10\%, 20\%\}$) across backoff $\beta \in \{1.0, 0.90, 0.85\}$ for the 200-round horizon; current code supports only uniform error. Update `protocol_sha256` and re-anchor targets only as the deck pre-registers.
-5. **Fix `profile_sbc.py`:** accept `--controller unified`, model/dataset options, warm-ups, at least 50 measured iterations, report median/p95, peak RSS, swap, torch thread count, and device identity. Never import the legacy controller. Label x86/Pi/ESP results separately.
-6. **Drop unused Flower claims:** keep the native server path clear; only remove the `flwr` dependency when it is actually unused by code/scripts/tests (currently declared in `pyproject.toml`, `scripts/kaggle_setup.py`, and docs).
-7. **Regression gate:** keep all tests passing, ruff clean, mypy clean; add tests for unified path, single budget parity, wire serializer/ACK protocol, bounds validation, Gaussian noise, and profiler output schema.
+1. **Single pipeline (done):** `UnifiedRDController` is the canonical `heterocomp` implementation; `compression/controller.py` delegates to it and `runner.py` uses the same path as the bake-off branch. Regression tests verify runner parity.
+2. **Single gross `Budget` object (done):** `systems/budget.py` defines one gross `Budget` ledger (`compute_client_budget`), with header/scale charged once in wire-bit formulas. Compatibility `compute_max_payload_bits` returns the gross total with no 448-bit reserve. Recorded in tests and covered by `protocol_sha256` via config/schema changes. (Audit M1 resolved.)
+3. **Locked menu with explicit legacy fixtures (done):** `config.py` validates `compression.bit_set` and `compression.unified.sparse_bits` as non-empty duplicate-free subsets of `[1, 2, 4]`; controller defaults are `(1, 2, 4)`. Baseline-only 8-bit fixtures (e.g., `anycost_rate_map`, `sparse_02_8b_ef`) remain explicit fixtures with comments and tests rather than default controller arms. Do not port legacy 8-bit arms into the C controller path.
+4. **Protocol preregistration (remaining before Pilot v6/P2):** implement Gaussian/log-normal CSI estimation error ($\sigma \in \{10\%, 20\%\}$) across backoff $\beta \in \{1.0, 0.90, 0.85\}$ for the 200-round horizon; the runner currently uses uniform CSI error. Update `protocol_sha256` and re-anchor targets only as the deck pre-registers.
+5. **Migrated `profile_sbc.py` (done):** uses `UnifiedRDController`, exposes controller/dimension/budget/warm-up/iteration/thread/device options, enforces at least 50 measured iterations, and reports median/p95 latency, peak/current RSS, swap, torch threads, and device identity. Never imports the legacy controller; label x86/Pi/ESP results separately.
+6. **Removed unused Flower dependency/claims (done):** `flwr` removed from `pyproject.toml` and `scripts/kaggle_setup.py`; native protocol server path is clear.
+7. **Regression gate (expanded and passing):** 57 tests pass, ruff clean, mypy clean. Added tests cover gross budget, wire update/no-update/ACK/REJECT round-trips, malformed/padding/bounds rejection, server state/duplicate/stale/dimension/no-update/aggregation, residual commit/decay/no-cap, model payload/TCP framing, runner path parity, downlink accounting, plotting menu columns, profiler schema/CLI floor, and protocol-hash sensitivity. Gaussian noise tests remain part of the preregistration work above.
 
 #### 6.1.1 Pre-registered Pilot v6 gate and conditional D3.2 (before freezing C)
 
@@ -355,7 +356,7 @@ After the D3.1/Pilot v6/D3.2 decision, freeze the exact semantics from `UnifiedR
 
 #### 6.2.2 C core API and workspace design
 
-Proposed portable C11 module (kept in repo, built on host x86 first, then cross-compiled with ESP-IDF):
+Target portable C11 module (kept in repo, built on host x86 first, then cross-compiled with ESP-IDF):
 
 - `wire_bits_*`: exact bit-count functions (header 384, scale 32, optional guard 32, Golomb-Rice or bitmask crossover, $k \cdot b$ value bits, extra 32 bits for 2-bit Dual-Init metadata where applicable).
 - `heterocomp_controller_update(state, grad_delta, residual, d, budget_bits, params, output, workspace)`: returns arm, $k$, $b$, `wire_bits`, scale/metadata, quantized update, next residual, reason code; dense and sparse candidates must match the frozen menu.
@@ -365,17 +366,17 @@ Proposed portable C11 module (kept in repo, built on host x86 first, then cross-
 - Index width: model dimensions are below 65,536 (max verified 24,534), so `uint16_t` indices are sufficient; this reduces workspace versus 32-bit indices.
 - Workspace planning must include **model state** (weights, momentum, gradients, activations) as well as controller vectors; at $d=24{,}534$ one float32 vector is ~98 KB, and params+momentum+gradient alone are ~294 KB. PSRAM is mandatory for full training + controller on N8R8; measure actual high-water mark.
 
-#### 6.2.3 Wire serializer gap to fix before the C port
+#### 6.2.3 Wire serializer and protocol contract (implemented; freeze before C port)
 
-The repo currently has only `golomb_rice_encode_indices` / `decode_indices` and bit-count functions; there is **no complete payload encoder/decoder** for the actual model update and no ACK protocol. In addition, the 2-bit Dual-Init arm uses two centroids (`c1`, `c2`) while `CompressionResult.scale_a` exposes only one scale value; current bit accounting reserves base 32 + extra 32 scale bits for that arm. Before freezing the format:
+The bounded protocol is now implemented in `compression/wire_bits.py` and `fl/server.py` with regression tests. Before freezing the C format, keep these properties fixed:
 
-1. Add explicit fields for all reconstruction metadata (for example packed `c1`/`c2` for 2-bit Dual-Init, or a documented packed representation for both centroids).
-2. Define the exact 384-bit header layout: version, message type (`UPDATE`/`NO_UPDATE`/`ACK`), round, client ID, sample count, arm, `k`, `b`, flags (index mode, guard), logical `wire_bits`, reserved bits.
-3. Define value code mapping for $b=1$ (sign + scale), $b=2$ (two centroids with signs), $b=4$ (mid-tread integer codes with `clip_a`/reference behavior), and optional $\alpha$ guard; state which quantizers actually clip vs calibrate at 99.9 percentile.
-4. Define the padding rule precisely: transmitted bytes = `ceil(wire_bits / 8)` with zero padding; `wire_bits` is the logical count and must not be required to equal `bytes × 8` (e.g., 385-bit `no_update`, 22,718-bit dense 1-bit).
-5. Add bounds/validation for frame length, `d`, `k`, indices, finite metadata/guard values, reason codes, and round/client IDs; define server ACK/reject frames and client timeout behavior.
-6. Implement Python `encode_payload` / `decode_payload` with round-trip tests: decoded codes reconstruct the dequantized vector; `wire_bits` matches exact bit accounting and padded byte length; malformed/oversize/duplicate-round frames are rejected safely.
-7. Freeze the format with a version tag; C encoder and Python server decoder must share it. Include the version and protocol hash in logs.
+1. **Metadata:** `CompressionResult` now carries `scale_b` and `selected_indices`; the serializer carries all reconstruction metadata, including both 2-bit Dual-Init centroids (`scale_a`/`scale_b`, `c1`/`c2`).
+2. **Header layout:** fixed 384-bit (48-byte) header, `PROTOCOL_VERSION = 1`: version, message type (`UPDATE`/`NO_UPDATE`/`ACCEPT`/`REJECT`), round, client ID, sample count, arm, `k`, `b`, flags (index mode, guard), logical `wire_bits`, scale fields, and reserved bytes.
+3. **Value code mapping:** $b=1$ scaled sign, $b=2$ two-centroid sign/level codes, $b=4$ mid-tread integer codes with clipping/calibration at the configured 99.9 percentile, plus optional $\alpha$ guard values.
+4. **Padding rule:** transmitted bytes = `ceil(wire_bits / 8)` with validated zero padding; `wire_bits` remains the logical count (e.g., 385-bit `no_update` → 49 bytes, 22,718-bit dense 1-bit → 2,840 bytes). `decode_payload` rejects nonzero padding.
+5. **Bounds/validation:** frame length, `d`, `k`, ascending indices, finite scales/guard values, canonical bitmask mode, reason codes, duplicate/stale/dimension/wire-bit errors, and wrong message types are rejected without mutating model/residual state. `UPDATE` requires `sample_count >= 1`.
+6. **Python codec tests:** round-trips verify dequantized reconstruction, exact `wire_bits` vs padded byte length, dense/sparse payloads, 2-bit metadata, model broadcast codec, and rejection of malformed/oversized/padded frames.
+7. **Freeze before C:** keep the version tag and share it between C encoder/decoder and Python server; log protocol version and protocol hash. Do not redesign the format independently in C.
 
 #### 6.2.4 Golden-vector parity tests
 
@@ -419,7 +420,7 @@ Freeze a **parameter layout manifest** generated from the Python model: ordered 
 
 1. **Port EdgeMLP first.** Implement float32 forward (Linear + ReLU + softmax cross-entropy), backward, SGD+momentum+weight decay, and parameter flattening in C. This covers only the Edge-IIoTset model and is the least risky on-device training proof.
 2. **Profile before full CNN.** Run:
-   - controller-only profiling on real gradient/delta vectors at $d \in \{22{,}302, 24{,}534\}$ (proposed F10-equivalent controller evidence);
+   - controller-only profiling on real gradient/delta vectors at $d \in \{22{,}302, 24{,}534\}$ (approved F10-equivalent controller evidence);
    - EdgeMLP local-training profiling on real prepared batches (per-step and per-round latency, heap/PSRAM high-water, stack headroom, binary flash size).
 3. **CNN training is a separate port.** Conv1d + GroupNorm + MaxPool + AdaptiveAvg/MaxPool backward plus `ch_std`/`ch_peak`/optional mean statistics for UCI-HAR/WISDM is substantially more code. Do not block the minimum plan on it; if time allows, add it after EdgeMLP passes. Until then, do not claim measured CNN training on ESP and do not label EdgeMLP-only profiling as coverage of all three models.
 4. **Use `host_*` log names only for measured ESP values.** Simulated channel/energy/deadline values remain `sim_*` and come from the runner, not from the board.
@@ -440,16 +441,16 @@ Do not silently replace the full shard with a tiny subset and call it the same e
 
 Pi needs time, not a C port:
 
-1. Update `scripts/profile_sbc.py` to use `UnifiedRDController` and the same models/datasets; run a lightweight single-client profile without Flower.
+1. `scripts/profile_sbc.py` now uses `UnifiedRDController`; run a lightweight single-client profile without Flower on the borrowed Pi and report Pi measurements separately from ESP or x86 results.
 2. Run EdgeMLP first; then UCI-HAR/WISDM CNN if memory permits. Set `OMP_NUM_THREADS=1`, `torch.set_num_threads(1)`, disable CUDA, avoid loading test/val splits, and log `psutil` peak RSS plus swap.
 3. **Memory risk is real but measure it:** a local run of the legacy profiler on this x86 host reported ~545 MB RSS on re-run (535 MB earlier) with `--dim 1000 --iters 3` and no model/training. The Pi Zero 2 W has 512 MB total; that x86 number is not a Pi measurement, and the exact configuration must be reported. Test on the actual board and report OOM/swap honestly. If it cannot fit, that is itself a valid finding; do not silently switch hardware and present it as Pi.
-4. Do not install or claim Flower for this profiler; the profile covers local training + controller, matching F10's actual wording. If no Pi is used, team sign-off is needed to change deck/paper wording.
+4. Do not install or claim Flower for this profiler; the profile covers local training + controller, matching F10's actual wording. Because no Pi is required for the approved plan, ensure deck/paper wording reflects ESP32-S3 + EdgeMLP-only scope.
 
 ### 6.4 Server and logging implementation
 
-- Extend the existing `fl/server.py` aggregation logic with a small length-prefixed TCP server (stdlib `socket`/`struct` or minimal dependency). It receives bounded binary frames, decodes them with the frozen Python codec, validates `wire_bits`, bounds, and round/client state, returns explicit accept/reject ACKs, aggregates accepted updates with sample counts, and returns flat weights in the frozen layout.
-- Log per-client and per-round JSONL with `sim_*` and `host_*` names separate. Include device identity, firmware Git commit, model layout hash, protocol hash, run seed/config hash. Log client uplink bytes and server downlink model bytes separately; document that current `bytes_to_target` is uplink-only.
-- No changes to `configs/base.yaml` invariants without team sign-off; add ablation/test overrides only under `configs/ablations/`. Per team decision, the FLOPs values and the `bit_set`/protocol contract also require sign-off before editing.
+- Implemented in `fl/server.py`: length-prefixed TCP framing helpers, `ProtocolTCPServer`, model payload encode/decode, and `FederatedServerState` with bounded frame validation, explicit accept/reject ACK outcomes, duplicate/stale/dimension/no-update handling, active-sample-weighted aggregation, and residual commit/decay helpers. Accepted updates aggregate with sample counts and global norm clip; empty active sets keep the model.
+- Log per-client and per-round JSONL with `sim_*` and `host_*` names separate. Include device identity, firmware Git commit, model layout hash, protocol hash, run seed/config hash. Log client uplink bytes and server downlink model bytes separately (`sim_round_downlink_bytes`, `sim_cum_downlink_bytes`, totals) and keep `bytes_to_target` explicitly uplink-only (`bytes_to_target_accounting: uplink_only`, `downlink_included_in_bytes_to_target: false`).
+- The approved FLOPs values, menus, and budget/protocol contract are now recorded in [`NOTE.md`](NOTE.md) and covered by `protocol_sha256`; add ablation/test overrides only under `configs/ablations/`. Do not mutate frozen `configs/base.yaml` directly for experiments.
 
 ---
 
@@ -457,16 +458,16 @@ Pi needs time, not a C port:
 
 | Phase | Work | Gate to next phase | Hardware spend |
 | --: | :--- | :--- | :--- |
-| **P0** | Team sign-off (esp. FLOPs/config, F10 scope, accounting); D3.1 unification: single pipeline + `Budget`, menu `[1,2,4]`, Gaussian CSI, config/validator awareness, fix `profile_sbc.py`, versioned serializer/ACK prototype, tests | All tests + ruff + mypy clean; unified x86 profiler runs; wire/ACK round-trip and bounds tests pass; FLOPs decision recorded | **$0** |
+| **P0** | Team decisions recorded; D3.1 unification implemented: single pipeline + gross `Budget`, menus `[1,2,4]`, FLOPs `17.632/7.245/0.078`, residual parity, migrated `profile_sbc.py`, versioned serializer/ACK/server state, tests; remaining preregistration: Gaussian CSI before Pilot v6 | All tests + ruff + mypy clean; unified x86 profiler runs; wire/ACK round-trip and bounds tests pass; FLOPs decision recorded (implemented checks already green) | **$0** |
 | **P0.5** | Pre-registered **Pilot v6** 200-round x86 gate; conditional **D3.2** per-tensor Top-k only if UCI-HAR Track B starvation persists | Pilot decision recorded; if D3.2 triggers, implement/validate it; freeze final algorithm + wire format after decision | **$0** |
 | **P1** | Golden vectors + portable C core on x86 + x86 profiler | Bit-exact wire bits/arms/indices/reasons on golden vectors; host tests pass; x86 latency/heap logged; one-board profiling purchase now permitted (not full wire/server parity) | **$0** |
 | **P2** | 5-seed simulation campaign (main paper evidence) per deck | Pre-registered protocol + FLOPs/budget decisions finalized; Pareto curves/CIs; no Test access until locked | **$0 compute on Kaggle/CPU** |
 | **P3** | ESP-IDF firmware on **1× ESP32-S3**: controller profiler, then EdgeMLP training profile (1 of 3 datasets) | ≥3 repeats; p50/p95 controller/training ms + heap/PSRAM high-water + stack headroom; logs separate from `sim_*`; label partial coverage and no energy claim | **~US$10–25** |
 | **P4 (optional)** | Two-client binary FL sanity with **2× ESP32-S3** + laptop server | Requires frozen full serializer/ACK/server parity and P3 board path; one round completes with correct decode/aggregation/ACK; observed Wi-Fi timing logged | **+~US$10–25** |
-| **P5** | Finalize 8-page manuscript; team sign-off for deck/paper F10 device/scope wording and claims | Claims match evidence; acceptance gates in Section 9 pass; no unresolved FLOPs/config mismatch | **$0** |
+| **P5** | Finalize 8-page manuscript; update deck/paper F10 device/scope wording and claims to the approved ESP32-S3 + EdgeMLP-only scope | Claims match evidence; acceptance gates in Section 9 pass; no unresolved FLOPs/config mismatch | **$0** |
 | **Deferred** | 10-client heterogeneous set, Jetson, measured energy, SDR/real radio | Separate scope/funding and full C training port | Do not buy |
 
-**Why this order:** the FLOPs/config sign-off and D3.1/Pilot v6/D3.2 gate determine whether the C port and simulation results are chasing a moving target. P1's host core and golden tests gate the cheap one-board profiling purchase; the full serializer/ACK/server is required only for the optional P4 transport sanity and must not block the single-board F10-equivalent profile. P2 is the paper's main evidence and must not depend on hardware availability.
+**Why this order:** the approved FLOPs/config convention and D3.1/Pilot v6/D3.2 gate determine whether the C port and simulation results are chasing a moving target. D3.1/unified profiler/serializer/ACK work is already landed on this branch; Gaussian CSI preregistration remains before Pilot v6. P1's host core and golden tests gate the cheap one-board profiling purchase; the full serializer/ACK/server parity is required only for the optional P4 transport sanity and must not block the single-board F10-equivalent profile. P2 is the paper's main evidence and must not depend on hardware availability.
 
 ---
 
@@ -480,7 +481,7 @@ The 10-client figure is retained only as a **future-work target**, not as a purc
 - **Why 10:** smallest integer set that exactly realizes 60/30/10; gives all three tiers.
 - **What it would require:** a complete C training + wire/ACK client for ESP32-S3 (or a full C training port; **TFLite Micro is inference-only and is not a training substitute**), Pi/Jetson Python clients, a native server, per-tier storage/power/cooling, and a reason to claim heterogeneity that simulation cannot provide.
 - **What it would still not prove:** convergence (use 35/100-client simulation), real NB-IoT/LTE-M/HaLow radio behavior, or statistical significance without seeds/repeats.
-- **Cost indication:** roughly US$650–1,000 excluding the laptop/AP, before engineering time; exact prices vary. Not approved for the current resource envelope.
+- **Cost indication:** roughly US$650–1,000 excluding the laptop/AP, before engineering time; exact prices vary. Excluded from the approved current resource envelope.
 - **Caveat:** without the ESP C port, the ESP tier remains simulated. Do not buy six boards to display them.
 
 ---
@@ -496,10 +497,10 @@ The 10-client figure is retained only as a **future-work target**, not as a purc
 | Memory (Pi) | Peak RSS + swap | `host_peak_rss_mb`, `host_swap_mb` |
 | Memory (ESP) | Heap/PSRAM high-water mark, stack headroom, static flash/BSS size | `host_peak_heap_bytes`, `host_peak_psram_bytes`, `host_stack_headroom_bytes` |
 | Upload time | Observed wall-clock; do not call it emulated rate | `host_tx_time_obs_s` |
-| Upload/downlink bytes | Log separately; `bytes_to_target` currently uses client uplink wire bytes only (`include_downlink: false`) | `host_tx_bytes_uplink`, `host_tx_bytes_downlink`; `sim_round_bytes` |
+| Upload/downlink bytes | Log separately; `bytes_to_target` uses client uplink wire bytes only (`deadlines.include_downlink: false`) | `host_tx_bytes_uplink`, `host_tx_bytes_downlink`; `sim_round_bytes`, `sim_round_downlink_bytes`, `sim_cum_downlink_bytes`, `total_sim_downlink_bytes` |
 | Simulated transmit time / energy / miss | Link/energy/deadline model in runner | `sim_tx_time_s`, `sim_energy_j`, `sim_deadline_miss` |
 | Accuracy / macro-F1 | Validation metric; Test only after lock | Server validation |
-| `bytes_to_target` | Cumulative **uplink** client wire bytes until target reached (current accounting; downlink model broadcast excluded and logged separately) | Wire accounting |
+| `bytes_to_target` | Cumulative **uplink** client wire bytes until target reached; downlink model broadcast excluded and logged separately (`bytes_to_target_accounting: uplink_only`) | Wire accounting |
 | `not_reached` | Right-censored outcome at horizon | Evaluation |
 | `no_update` rate | Fraction of client-rounds with no accepted update; reason histogram; ACK/reject counts | Client/server logs |
 | Active set | Clients contributing accepted updates per round | Server log |
@@ -512,12 +513,12 @@ The 10-client figure is retained only as a **future-work target**, not as a purc
 - A `no_update` is a valid outcome and must be counted with its reason code. Rejected/malformed frames and missing ACKs are logged separately from modeled channel misses.
 - Do not report `0.00%` simulated misses as robustness when a bounded CSI/noise construction makes zero misses tautological; test the Gaussian regime per D3.1.
 - Keep configuration hashes (`protocol_sha256`, `run_config_sha256`) with every logged result.
-- Resolve and record the FLOPs/config convention (§1.4) before the 5-seed campaign; do not mix old and new assumptions in one comparison.
+- The FLOPs/config convention is resolved (§1.4, approved forward+backward values); rerun affected simulations and do not mix old (0.20/0.20/0.05) and new assumptions in one comparison.
 
 ### 9.3 Logging layout
 
 ```text
-docs/network_arch/                    # committed diagrams + this document + TEAM_SIGNOFF.md
+docs/network_arch/                    # committed diagrams + this document + NOTE.md
 tests/golden/                         # small frozen parity vectors (not raw data)
 runs/                                 # untracked; never commit
   host/<run_id>/
@@ -537,7 +538,7 @@ runs/                                 # untracked; never commit
 - Do not mix `sim_*` and `host_*`; do not substitute simulated energy for measured energy.
 - Do not claim `tc netem` radio realism or run-on-ESP shaping.
 - Do not claim Pi Zero 2 W training from an ESP measurement, or vice versa.
-- Do not call EdgeMLP-only ESP profiling "F10-equivalent" across all three models unless the team explicitly accepts that scope; do not present uplink-only `bytes_to_target` as total network traffic without stating the downlink exclusion.
+- Do not call EdgeMLP-only ESP profiling "F10-equivalent" across all three models unless the scope is explicitly stated as partial (approved: 1 of 3 datasets); do not present uplink-only `bytes_to_target` as total network traffic without stating the downlink exclusion.
 
 ---
 
@@ -545,17 +546,17 @@ runs/                                 # untracked; never commit
 
 | Risk | Why it matters | Mitigation |
 | :--- | :--- | :--- |
-| **Model FLOPs/config mismatch** | Config assumes 0.20 MFLOP/sample for CNNs vs measured 17.63/7.25 fwd+bwd; Tier 1 CNN clients become energy-infeasible; simulated evidence could be invalid | Team sign-off on FLOPs convention, update config/spec/protocol hash and rerun affected simulations/targets; do not treat Tier 1 numbers as final before resolution (`TEAM_SIGNOFF.md` #1) |
-| **Deck/paper claims Pi Zero 2 W F10; plan uses ESP32-S3 + EdgeMLP only** | Reviewer/advisor sees device/scope mismatch; Pi appears on Slides 4, 8, 9, 10 and Slide 10 Decision #5/ownership | Borrow a Pi if available for separate Pi logs, or get team sign-off to update all deck/paper references to ESP32-S3 + explicit 1-of-3 model scope before submission |
+| **Model FLOPs/config mismatch (resolved convention)** | Approved forward+backward values `17.632/7.245/0.078` MFLOP/sample make Tier 1 CNN clients energy-infeasible; older simulations using 0.20/0.20/0.05 must not be mixed with new evidence | Config updated and `protocol_sha256` changed; rerun affected simulations/targets under the approved convention and reinterpret Tier 1 CNN feasibility claims (`NOTE.md` #1) |
+| **Deck/paper still say Pi Zero 2 W F10; approved plan uses ESP32-S3 + EdgeMLP only** | Reviewer/advisor sees device/scope mismatch; Pi appears on Slides 4, 8, 9, 10 and Slide 10 Decision #5/ownership; scope is partial (1 of 3 datasets) | Update all deck/paper references to approved ESP32-S3 + explicit 1-of-3 model scope before submission; borrow a Pi only for separately labelled Python parity logs |
 | **C port consumes the schedule** | D3.1, Pilot v6, 5-seed campaign, and writing are higher-value paper work | Gate: host C core + golden tests before hardware; port EdgeMLP/controller first; CNN training optional |
-| **Wire format incomplete / 2-bit metadata / ACK semantics missing** | Encoder in C and decoder in Python disagree; residual commits on dropped/rejected updates; malformed frames cause unsafe parsing | Implement and freeze bounded serializer/decoder, both centroid fields, padding rule, ACK/reject rules, validation bounds; round-trip/golden tests before firmware |
+| **Wire format / 2-bit metadata / ACK semantics** | Python codec/server now implemented and tested; encoder in C could still disagree; residual must commit only on accepted ACK; malformed frames must not parse unsafely | Keep the frozen bounded serializer/decoder, both centroid fields, padding rule, ACK/reject rules, validation bounds; add Python/C round-trip and golden tests before firmware |
 | **Floating-point/determinism parity drift** | Python uses float64 accumulations and first-wins tie-breaks; same algorithm may choose different arms on x86 vs ESP | Freeze reduction order, float semantics, tie-breaking, and tolerances before C; golden vectors include near-ties; compile with deterministic flags |
 | **Gating order / moving target** | D3.2 can alter controller/wire format after C port if not sequenced; premature serializer gate delays cheap profiling | Follow D3.1 → Pilot v6 → conditional D3.2 → freeze wire/C → 5-seed; separate one-board profiling purchase from two-client serializer/server gate |
 | **ESP memory/PSRAM bandwidth** | Naive workspace exceeds 512 KB SRAM; params+momentum+gradient ~294 KB at d=24,534 plus activations/controller scratch | In-place buffers, `uint16` indices, preallocated workspace, PSRAM placement, measure heap/PSRAM high-water and stack on board |
 | **Pi Zero 2 W OOM/swap** | PyTorch process can exceed 512 MB (indicative ~545 MB x86 legacy d=1000 run; not Pi/training measurement) | If used, test on real Pi with RSS/swap logs; EdgeMLP first; report OOM honestly with exact command/config |
 | **Edge-IIoT storage/workspace** | Loader shard is ~3.7 MB/client, not 34.7 MB; it fits 8 MB PSRAM only with limited headroom for training/controller state; exact counts depend on mounted data | Verify row count/features on mounted data offline; keep raw data/splits out of Git; budget PSRAM, measure high-water; microSD not required by shard size |
 | **Dataset absence in repo** | No local raw data; physical experiments need prepared shards | Prepare local shards offline; never commit raw data/splits; document generation script |
-| **Downlink accounting mismatch** | Server broadcasts full float32 model (~89–98 KB/round at d≈22–25k), much larger than compressed uplink; current `bytes_to_target` excludes it | State uplink-only accounting; log uplink and downlink separately; changing accounting needs team sign-off |
+| **Downlink accounting mismatch** | Server broadcasts full float32 model (~89–98 KB/round at d≈22–25k), much larger than compressed uplink; approved `bytes_to_target` excludes it | State uplink-only accounting everywhere; separate downlink fields are now logged; changing the metric requires a separate team decision |
 | **Noise/horizon target integrity** | Audit C3/C4/M5: targets moved after failures; bounded noise guarantees zero misses | Follow deck D3.1/Pilot v6 pre-registration; Gaussian/log-normal CSI; frozen protocol hash; 200-round horizon |
 | **Measured energy over-scope** | INA219/PPK2 adds hardware and time with no current claim | Keep simulated TX energy only; add meters only for a new pre-registered claim |
 | **TFLite Micro misuse** | TFLite Micro is inference-only; cannot demonstrate on-device training | Remove from training-path wording; use C training port; mention only as optional inference tooling if ever needed |
@@ -567,7 +568,7 @@ runs/                                 # untracked; never commit
 ```text
 docs/network_arch/
   NETWORK_ARCHITECTURE.md
-  TEAM_SIGNOFF.md
+  NOTE.md
   fig_min_testbed_network.svg/.png
   fig_min_testbed_dataflow.svg/.png
   fig_esp_software_stack.svg/.png
@@ -593,15 +594,16 @@ Validate diagrams:
 xmllint --noout docs/network_arch/*.svg
 ```
 
-Run repository checks (baseline at `2dec8be`):
+Run repository checks on the current branch:
 
 ```bash
-.venv/bin/python -m pytest -q          # 42 passed
+.venv/bin/python -m pytest -q          # 57 passed
 .venv/bin/ruff check src tests scripts # clean
 .venv/bin/mypy src                     # 31 files clean
+xmllint --noout docs/network_arch/*.svg
 ```
 
-**Status:** This corrected document, its figures, and `TEAM_SIGNOFF.md` are committed only under `docs/network_arch/` on branch `bi-network-architecture` (not pushed). No source, config, model, dataset, split, run, or checkpoint files are included. Code/config changes require team sign-off per `TEAM_SIGNOFF.md`.
+**Status:** This document, its figures, [`NOTE.md`](NOTE.md), and the approved D3.1/protocol/accounting configuration and source changes are committed on branch `bi-network-architecture` (not pushed). No raw dataset, split, `runs/`, checkpoint, or untracked `uv.lock` files are committed. Do not push unless requested.
 
 ---
 
@@ -613,15 +615,15 @@ Run repository checks (baseline at `2dec8be`):
 | WISDM-W | `CNN1DTwoBlock`, 8 ch, 18 classes, no mean stat | 24,534 | `build_model("wisdm")` | Same kernels + `ch_std`/`ch_peak`, larger channel count |
 | Edge-IIoTset | `EdgeIIoTMLP` 46→128→64→15 | 15,247 | `build_model("edge_iiot")` | Linear+ReLU+CE; first C target; only 1 of 3 models unless CNN port added |
 
-**Budget arithmetic (computed under current `base.yaml` assumptions + `budget.py`, `100kbps_tight`, reserved 448 bits; **not** valid under measured CNN FLOPs — see §1.4):**
+**Budget arithmetic (single gross ledger + `budget.py`, `100kbps_tight`; deadline-limited capacity when compute/energy fits the round):**
 
-| Tier | Deadline $T_{\max}$ | Access delay | Example $B_{\max}$ (payload bits, net path) | Approx payload bytes |
+| Tier | Deadline $T_{\max}$ | Access delay | Example gross $B_{\max}$ (total wire bits) | Approx bytes |
 | :--- | --: | --: | --: | --: |
-| Tier 1 ESP32-S3 | 1.5 s | 0.05 s | 144,552 | ~17.6 KiB |
-| Tier 2 Pi Zero 2 W | 2.0 s | 0.05 s | 194,552 | ~23.7 KiB |
-| Tier 3 gateway | 2.0 s | 0.05 s | 194,552 | ~23.7 KiB |
+| Tier 1 ESP32-S3 | 1.5 s | 0.05 s | 145,000 | ~17.7 KiB |
+| Tier 2 Pi Zero 2 W | 2.0 s | 0.05 s | 195,000 | ~23.8 KiB |
+| Tier 3 gateway | 2.0 s | 0.05 s | 195,000 | ~23.8 KiB |
 
-These are illustrative at the configured `100kbps_tight` rate and config FLOPs assumption. Current `compute_max_payload_bits` subtracts 448 reserved bits (net path), while bake-off methods use `est_total_bits` (gross path); legacy `heterocomp` compares total `wire_bits` against the net `b_max`, causing the audit's M1 double-reserve inconsistency. D3.1 must define one ledger before using these numbers in C or the paper. Rayleigh fading makes the actual per-round budget random; dense updates fit the example fixed-rate budget but are **not guaranteed** every round.
+These are illustrative gross capacities at the configured `100kbps_tight` rate with $T_{\mathrm{access}}=0.05$ s, before energy binding: `compute_client_budget` returns one gross `Budget` total, and controllers compare inclusive `wire_bits` (header/scale included once) against it. `compute_max_payload_bits` is a compatibility wrapper returning that same gross total with no 448-bit reserve (audit M1 resolved). Under the approved forward+backward FLOPs, Tier 1 CNN clients fail the energy check before transmission, so the Tier 1 row applies only to models that fit (e.g., Edge-IIoT MLP); Tier 2 UCI-HAR energy also binds more tightly than its deadline. Rayleigh fading makes the actual per-round budget random; dense updates fit the example fixed-rate capacity but are **not guaranteed** every round.
 
 Dense wire bits at $d=22{,}302$ (using `dense_wire_bits` accounting including header/scale and 32-bit extra 2-bit metadata):
 
@@ -656,20 +658,21 @@ Dense wire bits at $d=22{,}302$ (using `dense_wire_bits` accounting including he
 
 ## Appendix C — Repository anchors
 
-- `configs/base.yaml` — hardware tiers, tier mixture, deadlines, current compression menu (`bit_set: [2,4,8]`, `unified.sparse_bits: [1,2,4,8]`), FLOPs assumptions (see `TEAM_SIGNOFF.md` #1).
-- `src/heterocomp/config.py` — spec validator; requires `bit_set == [2,4,8]`; relevant to D3.1 menu changes.
+- `configs/base.yaml` — hardware tiers, tier mixture, deadlines (`include_downlink: false`), locked compression menus (`bit_set: [1,2,4]`, `unified.sparse_bits: [1,2,4]`), approved FLOPs (`17.632/7.245/0.078` MFLOP/sample; see `NOTE.md` #1).
+- `src/heterocomp/config.py` — spec validator; requires non-empty duplicate-free subsets of `[1,2,4]` for `bit_set` and `unified.sparse_bits`.
 - `src/heterocomp/types.py` — `HardwareTier`, `SimMetrics`, `HostMetrics`, `NoUpdateReason`.
-- `src/heterocomp/systems/hardware.py`, `budget.py` — compute-time and `B_max` equations; budget gross/net paths.
-- `src/heterocomp/compression/unified.py` — `UnifiedRDController` (dense 1/2-bit + sparse arms), residual/quantizer behavior, float64 accumulation detail.
+- `src/heterocomp/systems/hardware.py`, `budget.py` — compute-time and single gross `Budget` equations; compatibility gross wrapper without 448-bit reserve.
+- `src/heterocomp/compression/unified.py` — canonical `UnifiedRDController` (dense 1/2-bit + sparse `[1,2,4]` arms), dual centroids (`scale_a`/`scale_b`), selected indices, residual/quantizer behavior, float64 accumulation detail; explicit legacy 8-bit baseline fixtures.
+- `src/heterocomp/compression/controller.py` — compatibility shim delegating to `UnifiedRDController`.
 - `src/heterocomp/compression/quantizer.py` — 1-bit scaled sign, Dual-Init 2-bit Lloyd-Max, mid-tread 4/8-bit quantization/clipping.
-- `src/heterocomp/compression/wire_bits.py` — logical bit counts (header 384, scale 32, extra 2-bit 32, guard 32), Golomb-Rice/bitmask index codec; full payload serializer missing.
-- `src/heterocomp/fl/runner.py` — in-process PyTorch FL runner; local delta training, budget, deadline, EF/miss handling, uplink byte logging.
-- `src/heterocomp/fl/server.py` — active-set aggregation `w − clip_scale·lr·agg`; transport/ACK missing.
+- `src/heterocomp/compression/wire_bits.py` — bounded protocol codec: bit counts (header 384, scale 32, extra 2-bit 32, guard 32), Golomb-Rice/bitmask index codec, encode/decode payload, no-update, ACK/REJECT, validation/padding checks.
+- `src/heterocomp/fl/runner.py` — in-process PyTorch FL runner; local delta training, single gross budget, deadline, unified EF/miss handling (0.9 decay, no norm cap), uplink-only `bytes_to_target` plus separate downlink logging.
+- `src/heterocomp/fl/server.py` — active-set aggregation `w − clip_scale·lr·agg`, model payload codec, `FederatedServerState` validation/ACK outcomes, residual commit/decay, length-prefixed TCP framing helpers.
 - `src/heterocomp/fl/client.py` — telemetry stub (not a Flower runtime).
 - `src/heterocomp/data/loaders.py` — Edge-IIoT 15-chunk scaled loader (10 train chunks ≈20k rows each).
 - `src/heterocomp/models/cnn1d.py`, `mlp.py` — parameter counts and forward statistics.
-- `scripts/profile_sbc.py` — profiler; currently legacy controller; update to `UnifiedRDController`; x86 d=1000 legacy RSS caveat.
+- `scripts/profile_sbc.py` — migrated `UnifiedRDController` profiler with median/p95 latency, RSS/swap, thread/device fields and ≥50-iteration default; x86 legacy RSS number retained only as a caveat.
 - `docs/meeting_dec16/dec16_team_sync.md` — Dec 16 deck and decisions; Slides 4, 7–10 define gates and Pi wording/ownership.
 - `docs/meeting_dec16/audit_brief/AUDIT.md` — independent audit findings (C1–C5, M1–M10).
 - `experiments/BAKEOFF_V1_REPORT.md`, `experiments/BAKEOFF_V2_REPORT.md` — validation bake-off evidence.
-- `docs/network_arch/TEAM_SIGNOFF.md` — decisions requiring team approval before code/config edits or hardware purchase.
+- `docs/network_arch/NOTE.md` — approved decisions, implementation record, and remaining gates.

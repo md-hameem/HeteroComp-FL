@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 780" role="img" aria-labelledby="net-title net-desc">
   <title id="net-title">HeteroComp-FL Minimum Resource Testbed — ESP32-S3-first</title>
-  <desc id="net-desc">Proposed minimum resource testbed pending team sign-off: one or two ESP32-S3 clients connect over a 2.4 GHz isolated Wi-Fi AP to an existing laptop running the native Python aggregation server and telemetry. No Flower, no switch, no mandatory power meter; a borrowed Raspberry Pi Zero 2 W is optional as a Python parity reference. One-board profiling is gated by host C controller/training parity; the optional second client is gated by frozen payload serializer, acknowledgment, and server parity.</desc>
+  <desc id="net-desc">Approved minimum resource testbed (ESP32-S3-first, decisions in NOTE.md): one or two ESP32-S3 clients connect over a 2.4 GHz isolated Wi-Fi AP to an existing laptop running the native Python aggregation server and telemetry. No Flower, no switch, no mandatory power meter; a borrowed Raspberry Pi Zero 2 W is optional as a Python parity reference. One-board profiling is gated by host C controller/training parity; the optional second client is gated by frozen payload serializer, acknowledgment, and server parity.</desc>
   <defs>
     <style>
       .bg { fill: #f8fafc; }
@@ -34,7 +34,7 @@
 
   <rect class="bg" x="0" y="0" width="1280" height="780"/>
   <text class="title" x="40" y="42">HeteroComp-FL — Minimum Resource Testbed (ESP32-S3-first)</text>
-  <text class="subtitle" x="40" y="66">Proposed F10-equivalent: 1× ESP32-S3 controller/training profiler · 2nd board optional for 2-client sanity · existing laptop + AP</text>
+  <text class="subtitle" x="40" y="66">Approved F10-equivalent: 1× ESP32-S3 controller/training profiler · 2nd board optional for 2-client sanity · existing laptop + AP</text>
 
   <path class="link" d="M 875 38 L 911 38" marker-end="url(#net-arr)"/>
   <text class="legend" x="920" y="42">binary TCP data / model</text>
@@ -48,7 +48,7 @@
   <rect class="card" x="50" y="142" width="360" height="156" rx="10"/>
   <rect x="50" y="142" width="360" height="5" rx="2.5" fill="#2e5aa8"/>
   <text class="card-title" x="70" y="171">ESP32-S3 #1</text>
-  <text class="card-sub" x="70" y="189">192.168.50.31 · Tier 1 · PROPOSED F10 TARGET</text>
+  <text class="card-sub" x="70" y="189">192.168.50.31 · Tier 1 · APPROVED F10 TARGET</text>
   <text class="line" x="70" y="214">ESP-IDF C firmware · UnifiedRD controller</text>
   <text class="line" x="70" y="235">EdgeMLP training (1 of 3 datasets) + wire codec</text>
   <text class="line" x="70" y="256">8 MB PSRAM · 512 KB SRAM · 2.4 GHz Wi-Fi</text>
@@ -64,7 +64,7 @@
   <text class="line" x="70" y="453">No additional switch or adapters required</text>
 
   <rect x="50" y="494" width="360" height="54" rx="8" fill="#eef2f7" stroke="#cbd5e1" stroke-width="1.25"/>
-  <text class="note" x="68" y="515">One-board spend: after TEAM_SIGNOFF + host C parity</text>
+  <text class="note" x="68" y="515">One-board spend: after NOTE.md #1–#5 + host C parity</text>
   <text class="note-line" x="68" y="534">2-client phase: after frozen serializer/ACK/server parity</text>
 
   <!-- Center zone -->
@@ -99,7 +99,7 @@
   <text class="line" x="765" y="239">Aggregate accepted deltas w_t − η_server·clip_scale·agg_t</text>
   <text class="line" x="765" y="262">Broadcast flat w_(t+1) downlink; log it separately</text>
   <text class="line" x="765" y="285">Validation + telemetry: sim_* and host_* separate</text>
-  <text class="line" x="765" y="308">Current bytes_to_target counts uplink bytes only</text>
+  <text class="line" x="765" y="308">bytes_to_target counts uplink only; downlink logged separately</text>
   <text class="mono" x="765" y="333">n = 1 for F10 · n = 2 for optional transport sanity</text>
 
   <rect class="card-dash" x="745" y="382" width="480" height="150" rx="10"/>
@@ -108,7 +108,7 @@
   <text class="card-sub" x="765" y="429">192.168.50.21 · PYTHON PARITY REFERENCE · DO NOT BUY FOR MINIMUM</text>
   <text class="line" x="765" y="456">Run updated scripts/profile_sbc.py with UnifiedRDController</text>
   <text class="line" x="765" y="479">Report Pi timings separately; 512 MB RAM / PyTorch OOM risk</text>
-  <text class="line" x="765" y="502">Deck Slides 4/8/9/10 name Pi; team sign-off required</text>
+  <text class="line" x="765" y="502">Update deck Slides 4/8/9/10 to approved ESP32-S3 scope</text>
 
   <!-- Links -->
   <path class="link" d="M 410 220 L 467 220" marker-end="url(#net-arr)" marker-start="url(#net-arr)"/>
@@ -121,9 +121,9 @@
   <!-- Bottom strip -->
   <rect x="30" y="590" width="1220" height="150" rx="10" fill="#eef2f7" stroke="#cbd5e1" stroke-width="1.5"/>
   <text class="zone-label" x="50" y="616">FINAL RESOURCE POLICY</text>
-  <text class="note-line" x="50" y="641">1. Buy nothing until TEAM_SIGNOFF #1–#5 and host C controller/training golden tests pass; 2-client needs frozen serializer/ACK/server parity.</text>
-  <text class="note-line" x="50" y="662">2. Primary proposed path: 1× ESP32-S3 controller + EdgeMLP training profile (1 of 3 datasets; team scope sign-off required).</text>
+  <text class="note-line" x="50" y="641">1. Decisions approved in NOTE.md; buy nothing until host C controller/training golden tests pass; 2-client needs serializer/ACK/server parity.</text>
+  <text class="note-line" x="50" y="662">2. Approved primary path: 1× ESP32-S3 controller + EdgeMLP training profile (1 of 3 datasets; partial coverage stated).</text>
   <text class="note-line" x="50" y="683">3. Not required: switch, USB-Ethernet, INA219/PPK2, Jetson, 10-node set, SDR. No measured-energy or real-radio claim.</text>
-  <text class="warn" x="50" y="707">4. Scope sync: deck Slides 4/8/9/10 and Decision #5 currently name Pi Zero 2 W; changing device/scope needs team sign-off.</text>
+  <text class="warn" x="50" y="707">4. Scope sync: update deck Slides 4/8/9/10 and Decision #5 from Pi Zero 2 W to approved ESP32-S3 + EdgeMLP-only scope.</text>
   <text class="note-line" x="50" y="726">Deferred: heterogeneous 10-client target (fig_hetero10_testbed.png) — future work only, not a procurement list.</text>
 </svg>
