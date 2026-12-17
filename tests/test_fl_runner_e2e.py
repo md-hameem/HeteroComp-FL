@@ -14,6 +14,7 @@ import pandas as pd  # type: ignore[import-untyped]
 
 matplotlib.use("Agg")
 
+from heterocomp.compression.wire_bits import HEADER_BITS, total_wire_bits
 from heterocomp.config import load_config
 from heterocomp.data.loaders import (
     DatasetBundle,
@@ -30,8 +31,12 @@ from heterocomp.eval.plotting import (
     plot_deadline_miss_and_energy,
     summarize_runs,
 )
-from heterocomp.fl.runner import run_fl_experiment
+from heterocomp.fl.runner import RADIO_SPEED_KEYS, run_fl_experiment
+from heterocomp.models import build_model
 from heterocomp.runtime.kaggle import SweepJob, TimeBudgetGuard
+from heterocomp.systems.budget import compute_client_budget
+from heterocomp.systems.hardware import load_hardware_tiers
+from heterocomp.types import ChannelSample
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 SCRIPTS_DIR = ROOT_DIR / "scripts"
@@ -182,6 +187,7 @@ class TestFLRunnerAndLoadersE2E(unittest.TestCase):
             "adamc",
             "topk4_fixed",
             "topk4_capped",
+            "topk4_ef",
             "fl_cate",
             "fedadaptq",
         )
@@ -215,6 +221,36 @@ class TestFLRunnerAndLoadersE2E(unittest.TestCase):
                 self.assertIn("sim_round_bytes", first_round)
                 self.assertIn("host_round_wall_clock_s", first_round)
                 self.assertIn("final_test_score", summary)
+                if method in ("topk4_capped", "topk4_ef", "adamc"):
+                    # Every sent update must fit the estimated gross budget (header+scale included).
+                    tiers = load_hardware_tiers(cfg)
+                    profile_key, _ = RADIO_SPEED_KEYS["500kbps"]
+                    access_delay = float(cfg["radio_profiles"][profile_key]["access_delay_s"])
+                    d_total = sum(p.numel() for p in build_model("uci_har").parameters())
+                    for line in (
+                        out_dir / "client_metrics.jsonl"
+                    ).read_text(encoding="utf-8").splitlines():
+                        row = json.loads(line)
+                        if not row["valid_update"]:
+                            continue
+                        budget = compute_client_budget(
+                            tiers[row["tier"]],
+                            ChannelSample(
+                                rate_bps=float(row["est_rate_bps"]),
+                                access_delay_s=access_delay,
+                                deadline_s=float(row["deadline_s"]),
+                            ),
+                            comp_time_s=float(row["sim_comp_time_s"]),
+                        )
+                        if method in ("topk4_capped", "topk4_ef"):
+                            sent_bits = total_wire_bits(int(row["k"]), 4, d_total)
+                        else:
+                            sent_bits = (
+                                d_total * 32 + HEADER_BITS
+                                if int(row["k"]) >= d_total
+                                else total_wire_bits(int(row["k"]), 32, d_total)
+                            )
+                        self.assertLessEqual(sent_bits, budget.total_bits)
                 if method == "adamc":
                     fedavg_bytes = json.loads(
                         (

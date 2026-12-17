@@ -32,7 +32,12 @@ from heterocomp.compression.wire_bits import (
     payload_index_bits,
     total_wire_bits,
 )
-from heterocomp.systems.budget import compute_max_payload_bits
+from heterocomp.systems.budget import (
+    MIN_UPDATE_OVERHEAD_BITS,
+    Budget,
+    compute_max_payload_bits,
+    max_feasible_baseline_k,
+)
 from heterocomp.types import ChannelSample, HardwareTier, NoUpdateReason
 
 
@@ -55,6 +60,67 @@ class TestWireBitsAndBudget(unittest.TestCase):
                 self.assertLessEqual(payload_index_bits(k, b, d), b_max)
                 if k < d:
                     self.assertGreater(payload_index_bits(k + 1, b, d), b_max)
+
+    def test_capped_baseline_gross_budget_never_overruns(self) -> None:
+        # Real model dimensions for UCI-HAR, WISDM, and Edge-IIoTset, plus tiny and
+        # boundary budgets around the 416-bit fixed header+scale overhead.
+        dims = {"uci_har": 22302, "wisdm": 24534, "edge_iiot": 15247}
+        budgets = (
+            0, 1, 32, 384, 385, 415, 416, 417, 432, 433, 448, 500, 900,
+            1000, 1200, 5000, 15000, 20000, 50000, 100000, 200000, 500000,
+        )
+        for name, d in dims.items():
+            for b in (1, 2, 4, 32):
+                target_k = max(1, min(d, int(0.25 * d)))
+                for total_bits in budgets:
+                    budget = Budget(
+                        total_bits=total_bits, energy_binding=False, infeasible_reason=None
+                    )
+                    k, reason = max_feasible_baseline_k(budget, b, d, target_k=target_k)
+                    if reason is not None:
+                        self.assertEqual(k, 0, msg=f"{name} b={b} bits={total_bits}")
+                        continue
+                    self.assertGreaterEqual(k, 1)
+                    self.assertLessEqual(k, target_k)
+                    self.assertLessEqual(
+                        total_wire_bits(k, b, d),
+                        total_bits,
+                        msg=f"{name} d={d} b={b} k={k} budget={total_bits}",
+                    )
+                    if k < target_k:
+                        self.assertGreater(total_wire_bits(k + 1, b, d), total_bits)
+
+        # Minimum one-coordinate update (416 overhead + index + value) is 433 bits at
+        # b=1/d=22302; one bit less cannot fit any k >= 1.
+        d = dims["uci_har"]
+        min_one = total_wire_bits(1, 1, d)
+        self.assertGreaterEqual(min_one, MIN_UPDATE_OVERHEAD_BITS)
+        k_fit, reason_fit = max_feasible_baseline_k(
+            Budget(total_bits=min_one, energy_binding=False, infeasible_reason=None), 1, d
+        )
+        self.assertEqual((k_fit, reason_fit), (1, None))
+        k_small, reason_small = max_feasible_baseline_k(
+            Budget(
+                total_bits=min_one - 1, energy_binding=False, infeasible_reason=None
+            ),
+            1,
+            d,
+        )
+        self.assertEqual(k_small, 0)
+        self.assertEqual(reason_small, NoUpdateReason.CONTRACTION_INFEASIBLE)
+
+        # Infeasible budget reason is propagated rather than overwritten by k=1.
+        k_inf, reason_inf = max_feasible_baseline_k(
+            Budget(
+                total_bits=0,
+                energy_binding=True,
+                infeasible_reason=NoUpdateReason.ENERGY_EXCEEDED,
+            ),
+            4,
+            dims["wisdm"],
+        )
+        self.assertEqual(k_inf, 0)
+        self.assertEqual(reason_inf, NoUpdateReason.ENERGY_EXCEEDED)
 
     def test_budget_solver_energy_and_deadline_bounds(self) -> None:
         tier = HardwareTier(

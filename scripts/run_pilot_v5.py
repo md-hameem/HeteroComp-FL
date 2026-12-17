@@ -289,11 +289,11 @@ def _run_edge_topk4_variant(
 ) -> dict[str, Any]:
     """Fast inline eval for topk4_fixed vs topk4_capped per-class Edge-IIoT F1."""
     from heterocomp.compression.quantizer import uniform_quantize_sparse
-    from heterocomp.compression.wire_bits import max_feasible_k, total_wire_bits
+    from heterocomp.compression.wire_bits import total_wire_bits
     from heterocomp.fl.runner import RADIO_SPEED_KEYS, _assign_client_tiers, _local_train_step
     from heterocomp.fl.server import aggregate_active_updates
     from heterocomp.models import build_model
-    from heterocomp.systems.budget import compute_max_payload_bits
+    from heterocomp.systems.budget import compute_client_budget, max_feasible_baseline_k
     from heterocomp.systems.hardware import compute_local_compute_time_s, load_hardware_tiers
     from heterocomp.systems.radio import sample_rayleigh_rate_bps
     from heterocomp.types import ChannelSample
@@ -323,6 +323,7 @@ def _run_edge_topk4_variant(
     numels = [p.numel() for p in g_mod.parameters()]
     d_total = sum(numels)
     res_cpu = [torch.zeros(d_total, dtype=torch.float32) for _ in cx_t]
+    budget_no_update_reasons: Counter[str] = Counter()
 
     for _ in range(rounds):
         sel = rng.choice(len(cx_t), size=min(k_per_round, len(cx_t)), replace=False)
@@ -332,15 +333,25 @@ def _run_edge_topk4_variant(
             dl_s = float(cfg["deadlines"][tier.name][radio_speed])
             comp_s = compute_local_compute_time_s(local_steps, flops_per_step, tier)
             rate = sample_rayleigh_rate_bps(median_bps, rng)
-            b_max, _ = compute_max_payload_bits(tier, ChannelSample(rate, acc_delay, dl_s), comp_s)
+            budget = compute_client_budget(
+                tier, ChannelSample(rate, acc_delay, dl_s), comp_s
+            )
             d_flat = _local_train_step(
                 g_mod, l_mod, cx_t[cid], cy_t[cid], local_steps, batch_size, lr, momentum, weight_decay, rng
             )
             r_vec = d_flat.detach().cpu() + res_cpu[cid]
             used_k = int(0.25 * d_total)
             if capped:
-                cap_k = max_feasible_k(b_max, 4, d_total) if b_max > 0 else 1
-                used_k = max(1, min(used_k, cap_k))
+                used_k, budget_reason = max_feasible_baseline_k(
+                    budget, 4, d_total, target_k=used_k
+                )
+                if budget_reason is not None:
+                    # No k >= 1 fits the gross budget: explicit no_update + 0.9 decay.
+                    budget_no_update_reasons[budget_reason.value] += 1
+                    res_cpu[cid] = (
+                        float(cfg["compression"]["residual_staleness_decay"]) * res_cpu[cid]
+                    )
+                    continue
             _, top_i = torch.topk(r_vec.abs(), k=used_k, sorted=False)
             q_sub, _ = uniform_quantize_sparse(r_vec[top_i], bit_width=4, clip_percentile=99.9)
             q_vec = torch.zeros_like(r_vec)
@@ -368,6 +379,7 @@ def _run_edge_topk4_variant(
     return {
         "test_macro_f1": float(f1_score(bundle.test_y, yp, average="macro", zero_division=0)),
         "test_acc": float(accuracy_score(bundle.test_y, yp)),
+        "budget_no_update_reason_counts": dict(sorted(budget_no_update_reasons.items())),
         "per_class_f1": f1_score(bundle.test_y, yp, labels=labels, average=None, zero_division=0),
         "per_class_recall": recall_score(bundle.test_y, yp, labels=labels, average=None, zero_division=0),
     }

@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from heterocomp.compression.wire_bits import HEADER_BITS, SCALE_BITS
+from heterocomp.compression.wire_bits import HEADER_BITS, SCALE_BITS, max_feasible_k
 from heterocomp.types import ChannelSample, HardwareTier, NoUpdateReason
 
 # Fixed metadata that is always part of an update frame: 384-bit header + 32-bit scale.
@@ -83,3 +83,27 @@ def compute_max_payload_bits(
     """
     budget = compute_client_budget(tier, channel, comp_time_s)
     return budget.total_bits, budget.infeasible_reason
+
+
+def max_feasible_baseline_k(
+    budget: Budget,
+    b: int,
+    d: int,
+    target_k: int | None = None,
+) -> tuple[int, NoUpdateReason | None]:
+    """Largest capped-baseline k >= 1 whose exact gross wire_bits fits ``budget``.
+
+    ``max_feasible_k`` expects payload-only capacity, so the fixed header+scale
+    overhead is subtracted from the gross ``Budget.total_bits`` once. If no k >= 1
+    fits, returns ``(0, reason)`` and callers must emit ``no_update`` rather than
+    forcing k=1. The reason is the budget's infeasibility reason when present,
+    otherwise ``contraction_infeasible``.
+    """
+    if not budget.feasible:
+        return 0, budget.infeasible_reason or NoUpdateReason.CONTRACTION_INFEASIBLE
+    payload_budget = max(0, int(budget.total_bits) - MIN_UPDATE_OVERHEAD_BITS)
+    cap_k = max_feasible_k(payload_budget, int(b), int(d))
+    k = cap_k if target_k is None else min(int(target_k), cap_k)
+    if k < 1:
+        return 0, budget.infeasible_reason or NoUpdateReason.CONTRACTION_INFEASIBLE
+    return k, None

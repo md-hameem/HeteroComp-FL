@@ -26,7 +26,6 @@ from heterocomp.compression.unified import (
 from heterocomp.compression.wire_bits import (
     HEADER_BITS,
     index_bit_width,
-    max_feasible_k,
     total_wire_bits,
 )
 from heterocomp.data.loaders import DatasetBundle, build_track_clients
@@ -34,7 +33,7 @@ from heterocomp.eval.metrics import evaluate_target_censoring, update_ema
 from heterocomp.fl.server import aggregate_active_updates
 from heterocomp.models import build_model
 from heterocomp.repro import RunRngs, git_commit, protocol_sha256, stable_sha256
-from heterocomp.systems.budget import compute_client_budget
+from heterocomp.systems.budget import compute_client_budget, max_feasible_baseline_k
 from heterocomp.systems.hardware import compute_local_compute_time_s, load_hardware_tiers
 from heterocomp.systems.radio import sample_rayleigh_rate_bps
 from heterocomp.types import ChannelSample, HardwareTier, NoUpdateReason
@@ -531,6 +530,7 @@ def run_fl_experiment(
                     bl_cfg = cfg.get("baselines", {})
                     r_vec = delta_cpu + residuals_cpu[cid]
                     update_ef = True
+                    budget_no_update_reason: NoUpdateReason | None = None
                     if method == "qsgd":
                         q_bits = int(bl_cfg.get("qsgd", {}).get("bits", 4))
                         q_vec, _ = uniform_quantize_sparse(
@@ -555,16 +555,24 @@ def run_fl_experiment(
                         topk4_ratio = float(
                             bl_cfg.get("topk4_capped", bl_cfg.get("topk4", {})).get("ratio", 0.25)
                         )
-                        cap_k4 = max_feasible_k(est_budget.total_bits, 4, d_total) if est_budget.total_bits > 0 else 1
-                        used_k = max(1, min(int(topk4_ratio * d_total), cap_k4))
-                        _, top_idx = torch.topk(r_vec.abs(), k=used_k, sorted=False)
-                        q_sub, _ = uniform_quantize_sparse(
-                            r_vec[top_idx], bit_width=4, clip_percentile=99.9
+                        target_k = max(1, min(d_total, int(topk4_ratio * d_total)))
+                        used_k, budget_no_update_reason = max_feasible_baseline_k(
+                            est_budget, 4, d_total, target_k=target_k
                         )
-                        q_vec = torch.zeros_like(r_vec)
-                        q_vec[top_idx] = q_sub
-                        used_b = 4
-                        wire_bits = total_wire_bits(used_k, 4, d_total)
+                        if budget_no_update_reason is not None:
+                            used_k = 0
+                            used_b = 0
+                            q_vec = torch.zeros_like(r_vec)
+                            wire_bits = HEADER_BITS + 1
+                        else:
+                            _, top_idx = torch.topk(r_vec.abs(), k=used_k, sorted=False)
+                            q_sub, _ = uniform_quantize_sparse(
+                                r_vec[top_idx], bit_width=4, clip_percentile=99.9
+                            )
+                            q_vec = torch.zeros_like(r_vec)
+                            q_vec[top_idx] = q_sub
+                            used_b = 4
+                            wire_bits = total_wire_bits(used_k, 4, d_total)
                     elif method == "fl_cate":
                         # Vaishnav et al. (IEEE IoT-J 2025): argmax_B (||S_B(r)||^2/||r||^2) / Cost_B
                         grid_ratios = bl_cfg.get("fl_cate", {}).get(
@@ -672,24 +680,35 @@ def run_fl_experiment(
                         # topk (configurable ratio) or adamc (adaptive sparsity up to max_ratio)
                         if method == "adamc":
                             max_ratio = float(bl_cfg.get("adamc", {}).get("max_ratio", 0.15))
-                            cap_k = max_feasible_k(est_budget.total_bits, 32, d_total) if est_budget.total_bits > 0 else 1
-                            used_k = max(1, min(int(max_ratio * d_total), cap_k))
+                            target_k = max(1, min(d_total, int(max_ratio * d_total)))
+                            used_k, budget_no_update_reason = max_feasible_baseline_k(
+                                est_budget, 32, d_total, target_k=target_k
+                            )
                         else:
                             topk_ratio = float(bl_cfg.get("topk", {}).get("ratio", 0.10))
                             used_k = max(1, min(d_total, int(topk_ratio * d_total)))
-                        _, top_idx = torch.topk(r_vec.abs(), k=used_k, sorted=False)
-                        q_vec = torch.zeros_like(r_vec)
-                        q_vec[top_idx] = r_vec[top_idx]
-                        used_b = 32
-                        wire_bits = (
-                            d_total * 32 + HEADER_BITS
-                            if used_k >= d_total
-                            else total_wire_bits(used_k, 32, d_total)
-                        )
+                        if budget_no_update_reason is not None:
+                            used_k = 0
+                            used_b = 0
+                            q_vec = torch.zeros_like(r_vec)
+                            wire_bits = HEADER_BITS + 1
+                        else:
+                            _, top_idx = torch.topk(r_vec.abs(), k=used_k, sorted=False)
+                            q_vec = torch.zeros_like(r_vec)
+                            q_vec[top_idx] = r_vec[top_idx]
+                            used_b = 32
+                            wire_bits = (
+                                d_total * 32 + HEADER_BITS
+                                if used_k >= d_total
+                                else total_wire_bits(used_k, 32, d_total)
+                            )
 
-                    miss_reason = _true_channel_check(
-                        wire_bits, rate_bps, access_delay_s, deadline_s, tier, sim_comp_s
-                    )
+                    if budget_no_update_reason is not None:
+                        miss_reason = budget_no_update_reason
+                    else:
+                        miss_reason = _true_channel_check(
+                            wire_bits, rate_bps, access_delay_s, deadline_s, tier, sim_comp_s
+                        )
                     # Residual moves only AFTER the physical check: a missed upload must not
                     # remove q from the client's error-feedback memory (it never reached the server).
                     residuals_cpu[cid] = _next_baseline_residual(
