@@ -64,7 +64,7 @@ class TestWireBitsAndBudget(unittest.TestCase):
     def test_capped_baseline_gross_budget_never_overruns(self) -> None:
         # Real compact model dimensions for UCI-HAR, WISDM-W, and Edge-IIoTset, plus tiny and
         # boundary budgets around the 416-bit fixed header+scale overhead.
-        dims = {"uci_har": 19238, "wisdm": 10002, "edge_iiot": 15247}
+        dims = {"uci_har": 19238, "wisdm": 11218, "edge_iiot": 15247}
         budgets = (
             0, 1, 32, 384, 385, 415, 416, 417, 432, 433, 448, 500, 900,
             1000, 1200, 5000, 15000, 20000, 50000, 100000, 200000, 500000,
@@ -226,7 +226,7 @@ class TestWireBitsAndBudget(unittest.TestCase):
 
     def test_golomb_rice_lossless_roundtrip_and_bit_count(self) -> None:
         rng = np.random.default_rng(13)
-        for d in (10002, 15247, 19238):
+        for d in (11218, 15247, 19238):
             for k in (1, 50, 500, 3000):
                 idx = np.sort(rng.choice(d, size=k, replace=False))
                 payload, encoded_bits = golomb_rice_encode_indices(idx, d)

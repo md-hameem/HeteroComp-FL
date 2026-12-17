@@ -5,10 +5,12 @@ from __future__ import annotations
 import copy
 import json
 import math
+import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 
@@ -40,7 +42,7 @@ from run_pilot_v6 import (  # noqa: E402
     render_pilot_v6_markdown,
     validate_pilot_v6_config,
 )
-from run_precheck import build_precheck_jobs  # noqa: E402
+from run_precheck import build_precheck_jobs, run_precheck_jobs  # noqa: E402
 
 
 def _edge_bundle() -> DatasetBundle:
@@ -329,7 +331,7 @@ class TestRunnerCsiAndConvMetrics(unittest.TestCase):
                 lambda_rd=2.5,
                 skip_test_eval=True,
             )
-        self.assertAlmostEqual(s_wisdm["conv_param_fraction"], 2624 / 10002, places=6)
+        self.assertAlmostEqual(s_wisdm["conv_param_fraction"], 2624 / 11218, places=6)
         self.assertIn("conv_selected_fraction", s_wisdm)
         self.assertIn("sparse_accepted_updates", s_wisdm)
         self.assertIn("sparse_zero_conv_update_rate", s_wisdm)
@@ -396,22 +398,51 @@ class TestPilotV6Preregistration(unittest.TestCase):
         _, edge_tau = compute_target_from_ref(rows, "edge_iiot")
         self.assertAlmostEqual(edge_tau, 0.5900)
 
-        cfg = load_config(ROOT_DIR / "configs" / "pilot_v6.yaml")
         with tempfile.TemporaryDirectory() as tmp:
-            cfg["paths"]["data_root"] = str(Path(tmp) / "data")
-            cfg["paths"]["run_root"] = str(Path(tmp) / "runs")
-            payload = compute_target_anchors(cfg, skip_missing_datasets=True)
-            self.assertFalse(payload["complete"])
-            self.assertEqual(set(payload["missing_datasets"]), {"uci_har", "wisdm", "edge_iiot"})
-            self.assertFalse((Path(cfg["paths"]["run_root"]) / "pilot_v6_targets.json").exists())
-            with self.assertRaises(FileNotFoundError):
-                compute_target_anchors(cfg, skip_missing_datasets=False)
+            temp_data = str(Path(tmp) / "data")
+            temp_runs = str(Path(tmp) / "runs")
+            with patch.dict(
+                os.environ,
+                {
+                    "HETEROCOMP_DATA_ROOT": temp_data,
+                    "HETEROCOMP_RUN_ROOT": temp_runs,
+                    "HETEROCOMP_SPLIT_ROOT": str(Path(tmp) / "splits"),
+                },
+            ):
+                cfg = load_config(ROOT_DIR / "configs" / "pilot_v6.yaml")
+                self.assertEqual(cfg["paths"]["data_root"], temp_data)
+                self.assertEqual(cfg["paths"]["run_root"], temp_runs)
 
-            with self.assertRaises(FileNotFoundError):
-                load_frozen_anchors(cfg, Path(cfg["paths"]["run_root"]) / "pilot_v6_targets.json")
-            report = build_pilot_v6_report(cfg, run_root=Path(tmp) / "runs")
-            self.assertEqual(report["status"], "blocked_missing_anchors")
-            self.assertTrue(report["empirical_gate_blocked"])
+                # Explicit temp data_root must never fall back to global /kaggle paths even if they exist.
+                from heterocomp.data.loaders import resolve_dataset_dir
+
+                orig_exists = Path.exists
+
+                def _fake_exists(p: Path) -> bool:
+                    if str(p).replace("\\", "/").startswith("/kaggle/"):
+                        return True
+                    return orig_exists(p)
+
+                with patch.object(Path, "exists", _fake_exists):
+                    self.assertEqual(
+                        resolve_dataset_dir(temp_data, "uci_har"),
+                        Path(temp_data) / "uci_har",
+                    )
+
+                payload = compute_target_anchors(cfg, skip_missing_datasets=True)
+                self.assertFalse(payload["complete"])
+                self.assertEqual(set(payload["missing_datasets"]), {"uci_har", "wisdm", "edge_iiot"})
+                self.assertFalse((Path(cfg["paths"]["run_root"]) / "pilot_v6_targets.json").exists())
+                with self.assertRaises(FileNotFoundError):
+                    compute_target_anchors(cfg, skip_missing_datasets=False)
+
+                with self.assertRaises(FileNotFoundError):
+                    load_frozen_anchors(
+                        cfg, Path(cfg["paths"]["run_root"]) / "pilot_v6_targets.json"
+                    )
+                report = build_pilot_v6_report(cfg, run_root=Path(tmp) / "runs")
+                self.assertEqual(report["status"], "blocked_missing_anchors")
+                self.assertTrue(report["empirical_gate_blocked"])
 
     def test_report_schema_gate_decisions_and_missing_artifacts(self) -> None:
         cfg = load_config(ROOT_DIR / "configs" / "pilot_v6.yaml")
@@ -557,6 +588,36 @@ class TestPilotV6Preregistration(unittest.TestCase):
         self.assertEqual(lambdas, {5.0, 10.0, 20.0, 35.0})
         decays = {j.staleness_decay for j in jobs if j.group == "decay_check"}
         self.assertEqual(decays, {1.0})
+
+    def test_run_precheck_jobs_uses_time_budget_guard(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            troot = Path(tmp)
+            with patch.dict(
+                os.environ,
+                {
+                    "HETEROCOMP_DATA_ROOT": str(troot / "data"),
+                    "HETEROCOMP_RUN_ROOT": str(troot / "runs"),
+                    "HETEROCOMP_SPLIT_ROOT": str(troot / "splits"),
+                },
+            ):
+                cfg = load_config(ROOT_DIR / "configs" / "pilot_v6.yaml")
+                jobs = build_precheck_jobs(cfg)
+
+                # Expired session budget stops before starting any job (uses TimeBudgetGuard.has_budget).
+                with patch("run_precheck.TimeBudgetGuard.has_budget", return_value=False):
+                    stopped = run_precheck_jobs(cfg, num_shards=2, shard_index=0)
+                self.assertEqual(stopped["stopped_budget"], 1)
+                self.assertEqual(stopped["executed"], 0)
+
+                # When all shard jobs are already complete, guard.has_budget() allows cleanly skipping them.
+                shard0 = [j for idx, j in enumerate(jobs) if idx % 2 == 0]
+                for job in shard0:
+                    _write_json(job.run_dir(tmp + "/runs") / "summary.json", {"reached_target": False})
+                resumed = run_precheck_jobs(cfg, num_shards=2, shard_index=0)
+                self.assertEqual(resumed["total"], len(shard0))
+                self.assertEqual(resumed["skipped_complete"], len(shard0))
+                self.assertEqual(resumed["stopped_budget"], 0)
+                self.assertEqual(resumed["executed"], 0)
 
 
 if __name__ == "__main__":

@@ -12,7 +12,7 @@ def count_parameters(model: nn.Module) -> int:
 
 
 class DSCNN1D(nn.Module):
-    """Compact strided depthwise-separable 1D-CNN for WISDM-W (8 ch x 200, 18 classes; 10,002 params)."""
+    """Compact strided depthwise-separable 1D-CNN for WISDM-W (8 ch x 200, 18 classes; 11,218 params)."""
 
     def __init__(self, in_channels: int = 8, num_classes: int = 18) -> None:
         super().__init__()
@@ -22,18 +22,22 @@ class DSCNN1D(nn.Module):
                 in_channels, in_channels, kernel_size=7, stride=2, padding=3, groups=in_channels
             ),
             nn.Conv1d(in_channels, 16, kernel_size=1),
+            nn.GroupNorm(4, 16),
             nn.ReLU(inplace=True),
             # Block 2: 100 -> 50
             nn.Conv1d(16, 16, kernel_size=5, stride=2, padding=2, groups=16),
             nn.Conv1d(16, 32, kernel_size=1),
+            nn.GroupNorm(4, 32),
             nn.ReLU(inplace=True),
             # Block 3: 50 -> 25
             nn.Conv1d(32, 32, kernel_size=5, stride=2, padding=2, groups=32),
             nn.Conv1d(32, 48, kernel_size=1),
+            nn.GroupNorm(4, 48),
             nn.ReLU(inplace=True),
         )
+        in_classifier_dim = 48 * 2 + 2 * in_channels  # GAP(48) + GMP(48) + ch_std + ch_peak
         self.classifier = nn.Sequential(
-            nn.Linear(96, 64),
+            nn.Linear(in_classifier_dim, 64),
             nn.ReLU(inplace=True),
             nn.Linear(64, num_classes),
         )
@@ -41,10 +45,12 @@ class DSCNN1D(nn.Module):
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         if x.ndim == 2:
             x = x.unsqueeze(1)
+        ch_std = torch.sqrt(x.var(dim=-1, unbiased=False) + 1e-6)
+        ch_peak = x.abs().amax(dim=-1)
         feat = self.features(x)
         gap = feat.mean(dim=-1)
         gmp = feat.amax(dim=-1)
-        pooled = torch.cat([gap, gmp], dim=1)
+        pooled = torch.cat([gap, gmp, ch_std, ch_peak], dim=1)
         return self.classifier(pooled)
 
 

@@ -263,13 +263,13 @@ def run_precheck_jobs(
     """Run one shard of the Stage-1 precheck matrix with auto-resume."""
     root = Path(cfg["paths"]["run_root"])
     jobs = shard_jobs(build_precheck_jobs(cfg), num_shards=num_shards, shard_index=shard_index)
-    guard = TimeBudgetGuard(max_hours=float(cfg.get("kaggle", {}).get("session_budget_hours", 11.5)))
+    guard = TimeBudgetGuard(max_hours=float(cfg.get("runtime", {}).get("session_budget_hours", 11.5)))
     print(f"[precheck-run] Shard {shard_index}/{num_shards}: {len(jobs)} jobs")
 
     cache: dict[str, DatasetBundle] = {}
     stats = {"total": len(jobs), "skipped_complete": 0, "executed": 0, "stopped_budget": 0}
     for job in jobs:
-        if not guard.can_start_next():
+        if not guard.has_budget():
             stats["stopped_budget"] += 1
             break
         rdir = job.run_dir(root)

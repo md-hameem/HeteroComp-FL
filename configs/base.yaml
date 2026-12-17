@@ -83,7 +83,7 @@ partitions:
 
 # FLOPs convention (D3.1 / Decision 1): measured forward+backward FLOPs per sample,
 # batch 32, multiply-add counted as 2 FLOPs with torch.utils.flop_counter.FlopCounterMode
-# (DSCNN1D corrects PyTorch's grouped-conv convolution_backward bug; 3x fwd upper bound = 0.586).
+# (DSCNN1D corrects PyTorch's grouped-conv convolution_backward bug; 3x fwd upper bound = 0.592).
 models:
   uci_har:
     arch: uci_har_mlp
@@ -92,7 +92,7 @@ models:
   wisdm:
     arch: dscnn1d
     params_max: 25000
-    flops_per_sample_mflops: 0.575
+    flops_per_sample_mflops: 0.581
   edge_iiot:
     arch: edge_iiot_mlp
     params_max: 25000
