@@ -1,8 +1,29 @@
-"""Unbiased active-set server aggregation and `no_update` fallback (Spec v3.0 Section 5.3)."""
+"""Active-set server aggregation, native protocol validation, and ACK frames (Spec v3.0)."""
 
 from __future__ import annotations
 
+import contextlib
+import socket
+import struct
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from typing import Any
+
+import numpy as np
 import torch
+
+from heterocomp.compression.wire_bits import (
+    MAX_FRAME_BITS,
+    MAX_FRAME_BYTES,
+    DecodedFrame,
+    MessageType,
+    RejectCode,
+    decode_payload,
+    encode_ack,
+    encode_no_update,
+    peek_frame_ids,
+)
+from heterocomp.types import NoUpdateReason
 
 
 def aggregate_active_updates(
@@ -28,3 +49,414 @@ def aggregate_active_updates(
     clip_scale = min(1.0, norm_clip / (float(flat_norm.item()) + eps))
 
     return [w - lr_server * clip_scale * g for w, g in zip(global_weights, agg, strict=True)]
+
+
+# ---------------------------------------------------------------------------
+# D3.1 / Decision 5 bounded protocol server and TCP framing
+# ---------------------------------------------------------------------------
+
+
+def _as_flat_weights(weights: torch.Tensor | Sequence[torch.Tensor]) -> list[torch.Tensor]:
+    if isinstance(weights, torch.Tensor):
+        return [weights.detach().reshape(-1).cpu().float()]
+    if not weights:
+        return []
+    return [w.detach().cpu().float() for w in weights]
+
+
+def encode_model_payload(weights: torch.Tensor | Sequence[torch.Tensor]) -> bytes:
+    """Frozen downlink payload: flat float32 little-endian weights (4*d bytes)."""
+    flat = torch.cat([w.detach().reshape(-1).cpu().float() for w in _as_flat_weights(weights)])
+    return flat.numpy().astype("<f4", copy=False).tobytes()
+
+
+def decode_model_payload(payload: bytes, d: int) -> torch.Tensor:
+    """Decode frozen flat float32 little-endian model weights with length validation."""
+    if d <= 0 or d > 0xFFFFFFFF:
+        raise ValueError(f"invalid model dimension {d}")
+    expected = int(d) * 4
+    if len(payload) != expected:
+        raise ValueError(f"model payload length {len(payload)} != {expected} bytes")
+    arr = np.frombuffer(payload, dtype="<f4").astype(np.float32, copy=True)
+    if not np.isfinite(arr).all():
+        raise ValueError("model payload contains non-finite weights")
+    return torch.from_numpy(arr)
+
+
+def commit_or_decay_residual(
+    r_vec: torch.Tensor,
+    e_prev: torch.Tensor,
+    accepted_update: torch.Tensor | None,
+    ack: DecodedFrame | None,
+    staleness_decay: float = 0.9,
+) -> torch.Tensor:
+    """EF commit rule: commit only on ACCEPT of an UPDATE; else decay old residual."""
+    if (
+        accepted_update is not None
+        and ack is not None
+        and ack.header.message_type == MessageType.ACCEPT
+    ):
+        return r_vec - accepted_update
+    return float(staleness_decay) * e_prev
+
+
+@dataclass
+class ProtocolOutcome:
+    """Server-side decision for one received client frame."""
+
+    response_frame: bytes
+    accepted: bool
+    update_applied: bool
+    message_type: str
+    reason: str | int | None = None
+    detail: str = ""
+
+
+@dataclass
+class FederatedServerState:
+    """Stateful validated server for one or more clients over bounded frames.
+
+    The server accepts at most one frame per client per round, validates header
+    bounds/dimension/round/duplicates, aggregates accepted UPDATE vectors with
+    ``aggregate_active_updates``, and logs NO_UPDATE/reject reasons separately.
+    """
+
+    model_dim: int
+    weights: torch.Tensor | Sequence[torch.Tensor]
+    current_round: int = 1
+    lr_server: float = 1.0
+    norm_clip: float = 10.0
+    eps: float = 1e-8
+    max_frame_bits: int = MAX_FRAME_BITS
+    max_frame_bytes: int = MAX_FRAME_BYTES
+    _seen_clients: set[int] = field(default_factory=set, init=False)
+    _active_deltas: list[list[torch.Tensor]] = field(default_factory=list, init=False)
+    _active_counts: list[int] = field(default_factory=list, init=False)
+    _param_shapes: list[torch.Size] = field(default_factory=list, init=False)
+    _param_numels: list[int] = field(default_factory=list, init=False)
+    events: list[dict[str, Any]] = field(default_factory=list, init=False)
+
+    def __post_init__(self) -> None:
+        if self.model_dim <= 0:
+            raise ValueError("model_dim must be positive")
+        if isinstance(self.weights, torch.Tensor):
+            self.weights = _as_flat_weights(self.weights)
+            if sum(w.numel() for w in self.weights) != self.model_dim:
+                raise ValueError("weights length does not match model_dim")
+        else:
+            self.weights = _as_flat_weights(self.weights)
+        if sum(w.numel() for w in self.weights) != self.model_dim:
+            raise ValueError("weights length does not match model_dim")
+        self._param_shapes = [w.shape for w in self.weights]
+        self._param_numels = [w.numel() for w in self.weights]
+        if self.max_frame_bytes > MAX_FRAME_BYTES or self.max_frame_bits > MAX_FRAME_BITS:
+            raise ValueError("max_frame bounds cannot exceed hard protocol maximum")
+
+    def _flatten_active(self) -> list[list[torch.Tensor]]:
+        out: list[list[torch.Tensor]] = []
+        for delta in self._active_deltas:
+            flat = torch.cat([part.reshape(-1) for part in delta])
+            out.append([part.reshape(shape) for part, shape in zip(
+                torch.split(flat, self._param_numels), self._param_shapes, strict=True
+            )])
+        return out
+
+    def start_round(self, round_id: int) -> None:
+        if not (0 <= int(round_id) <= 0xFFFFFFFF):
+            raise ValueError("round_id out of uint32 range")
+        if int(round_id) < int(self.current_round):
+            raise ValueError("round_id must not move backwards")
+        self.current_round = int(round_id)
+        self._seen_clients = set()
+        self._active_deltas = []
+        self._active_counts = []
+
+    def _record(
+        self,
+        *,
+        round_id: int,
+        client_id: int,
+        outcome: ProtocolOutcome,
+    ) -> ProtocolOutcome:
+        self.events.append(
+            {
+                "round_id": round_id,
+                "client_id": client_id,
+                "accepted": outcome.accepted,
+                "update_applied": outcome.update_applied,
+                "message_type": outcome.message_type,
+                "reason": outcome.reason,
+                "detail": outcome.detail,
+            }
+        )
+        return outcome
+
+    def _reject(
+        self,
+        *,
+        round_id: int,
+        client_id: int,
+        reason: RejectCode,
+        detail: str = "",
+    ) -> ProtocolOutcome:
+        r_id = min(max(int(round_id), 0), 0xFFFFFFFF)
+        c_id = min(max(int(client_id), 0), 0xFFFF)
+        frame = encode_ack(
+            round_id=r_id,
+            client_id=c_id,
+            accepted=False,
+            reject_reason=reason,
+            d=self.model_dim,
+        )
+        return self._record(
+            round_id=r_id,
+            client_id=c_id,
+            outcome=ProtocolOutcome(
+                response_frame=frame,
+                accepted=False,
+                update_applied=False,
+                message_type="REJECT",
+                reason=reason.value,
+                detail=detail,
+            ),
+        )
+
+    def process_frame(self, frame: bytes) -> ProtocolOutcome:
+        """Validate/decode one client frame and return the explicit ACK/NO_UPDATE response."""
+        if not isinstance(frame, (bytes, bytearray, memoryview)):
+            return self._reject(
+                round_id=self.current_round,
+                client_id=0,
+                reason=RejectCode.MALFORMED_FRAME,
+                detail="non-bytes frame",
+            )
+        raw = bytes(frame)
+        ids = peek_frame_ids(raw)
+        fallback_round = ids[0] if ids is not None else self.current_round
+        fallback_client = ids[1] if ids is not None else 0
+        if len(raw) > min(self.max_frame_bytes, (self.max_frame_bits + 7) // 8):
+            return self._reject(
+                round_id=fallback_round,
+                client_id=fallback_client,
+                reason=RejectCode.OVERSIZED_FRAME,
+                detail=f"frame bytes={len(raw)}",
+            )
+        try:
+            decoded = decode_payload(
+                raw, expected_d=None, max_frame_bits=self.max_frame_bits
+            )
+        except ValueError as exc:
+            msg = str(exc)
+            if "dimension mismatch" in msg:
+                reject_reason = RejectCode.DIMENSION_MISMATCH
+            elif "wire_bits" in msg or "frame length" in msg:
+                reject_reason = RejectCode.INVALID_WIRE_BITS
+            elif "oversized" in msg:
+                reject_reason = RejectCode.OVERSIZED_FRAME
+            else:
+                reject_reason = RejectCode.MALFORMED_FRAME
+            return self._reject(
+                round_id=fallback_round,
+                client_id=fallback_client,
+                reason=reject_reason,
+                detail=msg,
+            )
+
+        header = decoded.header
+        round_id = int(header.round_id)
+        client_id = int(header.client_id)
+        if header.d != self.model_dim:
+            return self._reject(
+                round_id=round_id,
+                client_id=client_id,
+                reason=RejectCode.DIMENSION_MISMATCH,
+                detail=f"frame d={header.d}, expected {self.model_dim}",
+            )
+        if round_id != self.current_round:
+            return self._reject(
+                round_id=round_id,
+                client_id=client_id,
+                reason=RejectCode.STALE_ROUND,
+                detail=f"frame round={round_id}, current={self.current_round}",
+            )
+        if client_id in self._seen_clients:
+            return self._reject(
+                round_id=round_id,
+                client_id=client_id,
+                reason=RejectCode.DUPLICATE_CLIENT,
+                detail=f"duplicate client_id={client_id} in round {round_id}",
+            )
+        if header.message_type in (MessageType.ACCEPT, MessageType.REJECT):
+            return self._reject(
+                round_id=round_id,
+                client_id=client_id,
+                reason=RejectCode.INVALID_FIELD,
+                detail="client frame cannot be ACK/REJECT",
+            )
+        if header.message_type == MessageType.NO_UPDATE:
+            self._seen_clients.add(client_id)
+            no_update_reason = header.reason or NoUpdateReason.DEADLINE_EXCEEDED
+            frame_ack = encode_no_update(
+                round_id=self.current_round,
+                client_id=client_id,
+                sample_count=0,
+                reason=no_update_reason,
+                d=self.model_dim,
+            )
+            return self._record(
+                round_id=round_id,
+                client_id=client_id,
+                outcome=ProtocolOutcome(
+                    response_frame=frame_ack,
+                    accepted=True,
+                    update_applied=False,
+                    message_type="NO_UPDATE",
+                    reason=no_update_reason.value,
+                ),
+            )
+
+        # Valid UPDATE
+        if decoded.values is None:
+            return self._reject(
+                round_id=round_id,
+                client_id=client_id,
+                reason=RejectCode.MALFORMED_FRAME,
+                detail="UPDATE missing reconstructed values",
+            )
+        self._seen_clients.add(client_id)
+        delta_flat = torch.from_numpy(decoded.values.copy())
+        delta_parts = [
+            part.reshape(shape)
+            for part, shape in zip(
+                torch.split(delta_flat, self._param_numels),
+                self._param_shapes,
+                strict=True,
+            )
+        ]
+        self._active_deltas.append(delta_parts)
+        self._active_counts.append(int(header.sample_count))
+        ack = encode_ack(
+            round_id=round_id,
+            client_id=client_id,
+            accepted=True,
+            d=self.model_dim,
+            sample_count=header.sample_count,
+        )
+        return self._record(
+            round_id=round_id,
+            client_id=client_id,
+            outcome=ProtocolOutcome(
+                response_frame=ack,
+                accepted=True,
+                update_applied=True,
+                message_type="ACCEPT",
+            ),
+        )
+
+    def finalize_round(self) -> torch.Tensor | list[torch.Tensor]:
+        """Aggregate accepted active updates and return the new global weights."""
+        current = [w.detach().clone() for w in self.weights]
+        next_weights = aggregate_active_updates(
+            current,
+            self._flatten_active(),
+            self._active_counts,
+            lr_server=self.lr_server,
+            norm_clip=self.norm_clip,
+            eps=self.eps,
+        )
+        if isinstance(self.weights, list):
+            self.weights = [w.detach().clone() for w in next_weights]
+            if len(self.weights) == 1:
+                return self.weights
+            return self.weights
+        self.weights = next_weights
+        return next_weights
+
+    def model_payload(self) -> bytes:
+        """Flat little-endian float32 downlink payload for the current global model."""
+        assert not isinstance(self.weights, torch.Tensor)
+        return encode_model_payload(self.weights)
+
+
+# ---------------------------------------------------------------------------
+# Length-prefixed TCP helpers (4-byte big-endian length + bounded payload)
+# ---------------------------------------------------------------------------
+
+
+def send_frame(sock: socket.socket, payload: bytes) -> None:
+    if len(payload) > MAX_FRAME_BYTES:
+        raise ValueError("frame exceeds MAX_FRAME_BYTES")
+    sock.sendall(struct.pack(">I", len(payload)) + payload)
+
+
+def _recv_exact(sock: socket.socket, n: int) -> bytes:
+    buf = bytearray()
+    while len(buf) < n:
+        chunk = sock.recv(n - len(buf))
+        if not chunk:
+            raise ConnectionError("connection closed mid-frame")
+        buf.extend(chunk)
+    return bytes(buf)
+
+
+def recv_frame(
+    sock: socket.socket,
+    *,
+    max_frame_bytes: int = MAX_FRAME_BYTES,
+) -> bytes:
+    header = _recv_exact(sock, 4)
+    length = struct.unpack(">I", header)[0]
+    if length > min(MAX_FRAME_BYTES, int(max_frame_bytes)):
+        raise ValueError(f"oversized TCP frame length {length}")
+    return _recv_exact(sock, length)
+
+
+class ProtocolTCPServer:
+    """Minimal bounded length-prefixed TCP server wrapping FederatedServerState."""
+
+    def __init__(
+        self,
+        state: FederatedServerState,
+        host: str = "127.0.0.1",
+        port: int = 9000,
+    ) -> None:
+        self.state = state
+        self.host = host
+        self.port = port
+        self._sock: socket.socket | None = None
+        self._stop = False
+
+    def handle_connection(self, conn: socket.socket) -> None:
+        with conn:
+            while not self._stop:
+                try:
+                    frame = recv_frame(conn, max_frame_bytes=self.state.max_frame_bytes)
+                except (ConnectionError, OSError):
+                    return
+                except ValueError:
+                    return
+                outcome = self.state.process_frame(frame)
+                try:
+                    send_frame(conn, outcome.response_frame)
+                except OSError:
+                    return
+
+    def serve_forever(self) -> None:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as srv:
+            srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            srv.bind((self.host, self.port))
+            srv.listen(8)
+            self._sock = srv
+            self._stop = False
+            while not self._stop:
+                try:
+                    conn, _ = srv.accept()
+                except OSError:
+                    break
+                self.handle_connection(conn)
+
+    def shutdown(self) -> None:
+        self._stop = True
+        if self._sock is not None:
+            with contextlib.suppress(OSError):
+                self._sock.close()
