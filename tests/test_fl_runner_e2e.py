@@ -456,7 +456,16 @@ class TestFLRunnerAndLoadersE2E(unittest.TestCase):
                 csi_backoff_factor=0.85,
                 skip_test_eval=True,
             )
-            self.assertEqual(s_v2["deadline_miss_rate"], 0.0)
+            # Backoff eliminates CSI-overflow deadline misses. Legacy
+            # deadline_miss_rate counts every no-update (including energy-exceeded
+            # Tier 1 CNN clients under the approved measured FLOPs config).
+            self.assertEqual(s_v2["deadline_exceeded_rate"], 0.0)
+            self.assertEqual(
+                s_v2["no_update_reason_counts"].get("deadline_exceeded", 0), 0
+            )
+            self.assertEqual(s_v2["bytes_to_target_accounting"], "uplink_only")
+            self.assertFalse(s_v2["downlink_included_in_bytes_to_target"])
+            self.assertGreater(s_v2["total_sim_downlink_bytes"], 0)
             v2_main_dir = BakeoffV2Spec(
                 label="unified_rd_v2_lam5",
                 method="unified_rd_controller",
