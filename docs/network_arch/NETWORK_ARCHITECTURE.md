@@ -1,6 +1,7 @@
 # HeteroComp-FL — Network Architecture, Minimum Testbed, and Pre-Hardware Engineering Plan
 
-**Status:** Approved plan and implementation record — decisions recorded in [`NOTE.md`](NOTE.md); code/config/protocol fixes landed on branch `bi-network-architecture`<br>
+**Status:** Approved plan and implementation record — decisions recorded in [`NOTE.md`](NOTE.md); code/config/protocol fixes landed on branch `bi-network-architecture`; **P0 complete**<br>
+**Current stage:** **P0 complete** (D3.1 + FLOPs + Gaussian/log-normal CSI preregistration + Pilot v6 harness). **Next stage: P0.5 Pilot v6** 200-round validation-only empirical gate plus conditional D3.2; **blocked locally** because raw UCI-HAR, WISDM, and Edge-IIoTset datasets are absent.<br>
 **Date:** 17 Dec 2026 (plan proposed 16 Dec 2026)<br>
 **Evidence baseline:** `2dec8be`; docs revisions `d11b76e` and `9f3d41c`; D3.1/protocol/accounting implementation on branch `bi-network-architecture`<br>
 **Companion figures:** `fig_min_testbed_network.png`, `fig_min_testbed_dataflow.png`, `fig_esp_software_stack.png`, `fig_hetero10_testbed.png` (deferred target)<br>
@@ -14,7 +15,7 @@
 > 5. `tc netem` cannot run on an ESP32-S3. Network shaping for ESP clients must happen at the gateway/router ingress or with ingress IFB on the laptop, not by running `tc` on the ESP client or shaping server egress.
 > 6. The deck's device for F10 was **Pi Zero 2 W** (Slides 4, 8, 9, 10 and Slide 10 Decision #5). The team approved **ESP32-S3-first, one board, EdgeMLP-only (1 of 3 datasets)** profiling; deck/paper wording still needs to be updated to match.
 >
-> **Approved corrections now implemented on this branch (audit follow-up):** measured forward+backward FLOPs (`17.632/7.245/0.078` MFLOP/sample), menus `[1, 2, 4]` with explicit legacy 8-bit baseline fixtures, canonical `UnifiedRDController`, single gross `Budget` ledger, unified residual/EF miss rule (accepted-ACK commit; reject/timeout/no-update decay `0.9` without norm cap), uplink-only `bytes_to_target` with separate downlink logging, bounded wire serializer/ACK/server framework, updated profiler, and updated tests. See [`NOTE.md`](NOTE.md) for the signed-off decisions and implementation status.
+> **Approved corrections now implemented on this branch (audit follow-up):** measured forward+backward FLOPs (`17.632/7.245/0.078` MFLOP/sample), menus `[1, 2, 4]` with explicit legacy 8-bit baseline fixtures, canonical `UnifiedRDController`, single gross `Budget` ledger, unified residual/EF miss rule (accepted-ACK commit; reject/timeout/no-update decay `0.9` without norm cap), uplink-only `bytes_to_target` with separate downlink logging, bounded wire serializer/ACK/server framework, pre-registered Gaussian/log-normal CSI estimator-error model and 200-round validation-only Pilot v6 harness (frozen anchors, kill/reach report, conditional D3.2 conv-starvation telemetry), updated profiler, and updated tests. See [`NOTE.md`](NOTE.md) for the signed-off decisions and implementation status.
 
 ---
 
@@ -67,13 +68,14 @@
 
 | Check | Audited baseline (`2dec8be`) | Implemented state on `bi-network-architecture` | Evidence |
 | :--- | :--- | :--- | :--- |
-| Test suite | **42 passed** | **60 passed** (includes protocol/unified contracts) | `.venv/bin/python -m pytest -q` |
+| Test suite | **42 passed** | **71 passed** (includes protocol/unified contracts, Gaussian/log-normal CSI, and Pilot v6 preregistration/report logic) | `.venv/bin/python -m pytest -q` |
 | Lint | clean | clean | `.venv/bin/ruff check src tests scripts` |
 | Types | clean (31 files) | clean (31 files) | `.venv/bin/mypy src` |
 | Active FL loop | In-process native PyTorch; not distributed | Same in-process native PyTorch runner; canonical `UnifiedRDController` path | `src/heterocomp/fl/runner.py` |
 | Flower usage | `flwr==1.45.0` declared; no runtime use; `fl/client.py` telemetry stub | `flwr` dependency/install logic removed; telemetry stub remains | `fl/client.py`, `pyproject.toml`, `scripts/kaggle_setup.py` |
 | Physical profiler | `scripts/profile_sbc.py` imported legacy `JointCompressionController` | Migrated to `UnifiedRDController`; records median/p95 latency, RSS, swap, threads, device label | `scripts/profile_sbc.py` |
 | Compression config | `compression.bit_set: [2, 4, 8]`; `unified.sparse_bits: [1, 2, 4, 8]` | `compression.bit_set: [1, 2, 4]`; `unified.sparse_bits: [1, 2, 4]` | `configs/base.yaml` |
+| CSI estimation error | Runner used bounded uniform `rate_est_error_frac` only | Pre-registered `gaussian_log_normal` CSI (Gaussian in log-rate, multiplicative log-normal error) plus legacy bounded `uniform`; 200-round Pilot v6 grid harness | `src/heterocomp/systems/radio.py`, `src/heterocomp/config.py`, `configs/base.yaml`, `configs/pilot_v6.yaml`, `scripts/run_pilot_v6.py` |
 | Config validator | Required `compression.bit_set == [2, 4, 8]` | Validates non-empty duplicate-free subsets of `[1, 2, 4]` for both menus | `src/heterocomp/config.py` |
 | Controller menu | Defaults still included 8-bit paths | Defaults `(1, 2, 4)`; explicit legacy 8-bit baseline fixtures retained separately | `src/heterocomp/compression/unified.py` |
 | Budget ledger | Two inconsistent ledgers (net 448-bit reserve vs gross) | Single gross `Budget`; compatibility `compute_max_payload_bits` returns gross budget | `src/heterocomp/systems/budget.py` |
@@ -137,7 +139,7 @@ Supporting implications: Tier 1 CNN feasibility and related paper claims must be
 | Claim | Evidence needed | Where it is produced | Hardware needed |
 | :--- | :--- | :--- | :--- |
 | Compressed updates beat baselines on bytes/accuracy | 5-seed simulation Pareto curves, `bytes_to_target`, CIs | In-process runner on Kaggle/CPU | **None** |
-| Method works under Gaussian CSI error and fading deadlines | 200-round pre-registered Pilot v6, then 5-seed campaign | Runner after approved D3.1/FLOPs config plus Gaussian CSI preregistration | **None** |
+| Method works under Gaussian CSI error and fading deadlines | 200-round pre-registered Pilot v6, then 5-seed campaign | Pre-registered `configs/pilot_v6.yaml` + `scripts/run_pilot_v6.py`; **empirical gate blocked locally by absent raw datasets** | **None** |
 | Controller is feasible on target hardware | p50/p95 controller ms, peak memory/RSS | Updated profiler on real device | **1× ESP32-S3** (approved) or 1× borrowed Pi Zero 2 W |
 | On-device local training is feasible for a target model | Per-step forward/backward + SGD latency, memory high-water mark | C profiler on real device | **1× ESP32-S3** after C training port; **EdgeMLP only (1 of 3 datasets)** is the minimum target |
 | Full training coverage across UCI-HAR/WISDM/Edge-IIoTset models on ESP | C CNN forward/backward + stats/pooling parity and profiling | C profiler on real device | **Not in minimum plan**; requires porting CNN training and team scope decision |
@@ -339,19 +341,21 @@ Approved changes and implementation status on this branch:
 1. **Single pipeline (done):** `UnifiedRDController` is the canonical `heterocomp` implementation; `compression/controller.py` delegates to it and `runner.py` uses the same path as the bake-off branch. Regression tests verify runner parity.
 2. **Single gross `Budget` object (done):** `systems/budget.py` defines one gross `Budget` ledger (`compute_client_budget`), with header/scale charged once in wire-bit formulas. Compatibility `compute_max_payload_bits` returns the gross total with no 448-bit reserve. Recorded in tests and covered by `protocol_sha256` via config/schema changes. (Audit M1 resolved.)
 3. **Locked menu with explicit legacy fixtures (done):** `config.py` validates `compression.bit_set` and `compression.unified.sparse_bits` as non-empty duplicate-free subsets of `[1, 2, 4]`; controller defaults are `(1, 2, 4)`. Baseline-only 8-bit fixtures (e.g., `anycost_rate_map`, `sparse_02_8b_ef`) remain explicit fixtures with comments and tests rather than default controller arms. Do not port legacy 8-bit arms into the C controller path.
-4. **Protocol preregistration (remaining before Pilot v6/P2):** implement Gaussian/log-normal CSI estimation error ($\sigma \in \{10\%, 20\%\}$) across backoff $\beta \in \{1.0, 0.90, 0.85\}$ for the 200-round horizon; the runner currently uses uniform CSI error. Update `protocol_sha256` and re-anchor targets only as the deck pre-registers.
+4. **Protocol preregistration (done — P0 complete):** `systems/radio.py` implements the pre-registered `gaussian_log_normal` CSI estimation-error model (`log(raw_est / true_rate) ~ N(0, sigma^2)`, i.e. Gaussian in log-rate / multiplicative log-normal error, with a dedicated `csi` RNG stream) and retains the legacy bounded `uniform` model for explicit historical callers whenever `rate_est_error_frac > 0`. `configs/pilot_v6.yaml` and `scripts/run_pilot_v6.py` pre-register the 200-round, validation-only, fixed-seed (`13`) grid over $\sigma \in \{0.10, 0.20\}$ and $\beta \in \{1.0, 0.90, 0.85\}$, frozen zero-miss `fedavg_ref` target anchors, the matched-byte STC kill/reach gate, and conditional D3.2 conv-starvation statistics. CSI changes flow through `protocol_sha256`; the empirical **P0.5** Pilot v6 run remains blocked until raw datasets are mounted.
 5. **Migrated `profile_sbc.py` (done):** uses `UnifiedRDController`, exposes controller/dimension/budget/warm-up/iteration/thread/device options, enforces at least 50 measured iterations, and reports median/p95 latency, peak/current RSS, swap, torch threads, and device identity. Never imports the legacy controller; label x86/Pi/ESP results separately.
 6. **Removed unused Flower dependency/claims (done):** `flwr` removed from `pyproject.toml` and `scripts/kaggle_setup.py`; native protocol server path is clear.
-7. **Regression gate (expanded and passing):** 60 tests pass, ruff clean, mypy clean. Added tests cover gross budget and capped-baseline gross-budget caps (UCI-HAR/WISDM/Edge dimensions, tiny/boundary budgets), wire update/no-update/ACK/REJECT round-trips, malformed/padding/bounds rejection, server state/duplicate/lost-ACK replay/closed-round/finalize-idempotence/start-round/stale/dimension/no-update/aggregation, residual commit/decay/no-cap, model payload/TCP framing, runner path parity and sent-update budget fit, downlink accounting, plotting menu columns, profiler schema/CLI floor, and protocol-hash sensitivity. Gaussian noise tests remain part of the preregistration work above.
+7. **Regression gate (expanded and passing):** 71 tests pass, ruff clean, mypy clean. Added tests cover gross budget and capped-baseline gross-budget caps (UCI-HAR/WISDM/Edge dimensions, tiny/boundary budgets), wire update/no-update/ACK/REJECT round-trips, malformed/padding/bounds rejection, server state/duplicate/lost-ACK replay/closed-round/finalize-idempotence/start-round/stale/dimension/no-update/aggregation, residual commit/decay/no-cap, model payload/TCP framing, runner path parity and sent-update budget fit, downlink accounting, plotting menu columns, profiler schema/CLI floor, protocol-hash sensitivity, Gaussian/log-normal CSI distribution + tail-overestimation/miss honesty, split-stream CRN isolation, backward-compatible uniform CSI, config validation, conv-vs-FC selection telemetry, and synthetic-fixture Pilot v6 anchor/run/report/gate logic.
 
 #### 6.1.1 Pre-registered Pilot v6 gate and conditional D3.2 (before freezing C)
 
 Per the deck's Slide 9 order:
 
-1. After D3.1 unification/menu/CSI fixes, run the pre-registered 200-round **Pilot v6** on the fixed seed protocol (Gaussian/log-normal CSI; no target chasing).
-2. Evaluate the kill/reach gate. **Only if** UCI-HAR Track B still shows convolution-layer starvation under `sparse_bits: [1, 2, 4]` at 200 rounds, implement conditional **D3.2** per-tensor Top-$k$; otherwise skip D3.2.
+**Pre-registration status (P0 complete):** `configs/pilot_v6.yaml` and `scripts/run_pilot_v6.py` fix the 200-round, validation-only (`skip_test_eval=True`), single-seed (`13`) grid: 2 tracks × 3 datasets × 3 methods × 6 CSI cells = 108 runs, with $\sigma \in \{0.10, 0.20\}$ and $\beta \in \{1.0, 0.90, 0.85\}$ under `gaussian_log_normal` CSI. Targets are frozen before method runs from zero-miss `fedavg_ref` tail windows (`floor((a_ref - 0.01) * 1000) / 1000` for accuracy datasets; `round(a_ref - 0.02, 4)` for Edge-IIoTset). The report schema records frozen anchors, kill/reach at matched bytes versus `stc_capped_gr`, misses and raw/post-backoff CSI overestimation rates (Gaussian CSI is unbounded, so misses remain possible), and conditional D3.2 conv-starvation pooled statistics (`conv_selection_ratio`, `sparse_zero_conv_update_rate`). Missing datasets/anchors/runs produce an explicit blocked/incomplete report and clean exit; no partial anchors are frozen and no results are fabricated.
+
+1. **Next stage (P0.5):** after D3.1 unification/menu/CSI fixes, run the pre-registered 200-round **Pilot v6** on the fixed seed protocol (Gaussian/log-normal CSI; no target chasing). This is currently **blocked locally** because raw UCI-HAR, WISDM, and Edge-IIoTset datasets are absent; run it on mounted data/Kaggle before claiming the empirical gate.
+2. Evaluate the kill/reach gate (candidate `heterocomp` versus `stc_capped_gr` at matched bytes, requiring strict dataset majority on ≥2 of 3 datasets). **Only if** UCI-HAR Track B still shows convolution-layer starvation under `sparse_bits: [1, 2, 4]` at 200 rounds, implement conditional **D3.2** per-tensor Top-$k$; otherwise skip D3.2.
 3. Record the decision and freeze the final algorithm plus wire format only after this gate. If D3.2 is triggered, its metadata/format requirements must be included before golden vectors and the C wire serializer are frozen.
-4. Resolve the FLOPs/config discrepancy in §1.4 before treating simulation evidence or Tier 1 feasibility results as final.
+4. The FLOPs/config discrepancy in §1.4 is resolved and flows through `protocol_sha256`; rerun pilot targets/evidence under the approved convention.
 
 ### 6.2 Compression engineering
 
@@ -464,8 +468,8 @@ Pi needs time, not a C port:
 
 | Phase | Work | Gate to next phase | Hardware spend |
 | --: | :--- | :--- | :--- |
-| **P0** | Team decisions recorded; D3.1 unification implemented: single pipeline + gross `Budget`, menus `[1,2,4]`, FLOPs `17.632/7.245/0.078`, residual parity, migrated `profile_sbc.py`, versioned serializer/ACK/server state, tests; remaining preregistration: Gaussian CSI before Pilot v6 | All tests + ruff + mypy clean; unified x86 profiler runs; wire/ACK round-trip and bounds tests pass; FLOPs decision recorded (implemented checks already green) | **$0** |
-| **P0.5** | Pre-registered **Pilot v6** 200-round x86 gate; conditional **D3.2** per-tensor Top-k only if UCI-HAR Track B starvation persists | Pilot decision recorded; if D3.2 triggers, implement/validate it; freeze final algorithm + wire format after decision | **$0** |
+| **P0 (complete)** | Team decisions recorded; D3.1 unification implemented: single pipeline + gross `Budget`, menus `[1,2,4]`, FLOPs `17.632/7.245/0.078`, residual parity, migrated `profile_sbc.py`, versioned serializer/ACK/server state; Gaussian/log-normal CSI model, validated config, backward-compatible uniform path, conv-starvation telemetry, pre-registered 200-round Pilot v6 config/runner/report schema, and tests | **All 71 tests + ruff + mypy clean; unified x86 profiler runs; wire/ACK round-trip and bounds tests pass; CSI/config/Pilot v6 checks green (implemented)** | **$0** |
+| **P0.5 (next)** | Pre-registered **Pilot v6** 200-round validation-only x86 gate using `configs/pilot_v6.yaml` + `scripts/run_pilot_v6.py`; conditional **D3.2** per-tensor Top-$k$ only if UCI-HAR Track B starvation persists | **Blocked locally: raw UCI-HAR/WISDM/Edge-IIoTset datasets absent.** Run on mounted data/Kaggle: freeze anchors, run 108 validation jobs, record kill/reach decision, decide D3.2, then freeze final algorithm + wire format | **$0** |
 | **P1** | Golden vectors + portable C core on x86 + x86 profiler | Bit-exact wire bits/arms/indices/reasons on golden vectors; host tests pass; x86 latency/heap logged; one-board profiling purchase now permitted (not full wire/server parity) | **$0** |
 | **P2** | 5-seed simulation campaign (main paper evidence) per deck | Pre-registered protocol + FLOPs/budget decisions finalized; Pareto curves/CIs; no Test access until locked | **$0 compute on Kaggle/CPU** |
 | **P3** | ESP-IDF firmware on **1× ESP32-S3**: controller profiler, then EdgeMLP training profile (1 of 3 datasets) | ≥3 repeats; p50/p95 controller/training ms + heap/PSRAM high-water + stack headroom; logs separate from `sim_*`; label partial coverage and no energy claim | **~US$10–25** |
@@ -473,7 +477,7 @@ Pi needs time, not a C port:
 | **P5** | Finalize 8-page manuscript; update deck/paper F10 device/scope wording and claims to the approved ESP32-S3 + EdgeMLP-only scope | Claims match evidence; acceptance gates in Section 9 pass; no unresolved FLOPs/config mismatch | **$0** |
 | **Deferred** | 10-client heterogeneous set, Jetson, measured energy, SDR/real radio | Separate scope/funding and full C training port | Do not buy |
 
-**Why this order:** the approved FLOPs/config convention and D3.1/Pilot v6/D3.2 gate determine whether the C port and simulation results are chasing a moving target. D3.1/unified profiler/serializer/ACK work is already landed on this branch; Gaussian CSI preregistration remains before Pilot v6. P1's host core and golden tests gate the cheap one-board profiling purchase; the full serializer/ACK/server parity is required only for the optional P4 transport sanity and must not block the single-board F10-equivalent profile. P2 is the paper's main evidence and must not depend on hardware availability.
+**Why this order:** the approved FLOPs/config convention and D3.1/Pilot v6/D3.2 gate determine whether the C port and simulation results are chasing a moving target. D3.1/unified profiler/serializer/ACK work and the Gaussian/log-normal CSI + Pilot v6 preregistration harness are landed on this branch (**P0 complete**); the next stage is the empirical **P0.5 Pilot v6** gate, currently blocked by absent raw datasets. P1's host core and golden tests gate the cheap one-board profiling purchase; the full serializer/ACK/server parity is required only for the optional P4 transport sanity and must not block the single-board F10-equivalent profile. P2 is the paper's main evidence and must not depend on hardware availability.
 
 ---
 
@@ -517,7 +521,7 @@ The 10-client figure is retained only as a **future-work target**, not as a purc
 - Hardware profiling: at least **3 independent repeats** per configuration; report all repeats and median/p95, not one lucky run.
 - If a target is not reached by the horizon, record `not_reached`; do not impute a round, drop the seed, or relabel.
 - A `no_update` is a valid outcome and must be counted with its reason code. Rejected/malformed frames and missing ACKs are logged separately from modeled channel misses.
-- Do not report `0.00%` simulated misses as robustness when a bounded CSI/noise construction makes zero misses tautological; test the Gaussian regime per D3.1.
+- Do not report `0.00%` simulated misses as robustness when a bounded CSI/noise construction makes zero misses tautological; use the pre-registered unbounded Gaussian/log-normal CSI regime in Pilot v6 and report both misses and overestimation rates honestly.
 - Keep configuration hashes (`protocol_sha256`, `run_config_sha256`) with every logged result.
 - The FLOPs/config convention is resolved (§1.4, approved forward+backward values); rerun affected simulations and do not mix old (0.20/0.20/0.05) and new assumptions in one comparison.
 
@@ -561,9 +565,9 @@ runs/                                 # untracked; never commit
 | **ESP memory/PSRAM bandwidth** | Naive workspace exceeds 512 KB SRAM; params+momentum+gradient ~294 KB at d=24,534 plus activations/controller scratch | In-place buffers, `uint16` indices, preallocated workspace, PSRAM placement, measure heap/PSRAM high-water and stack on board |
 | **Pi Zero 2 W OOM/swap** | PyTorch process can exceed 512 MB (indicative ~545 MB x86 legacy d=1000 run; not Pi/training measurement) | If used, test on real Pi with RSS/swap logs; EdgeMLP first; report OOM honestly with exact command/config |
 | **Edge-IIoT storage/workspace** | Loader shard is ~3.7 MB/client, not 34.7 MB; it fits 8 MB PSRAM only with limited headroom for training/controller state; exact counts depend on mounted data | Verify row count/features on mounted data offline; keep raw data/splits out of Git; budget PSRAM, measure high-water; microSD not required by shard size |
-| **Dataset absence in repo** | No local raw data; physical experiments need prepared shards | Prepare local shards offline; never commit raw data/splits; document generation script |
+| **Dataset absence in repo** | No local raw data; physical experiments need prepared shards; **P0.5 Pilot v6 empirical gate is blocked until UCI-HAR, WISDM, and Edge-IIoTset are mounted** | Prepare local shards offline (or attach on Kaggle); never commit raw data/splits; `scripts/run_pilot_v6.py` skips missing datasets cleanly or exits blocked without freezing partial anchors or fabricating numbers |
 | **Downlink accounting mismatch** | Server broadcasts full float32 model (~89–98 KB/round at d≈22–25k), much larger than compressed uplink; approved `bytes_to_target` excludes it | State uplink-only accounting everywhere; separate downlink fields are now logged; changing the metric requires a separate team decision |
-| **Noise/horizon target integrity** | Audit C3/C4/M5: targets moved after failures; bounded noise guarantees zero misses | Follow deck D3.1/Pilot v6 pre-registration; Gaussian/log-normal CSI; frozen protocol hash; 200-round horizon |
+| **Noise/horizon target integrity** | Audit C3/C4/M5: targets moved after failures; bounded noise guarantees zero misses | Follow deck D3.1/Pilot v6 pre-registration; Gaussian/log-normal CSI (unbounded, misses reported); frozen zero-miss `fedavg_ref` anchors; frozen protocol hash; 200-round horizon |
 | **Measured energy over-scope** | INA219/PPK2 adds hardware and time with no current claim | Keep simulated TX energy only; add meters only for a new pre-registered claim |
 | **TFLite Micro misuse** | TFLite Micro is inference-only; cannot demonstrate on-device training | Remove from training-path wording; use C training port; mention only as optional inference tooling if ever needed |
 
@@ -603,13 +607,13 @@ xmllint --noout docs/network_arch/*.svg
 Run repository checks on the current branch:
 
 ```bash
-.venv/bin/python -m pytest -q          # 60 passed
+.venv/bin/python -m pytest -q          # 71 passed
 .venv/bin/ruff check src tests scripts # clean
 .venv/bin/mypy src                     # 31 files clean
 xmllint --noout docs/network_arch/*.svg
 ```
 
-**Status:** This document, its figures, [`NOTE.md`](NOTE.md), and the approved D3.1/protocol/accounting configuration and source changes are committed on branch `bi-network-architecture` (not pushed). No raw dataset, split, `runs/`, checkpoint, or untracked `uv.lock` files are committed. Do not push unless requested.
+**Status:** This document, its figures, [`NOTE.md`](NOTE.md), and the approved D3.1/protocol/accounting/CSI preregistration configuration and source changes are committed on branch `bi-network-architecture` (not pushed). **P0 is complete; P0.5 Pilot v6 is the next stage and is blocked by absent raw datasets.** No raw dataset, split, `runs/`, checkpoint, or untracked `uv.lock` files are committed. Do not push unless requested.
 
 ---
 
@@ -664,7 +668,10 @@ Dense wire bits at $d=22{,}302$ (using `dense_wire_bits` accounting including he
 
 ## Appendix C — Repository anchors
 
-- `configs/base.yaml` — hardware tiers, tier mixture, deadlines (`include_downlink: false`), locked compression menus (`bit_set: [1,2,4]`, `unified.sparse_bits: [1,2,4]`), approved FLOPs (`17.632/7.245/0.078` MFLOP/sample; see `NOTE.md` #1).
+- `configs/base.yaml` — hardware tiers, tier mixture, deadlines (`include_downlink: false`), locked compression menus (`bit_set: [1,2,4]`, `unified.sparse_bits: [1,2,4]`), approved FLOPs (`17.632/7.245/0.078` MFLOP/sample; see `NOTE.md` #1), pre-registered CSI block (`gaussian_log_normal`).
+- `configs/pilot_v6.yaml` / `scripts/run_pilot_v6.py` — pre-registered 200-round validation-only Pilot v6 grid, frozen `fedavg_ref` target anchors, matched-byte kill/reach report, and conditional D3.2 conv-starvation gate; exits blocked cleanly when raw datasets are missing.
+- `src/heterocomp/systems/radio.py` — Rayleigh + log-normal shadowing true channel and CSI estimator-error models (`gaussian_log_normal` Gaussian in log-rate / multiplicative log-normal error; legacy bounded `uniform`).
+- `tests/test_pilot_v6_and_csi.py` — CSI distribution/miss-honesty/CRN/config tests and synthetic-fixture Pilot v6 anchor/run/report/gate tests.
 - `src/heterocomp/config.py` — spec validator; requires non-empty duplicate-free subsets of `[1,2,4]` for `bit_set` and `unified.sparse_bits`.
 - `src/heterocomp/types.py` — `HardwareTier`, `SimMetrics`, `HostMetrics`, `NoUpdateReason`.
 - `src/heterocomp/systems/hardware.py`, `budget.py` — compute-time and single gross `Budget` equations; compatibility gross wrapper without 448-bit reserve.

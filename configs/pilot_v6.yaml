@@ -1,0 +1,50 @@
+# HeteroComp-FL Pre-Registered Pilot v6 Configuration (P0.5, Validation-only)
+# Extends the Kaggle runtime paths; do not use Test split or chase targets.
+extends: kaggle.yaml
+
+seeds: [13]
+
+federated:
+  server_rounds: 200
+
+pilot_v6:
+  schema_version: pilot_v6_config_v1
+  validation_only: true
+  round_horizon: 200
+  seed: 13
+  radio_speed: 100kbps_tight
+  lambda_rd: 2.5
+  datasets: [uci_har, wisdm, edge_iiot]
+  tracks:
+    - track: track_a
+      alpha: null
+    - track: track_b
+      alpha: 0.1
+  # Kill/reach gate: candidate `heterocomp` vs true ternary STC baseline
+  # (`stc_capped_gr`: 1-bit scaled-sign on Top-5% + Golomb-Rice indices).
+  methods: [heterocomp, stc_capped_gr, topk2_capped_gr]
+  csi:
+    error_model: gaussian_log_normal
+    sigmas: [0.10, 0.20]
+    backoffs: [1.0, 0.90, 0.85]
+  target_anchor:
+    method: fedavg_ref
+    ref_window_rounds: 10
+    target_rules:
+      edge_iiot_offset: 0.02
+      other_offset: 0.01
+      rounding: floor_milli
+  kill_gate:
+    candidate: heterocomp
+    baseline: stc_capped_gr
+    matched_bytes_metric: validation_ema_at_common_budget
+    min_dataset_wins: 2
+    require_strict_dataset_majority: true
+  d3_2_gate:
+    dataset: uci_har
+    track: track_b
+    alpha: 0.1
+    conv_selection_ratio_threshold: 0.5
+    sparse_zero_conv_rate_threshold: 0.25
+    decision_if_starved: implement_d3_2_per_tensor_topk
+    decision_if_not_starved: skip_d3_2_keep_sparse_bits_1_2_4

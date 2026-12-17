@@ -9,6 +9,8 @@ from typing import Any
 
 import yaml
 
+from heterocomp.systems.radio import CSI_ERROR_MODELS, validate_csi_parameters
+
 ENV_PATH_OVERRIDES = {
     "HETEROCOMP_DATA_ROOT": "data_root",
     "HETEROCOMP_SPLIT_ROOT": "split_root",
@@ -103,6 +105,25 @@ def validate_spec_v3(cfg: dict[str, Any]) -> None:
     rng_mode = cfg.get("federated", {}).get("rng_streams", "split")
     if rng_mode not in ("split", "legacy"):
         raise ValueError(f"federated.rng_streams must be 'split' or 'legacy', got {rng_mode!r}")
+
+    csi_cfg = cfg.get("csi", {}) or {}
+    if not isinstance(csi_cfg, dict):
+        raise ValueError("csi must be a mapping")
+    csi_model = csi_cfg.get("error_model", "uniform")
+    if csi_model not in CSI_ERROR_MODELS:
+        raise ValueError(f"csi.error_model must be one of {CSI_ERROR_MODELS}, got {csi_model!r}")
+    try:
+        csi_sigma = float(csi_cfg.get("sigma", 0.0))
+        csi_backoff = float(csi_cfg.get("backoff_factor", 1.0))
+        csi_uniform_frac = float(csi_cfg.get("uniform_error_frac", 0.0))
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"csi numeric fields must be finite numbers: {exc}") from exc
+    validate_csi_parameters(
+        str(csi_model),
+        rate_est_error_frac=csi_uniform_frac,
+        error_sigma=csi_sigma,
+        backoff_factor=csi_backoff,
+    )
 
     logging_cfg = cfg.get("logging", {})
     if not logging_cfg.get("log_simulated_and_host_separately", False):

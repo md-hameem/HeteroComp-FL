@@ -1,6 +1,6 @@
 # Approved Decision Note — Network Architecture and Implementation Record
 
-**Status:** Approved and implemented on branch `bi-network-architecture`  
+**Status:** Approved and implemented on branch `bi-network-architecture` — **P0 complete**; **next stage: P0.5 Pilot v6** (blocked locally by absent raw datasets)  
 **Date:** 17 Dec 2026 (decisions proposed 16 Dec 2026)  
 **Context:** Companion to [`NETWORK_ARCHITECTURE.md`](NETWORK_ARCHITECTURE.md)  
 **Baseline verified:** commit `2dec8be` (original code/config/deck audit); decisions and implementation applied on branch `bi-network-architecture`  
@@ -8,7 +8,7 @@
 
 ## Why this note exists
 
-The network plan proposed an **ESP32-S3-first, resource-minimal** testbed. Five decisions were owned by the whole team. All five were approved with the choices below, and the corresponding source/config/protocol/accounting changes are now implemented and covered by tests on `bi-network-architecture`.
+The network plan proposed an **ESP32-S3-first, resource-minimal** testbed. Five decisions were owned by the whole team. All five were approved with the choices below, and the corresponding source/config/protocol/accounting changes are now implemented and covered by tests on `bi-network-architecture`. The remaining P0 preregistration work (Gaussian/log-normal CSI estimation error and the pre-registered 200-round Pilot v6 harness) is also complete.
 
 **Decision summary:**
 
@@ -115,6 +115,24 @@ The network plan proposed an **ESP32-S3-first, resource-minimal** testbed. Five 
 
 ---
 
+## P0 completion — Gaussian/log-normal CSI and Pilot v6 preregistration
+
+**Status:** Implemented and verified on `bi-network-architecture`; this completes **P0**. The empirical run belongs to the **next stage, P0.5**, and is blocked locally by absent raw datasets.
+
+**CSI model semantics (pre-registered):** the true channel in `src/heterocomp/systems/radio.py` is log-normal shadowing × Rayleigh exponential gain, so CSI error is multiplicative and modeled as Gaussian in log-rate: `log(raw_est / true_rate) ~ N(0, sigma^2)`, equivalently `raw_est = true_rate * exp(sigma * z)` with `z ~ N(0, 1)` drawn from the isolated `csi` RNG stream. This is a **log-normal** rate estimate (not additive linear Gaussian noise). After applying `backoff_factor`, `est = max(1e3, raw_est * backoff_factor)`. Because the log-normal tail is unbounded above, overestimation remains possible (for example `sigma = 0.10`, `beta = 0.85` still has `P(est > true) ≈ 5.2%`), so misses and overestimation rates must be reported honestly rather than assumed zero. The legacy bounded `uniform` model with `rate_est_error_frac` is retained unchanged for explicit historical callers and tests; zero-error configurations consume no RNG draw, preserving split-stream CRN. The `csi` config block validates model/sigma/backoff/fraction, and CSI policy flows through `protocol_sha256`.
+
+**Pre-registered Pilot v6 harness:** `configs/pilot_v6.yaml` and `scripts/run_pilot_v6.py` fix a 200-round, validation-only (`skip_test_eval=True`), single-seed (`13`) grid over 2 tracks × 3 datasets × 3 methods × 6 CSI cells = 108 jobs:
+
+- CSI grid: `gaussian_log_normal` with `sigma ∈ {0.10, 0.20}` × `backoff_factor ∈ {1.0, 0.90, 0.85}`.
+- Methods: candidate `heterocomp` versus `stc_capped_gr` baseline (plus `topk2_capped_gr` reference); kill/reach compares matched-byte validation EMA against `stc_capped_gr` and requires winning a strict majority on at least 2 of 3 datasets.
+- Targets: frozen before method runs from zero-miss `fedavg_ref` tail windows (10 rounds): `floor((a_ref - 0.01) * 1000) / 1000` for accuracy datasets and `round(a_ref - 0.02, 4)` for Edge-IIoTset; frozen anchors are authoritative and never recomputed post hoc.
+- Conditional D3.2: runner emits conv-vs-FC selected/reconstructed parameter statistics and sparse zero-conv update counts; the report triggers D3.2 per-tensor Top-k only if frozen UCI-HAR Track B thresholds show conv starvation at 200 rounds, otherwise D3.2 is skipped.
+- Missing datasets, anchors, or runs produce an explicit blocked/incomplete report status and clean failure/skip; no partial anchor file is frozen and no synthetic numbers are substituted.
+
+**Stage statement:** **P0 is finalized/complete.** **Next stage is P0.5** — execute the pre-registered Pilot v6 200-round validation gate on mounted UCI-HAR/WISDM/Edge-IIoTset data, then apply the pre-registered conditional D3.2 decision before freezing the algorithm and wire format for P1. **Blocker:** the raw datasets are not present in this workspace (`data/` contains only README/`.gitkeep`; no `/kaggle/input`), so the empirical P0.5 gate cannot run here; full Pilot v6 results must come from a dataset-mounted/Kaggle run.
+
+---
+
 ## Sign-off record
 
 All five decisions are approved and recorded in the implementation on branch `bi-network-architecture`.
@@ -127,6 +145,6 @@ All five decisions are approved and recorded in the implementation on branch `bi
 | 4 — D3.1 code/config contract | Canonical `UnifiedRDController`, single gross `Budget`, menus `[1,2,4]`, explicit 8-bit baseline fixtures, unified `0.9` decay without cap | Team decision (recorded) | 17 Dec 2026 |
 | 5 — Protocol + gate split | Bounded wire/ACK codec/server; EF commit only on accepted ACK; split one-board and two-client gates | Team decision (recorded) | 17 Dec 2026 |
 
-**Implementation verification on this branch:** full test suite passing (including new protocol/unified contract tests), `ruff` clean, `mypy src` clean, diagrams valid under `xmllint --noout docs/network_arch/*.svg`, PNGs regenerated.
+**Implementation verification on this branch:** **71 tests passing** (including protocol/unified contract tests, Gaussian/log-normal CSI tests, and synthetic-fixture Pilot v6 preregistration/report tests), `ruff` clean, `mypy src` clean (31 files), diagrams valid under `xmllint --noout docs/network_arch/*.svg`, PNGs regenerated.
 
-**After sign-off / next steps:** update deck Slides 4/8/9/10, Decision #5, and paper wording to the approved ESP32-S3 + EdgeMLP-only scope; run the pre-registered Pilot v6/200-round simulation and affected target re-checks under the approved FLOPs/config contract; do not purchase hardware beyond the approved gate sequence; keep raw data, splits, `runs/`, checkpoints, and `uv.lock` out of Git.
+**After sign-off / next steps:** **P0 is complete; the next stage is P0.5**, which requires running the pre-registered Pilot v6 200-round validation-only grid on mounted UCI-HAR/WISDM/Edge-IIoTset data (blocked locally by absent raw datasets), recording the kill/reach decision, then deciding conditional D3.2 before freezing algorithm/wire format. Also update deck Slides 4/8/9/10, Decision #5, and paper wording to the approved ESP32-S3 + EdgeMLP-only scope; do not purchase hardware beyond the approved gate sequence; keep raw data, splits, `runs/`, checkpoints, and `uv.lock` out of Git.

@@ -119,6 +119,18 @@ federated:
   # legacy: one shared stream (reproduces runs made before 2026-12-15).
   rng_streams: split
 
+# Pre-registered CSI estimation-error protocol (Pilot v6). `gaussian_log_normal` draws
+# z ~ N(0, 1) from the isolated `csi` RNG stream and forms raw_est = true_rate * exp(sigma * z)
+# (Gaussian in log-rate -> multiplicative log-normal error), then multiplies by backoff_factor.
+# This error is unbounded above and below, so overestimation and true-channel misses remain
+# possible (e.g. sigma=0.10, beta=0.85 still has P(est > true) ~= 5.2%). The legacy `uniform`
+# model `uniform(-f, f)` is retained only for old explicit rate_est_error_frac callers/tests.
+csi:
+  error_model: gaussian_log_normal
+  sigma: 0.0
+  backoff_factor: 1.0
+  uniform_error_frac: 0.0
+
 compression:
   selection_mode: rate_distortion
   bit_set: [1, 2, 4]

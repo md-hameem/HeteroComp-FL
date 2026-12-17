@@ -35,7 +35,11 @@ from heterocomp.models import build_model
 from heterocomp.repro import RunRngs, git_commit, protocol_sha256, stable_sha256
 from heterocomp.systems.budget import compute_client_budget, max_feasible_baseline_k
 from heterocomp.systems.hardware import compute_local_compute_time_s, load_hardware_tiers
-from heterocomp.systems.radio import sample_rayleigh_rate_bps
+from heterocomp.systems.radio import (
+    sample_csi_rate_estimate,
+    sample_rayleigh_rate_bps,
+    validate_csi_parameters,
+)
 from heterocomp.types import ChannelSample, HardwareTier, NoUpdateReason
 
 RADIO_SPEED_KEYS = {
@@ -202,7 +206,9 @@ def run_fl_experiment(
     target_score: float | None = None,
     lambda_rd: float | None = _FROM_CFG,
     rate_est_error_frac: float = 0.0,
-    csi_backoff_factor: float = 1.0,
+    csi_backoff_factor: float | None = None,
+    csi_error_model: str | None = None,
+    csi_error_sigma: float | None = None,
     skip_test_eval: bool = False,
 ) -> dict[str, Any]:
     """Execute one complete FL run and write all required artifacts."""
@@ -235,6 +241,42 @@ def run_fl_experiment(
     else:
         resolved_lambda = 0.0 if lambda_rd is None else float(lambda_rd)
 
+    # Resolve CSI estimation-error model without changing historical uniform callers.
+    csi_cfg = cfg.get("csi", {}) or {}
+    if csi_error_model is None:
+        if rate_est_error_frac > 0.0:
+            resolved_csi_model = "uniform"
+        else:
+            resolved_csi_model = str(csi_cfg.get("error_model", "uniform"))
+    else:
+        resolved_csi_model = str(csi_error_model)
+    if resolved_csi_model == "gaussian_log_normal":
+        if rate_est_error_frac > 0.0:
+            raise ValueError(
+                "rate_est_error_frac applies only to the legacy uniform CSI model; "
+                "use csi_error_sigma with gaussian_log_normal"
+            )
+        resolved_csi_sigma = float(
+            csi_error_sigma if csi_error_sigma is not None else csi_cfg.get("sigma", 0.0)
+        )
+        resolved_rate_frac = 0.0
+    else:
+        if csi_error_sigma is not None and float(csi_error_sigma) > 0.0:
+            raise ValueError("csi_error_sigma applies only to gaussian_log_normal CSI")
+        resolved_csi_sigma = 0.0
+        resolved_rate_frac = float(rate_est_error_frac)
+        if resolved_rate_frac == 0.0 and csi_error_model is None:
+            resolved_rate_frac = float(csi_cfg.get("uniform_error_frac", 0.0))
+    resolved_backoff = float(
+        csi_backoff_factor if csi_backoff_factor is not None else csi_cfg.get("backoff_factor", 1.0)
+    )
+    validate_csi_parameters(
+        resolved_csi_model,
+        rate_est_error_frac=resolved_rate_frac,
+        error_sigma=resolved_csi_sigma,
+        backoff_factor=resolved_backoff,
+    )
+
     run_settings = {
         "track": track,
         "dataset": bundle.name,
@@ -244,8 +286,10 @@ def run_fl_experiment(
         "radio_speed": radio_speed,
         "lr": resolved_lr,
         "lambda_rd": resolved_lambda,
-        "rate_est_error_frac": rate_est_error_frac,
-        "csi_backoff_factor": csi_backoff_factor,
+        "rate_est_error_frac": resolved_rate_frac,
+        "csi_error_model": resolved_csi_model,
+        "csi_error_sigma": resolved_csi_sigma,
+        "csi_backoff_factor": resolved_backoff,
         "rng_streams": rng_mode,
     }
     fingerprints = {
@@ -362,6 +406,14 @@ def run_fl_experiment(
         "stc_1b": 0,
         "no_update": 0,
     }
+    conv_param_total = int(is_conv_param.sum().item())
+    fc_param_total = d_total - conv_param_total
+    accepted_conv_selected = 0
+    accepted_fc_selected = 0
+    sparse_accepted_updates = 0
+    sparse_zero_conv_updates = 0
+    csi_raw_overestimates = 0
+    csi_est_overestimates = 0
     ctrl_times_ms: list[float] = []
     sim_energies_j: list[float] = []
 
@@ -388,12 +440,16 @@ def run_fl_experiment(
                 deadline_s = float(cfg["deadlines"][tier.name][radio_speed])
                 sim_comp_s = compute_local_compute_time_s(local_steps, flops_per_step, tier)
                 rate_bps = sample_rayleigh_rate_bps(median_bps, rngs.channel)
-                if rate_est_error_frac > 0.0:
-                    est_noise = float(rngs.csi.uniform(-rate_est_error_frac, rate_est_error_frac))
-                    raw_est_bps = max(1e3, rate_bps * (1.0 + est_noise))
-                else:
-                    raw_est_bps = rate_bps
-                est_rate_bps = max(1e3, raw_est_bps * float(csi_backoff_factor))
+                raw_est_bps, est_rate_bps = sample_csi_rate_estimate(
+                    rate_bps,
+                    rngs.csi,
+                    model=resolved_csi_model,
+                    rate_est_error_frac=resolved_rate_frac,
+                    error_sigma=resolved_csi_sigma,
+                    backoff_factor=resolved_backoff,
+                )
+                raw_csi_overestimated = raw_est_bps > rate_bps
+                est_csi_overestimated = est_rate_bps > rate_bps
 
                 est_channel = ChannelSample(
                     rate_bps=est_rate_bps, access_delay_s=access_delay_s, deadline_s=deadline_s
@@ -439,6 +495,9 @@ def run_fl_experiment(
                 used_b = 32
                 wire_bits = d_total * 32 + HEADER_BITS
                 host_topk_ms = 0.0
+                conv_selected_params = 0
+                fc_selected_params = 0
+                sparse_update = False
 
                 if method == "fedavg_ref":
                     # Zero-miss unconstrained FedAvg reference used strictly to anchor tau_{d, alpha}
@@ -493,6 +552,21 @@ def run_fl_experiment(
                     wire_bits = res.wire_bits
                     host_topk_ms = res.host_topk_time_ms
                     reason_str = res.reason_code.value if res.reason_code else "ok"
+                    if res.valid_update:
+                        if res.selected_indices is not None:
+                            selected_idx_t = torch.as_tensor(
+                                res.selected_indices, dtype=torch.long
+                            )
+                            conv_selected_params = int(
+                                is_conv_param[selected_idx_t].sum().item()
+                            )
+                            fc_selected_params = int(
+                                selected_idx_t.numel() - conv_selected_params
+                            )
+                            sparse_update = True
+                        else:
+                            conv_selected_params = conv_param_total
+                            fc_selected_params = fc_param_total
                     # Physical check against TRUE channel rate (captures CSI estimation errors F11).
                     miss_reason = (
                         _true_channel_check(
@@ -512,6 +586,9 @@ def run_fl_experiment(
                             alpha_guard = None
                             used_k = 0
                             used_b = 0
+                            conv_selected_params = 0
+                            fc_selected_params = 0
+                            sparse_update = False
                             reason_str = miss_reason.value
                             wire_bits = HEADER_BITS + 1
                             next_e = (staleness_decay * cur_res).to(next_e.dtype)
@@ -744,6 +821,10 @@ def run_fl_experiment(
                         if min_realized_delta is None
                         else min(min_realized_delta, realized_delta)
                     )
+                if raw_csi_overestimated:
+                    csi_raw_overestimates += 1
+                if est_csi_overestimated:
+                    csi_est_overestimates += 1
                 if missed:
                     deadline_misses += 1
                     no_update_reasons[reason_str] += 1
@@ -757,6 +838,12 @@ def run_fl_experiment(
                         bit_counts[used_b] += 1
                     if arm_name in arm_counts:
                         arm_counts[arm_name] += 1
+                    accepted_conv_selected += conv_selected_params
+                    accepted_fc_selected += fc_selected_params
+                    if sparse_update:
+                        sparse_accepted_updates += 1
+                        if conv_selected_params == 0:
+                            sparse_zero_conv_updates += 1
                 round_bytes += sim_bytes
 
                 if valid_update:
@@ -787,7 +874,11 @@ def run_fl_experiment(
                             "sim_deadline_miss": missed,
                             "energy_binding": true_energy_binding,
                             "true_rate_bps": rate_bps,
+                            "raw_est_rate_bps": raw_est_bps,
                             "est_rate_bps": est_rate_bps,
+                            "csi_error_model": resolved_csi_model,
+                            "csi_error_sigma": resolved_csi_sigma,
+                            "csi_backoff_factor": resolved_backoff,
                             "deadline_s": deadline_s,
                             "host_controller_time_ms": host_ctrl_ms,
                             "host_topk_time_ms": host_topk_ms,
@@ -795,6 +886,10 @@ def run_fl_experiment(
                             "k": used_k,
                             "bit_width": used_b,
                             "arm_name": arm_name,
+                            "conv_selected_params": conv_selected_params,
+                            "fc_selected_params": fc_selected_params,
+                            "conv_param_total": conv_param_total,
+                            "fc_param_total": fc_param_total,
                             "realized_delta": realized_delta,
                             "guard_triggered": guard_triggered,
                             "alpha_guard": alpha_guard,
@@ -879,8 +974,12 @@ def run_fl_experiment(
         "radio_speed": radio_speed,
         "lr": resolved_lr,
         "lambda_rd": resolved_lambda,
-        "rate_est_error_frac": rate_est_error_frac,
-        "csi_backoff_factor": csi_backoff_factor,
+        "rate_est_error_frac": resolved_rate_frac,
+        "csi_error_model": resolved_csi_model,
+        "csi_error_sigma": resolved_csi_sigma,
+        "csi_backoff_factor": resolved_backoff,
+        "csi_raw_overestimate_rate": csi_raw_overestimates / total_cnt,
+        "csi_est_overestimate_rate": csi_est_overestimates / total_cnt,
         "final_val_score": ema_history[-1] if ema_history else 0.0,
         "final_test_score": test_score,
         "total_sim_bytes": cum_bytes,
@@ -899,6 +998,27 @@ def run_fl_experiment(
         "rng_streams": rng_mode,
         **fingerprints,
         "guard_trigger_rate": guard_triggers / total_cnt,
+        "conv_param_fraction": conv_param_total / max(1, d_total),
+        "conv_selected_fraction": (
+            accepted_conv_selected / (accepted_conv_selected + accepted_fc_selected)
+            if (accepted_conv_selected + accepted_fc_selected) > 0
+            else None
+        ),
+        "conv_selection_ratio": (
+            (accepted_conv_selected / (accepted_conv_selected + accepted_fc_selected))
+            / (conv_param_total / d_total)
+            if (accepted_conv_selected + accepted_fc_selected) > 0 and conv_param_total > 0
+            else None
+        ),
+        "accepted_conv_selected_params": accepted_conv_selected,
+        "accepted_fc_selected_params": accepted_fc_selected,
+        "sparse_accepted_updates": sparse_accepted_updates,
+        "sparse_zero_conv_updates": sparse_zero_conv_updates,
+        "sparse_zero_conv_update_rate": (
+            sparse_zero_conv_updates / sparse_accepted_updates
+            if sparse_accepted_updates > 0
+            else None
+        ),
         "min_realized_delta": min_realized_delta,
         "energy_binding_pct": 100.0 * energy_binding_count / total_cnt,
         "energy_drop_pct": 100.0 * energy_drop_count / total_cnt,

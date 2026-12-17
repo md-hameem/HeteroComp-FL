@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 780" role="img" aria-labelledby="st-title st-desc">
   <title id="st-title">Pre-Hardware Engineering Gates — Python reference to ESP32-S3</title>
-  <desc id="st-desc">Approved sequential gates (NOTE.md) before buying an ESP32-S3: FLOPs/config and D3.1 are approved and implemented, with Gaussian CSI preregistration remaining before the pre-registered 200-round Pilot v6 gate (conditional D3.2 Top-k only if UCI-HAR Track B still starves), then freeze golden vectors and wire format. Build and test a portable C core on x86; host C controller/training parity gates one-board profiling, while full payload serializer, acknowledgment, and server parity gate the optional two-client phase. One ESP32-S3 then provides partial F10-equivalent profiling of the controller and EdgeMLP training (1 of 3 datasets). No procurement before host gates.</desc>
+  <desc id="st-desc">Approved sequential gates (NOTE.md) before buying an ESP32-S3: FLOPs/config, D3.1, and the Gaussian/log-normal CSI plus pre-registered 200-round Pilot v6 harness are implemented and P0 is complete. The next stage is the pre-registered 200-round Pilot v6 empirical gate (conditional D3.2 Top-k only if UCI-HAR Track B still starves), currently blocked locally because raw datasets are absent; after that freeze golden vectors and wire format. Build and test a portable C core on x86; host C controller/training parity gates one-board profiling, while full payload serializer, acknowledgment, and server parity gate the optional two-client phase. One ESP32-S3 then provides partial F10-equivalent profiling of the controller and EdgeMLP training (1 of 3 datasets). No procurement before host gates.</desc>
   <defs>
     <style>
       .bg { fill: #f8fafc; }
@@ -31,19 +31,19 @@
   <rect class="card" x="40" y="120" width="275" height="385" rx="12"/>
   <rect x="40" y="120" width="275" height="6" rx="3" fill="#2e5aa8"/>
   <text class="card-title" x="58" y="150">1 · Python unification + Pilot v6</text>
-  <text class="card-sub" x="58" y="168">D3.1 · APPROVED · X86</text>
+  <text class="card-sub" x="58" y="168">D3.1 · P0 COMPLETE · X86</text>
   <text class="line" x="58" y="198">single pipeline + single gross Budget</text>
   <text class="line" x="58" y="224">canonical UnifiedRDController</text>
   <text class="line" x="58" y="250">dense 1/2b + sparse {1,2,4} menu</text>
-  <text class="line" x="58" y="276">Gaussian/log-normal CSI · 200r</text>
-  <text class="line" x="58" y="302">Pilot v6 kill/reach gate first</text>
+  <text class="line" x="58" y="276">Gaussian CSI preregistered · 200r</text>
+  <text class="line" x="58" y="302">Pilot v6 gate · raw data absent</text>
   <text class="line" x="58" y="328">conditional D3.2 Top-k only if</text>
   <text class="line" x="58" y="354">UCI-HAR Track B still starves</text>
   <text class="line" x="58" y="380">FLOPs 17.632 / 7.245 / 0.078</text>
   <rect x="56" y="405" width="243" height="82" rx="8" fill="#eef2f7" stroke="#cbd5e1" stroke-width="1.25"/>
   <text class="exit" x="68" y="427">EXIT GATE</text>
-  <text class="line" x="68" y="447">60 tests · ruff · mypy clean</text>
-  <text class="line" x="68" y="466">Pilot/D3.2 decision logged</text>
+  <text class="line" x="68" y="447">71 tests · ruff · mypy clean</text>
+  <text class="line" x="68" y="466">Pilot v6 next · P0 complete</text>
 
   <!-- Card 2 -->
   <rect class="card" x="345" y="120" width="275" height="385" rx="12"/>
