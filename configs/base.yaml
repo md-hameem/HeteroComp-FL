@@ -107,7 +107,7 @@ federated:
   weight_decay: 0.0005
   lr_grid: [0.01, 0.02, 0.03, 0.05, 0.1]
   dataset_lr:
-    uci_har: 0.05
+    uci_har: 0.02
     wisdm: 0.02
     edge_iiot: 0.05
   client_sampling: uniform_without_replacement
@@ -156,6 +156,7 @@ compression:
     sparse_ratios: [0.02, 0.05, 0.10, 0.25]
   # Target k/d of the budget-capped Golomb-Rice baselines.
   capped_ratios:
+    stc_capped_gr_02: 0.02
     stc_capped_gr: 0.05
     stc_capped_gr_10: 0.10
     topk2_capped_gr: 0.25

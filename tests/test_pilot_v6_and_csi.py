@@ -42,7 +42,7 @@ from run_pilot_v6 import (  # noqa: E402
     render_pilot_v6_markdown,
     validate_pilot_v6_config,
 )
-from run_precheck import build_precheck_jobs, run_precheck_jobs  # noqa: E402
+from run_precheck import build_precheck_jobs, generate_precheck_report, run_precheck_jobs  # noqa: E402
 
 
 def _edge_bundle() -> DatasetBundle:
@@ -578,16 +578,110 @@ class TestPilotV6Preregistration(unittest.TestCase):
     def test_precheck_job_matrix_unique_and_complete(self) -> None:
         cfg = load_config(ROOT_DIR / "configs" / "pilot_v6.yaml")
         jobs = build_precheck_jobs(cfg)
-        self.assertEqual(len(jobs), 44)
+        self.assertEqual(len(jobs), 36)
         self.assertEqual(len({j.run_dir("/runs") for j in jobs}), len(jobs))
         methods = {j.method for j in jobs}
         self.assertEqual(
-            methods, {"heterocomp", "stc_capped_gr", "stc_capped_gr_10", "topk2_capped_gr_05"}
+            methods,
+            {"heterocomp", "stc_capped_gr_02", "stc_capped_gr", "topk2_capped_gr_05"},
         )
         lambdas = {j.lambda_rd for j in jobs if j.method == "heterocomp"}
-        self.assertEqual(lambdas, {5.0, 10.0, 20.0, 35.0})
-        decays = {j.staleness_decay for j in jobs if j.group == "decay_check"}
-        self.assertEqual(decays, {1.0})
+        self.assertEqual(lambdas, {24.0, 28.0, 32.0})
+        self.assertEqual(
+            {(j.csi_sigma, j.csi_backoff, j.staleness_decay) for j in jobs},
+            {(0.20, 0.85, 0.9)},
+        )
+
+    def test_precheck_report_populates_arm_share(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            troot = Path(tmp)
+            with patch.dict(
+                os.environ,
+                {
+                    "HETEROCOMP_DATA_ROOT": str(troot / "data"),
+                    "HETEROCOMP_RUN_ROOT": str(troot / "runs"),
+                    "HETEROCOMP_SPLIT_ROOT": str(troot / "splits"),
+                },
+            ):
+                cfg = load_config(ROOT_DIR / "configs" / "pilot_v6.yaml")
+                jobs = build_precheck_jobs(cfg)
+                anchor_path = troot / "runs" / "precheck_v2" / "precheck_targets.json"
+                _write_json(
+                    anchor_path,
+                    {
+                        "anchors": {
+                            "track_a|alpha=natural|uci_har": {
+                                "track": "track_a",
+                                "alpha": None,
+                                "dataset": "uci_har",
+                                "lr": 0.02,
+                                "params": 19238,
+                                "final_val_ema": 0.95,
+                                "round8_val_ema": 0.85,
+                                "tail10_min": 0.94,
+                                "tail10_mean": 0.95,
+                                "tau": 0.94,
+                                "tier1_energy_mean_j": 0.4,
+                                "tier1_energy_max_j": 0.9,
+                                "source": "synthetic",
+                            }
+                        }
+                    },
+                )
+                target_job = next(
+                    j
+                    for j in jobs
+                    if j.dataset == "uci_har" and j.track == "track_a" and j.label == "heterocomp_lam28"
+                )
+                rdir = target_job.run_dir(troot / "runs")
+                _write_json(
+                    rdir / "summary.json",
+                    {
+                        "dataset": "uci_har",
+                        "final_val_score": 0.955,
+                        "total_sim_bytes": 512000,
+                        "deadline_miss_rate": 0.01,
+                        "deadline_exceeded_rate": 0.01,
+                        "reached_target": True,
+                        "arm_sp_1b_pct": 60.0,
+                        "arm_sp_2b_pct": 30.0,
+                        "arm_sp_4b_pct": 10.0,
+                    },
+                )
+                _write_jsonl(
+                    rdir / "round_metrics.jsonl",
+                    [{"round_idx": 1, "ema_score": 0.955, "sim_cum_bytes": 512000}],
+                )
+                _write_jsonl(
+                    rdir / "client_metrics.jsonl",
+                    [
+                        {
+                            "tier": "tier1_esp32s3",
+                            "sim_energy_j": 0.45,
+                            "valid_update": True,
+                            "arm_name": "sp_1b",
+                            "k": 385,
+                            "bit_width": 1,
+                        },
+                        {
+                            "tier": "tier2_pi_zero2w",
+                            "sim_energy_j": 0.10,
+                            "valid_update": True,
+                            "arm_name": "sp_2b",
+                            "k": 962,
+                            "bit_width": 2,
+                        },
+                    ],
+                )
+                out_md = troot / "precheck_report.md"
+                out_json = troot / "precheck_report.json"
+                payload = generate_precheck_report(cfg, output_md=out_md, output_json=out_json)
+                md_text = out_md.read_text(encoding="utf-8")
+                self.assertIn("sp_1b:50.0% sp_2b:50.0%", md_text)
+                self.assertIn("k/d=", md_text)
+                self.assertNotIn("`n/a`", md_text)
+                self.assertEqual(len(payload["runs"]), 1)
+                self.assertIn("sp_1b:50.0%", payload["runs"][0]["arm_share"])
 
     def test_run_precheck_jobs_uses_time_budget_guard(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

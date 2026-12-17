@@ -310,6 +310,13 @@ class TestWireBitsAndBudget(unittest.TestCase):
         self.assertEqual(res_stc10.bit_width, 1)
         self.assertEqual(res_stc10.k, int(0.10 * 5000))
 
+        res_stc02, _ = compress_bakeoff_compressor(
+            "stc_capped_gr_02", g_t, e_t, total_bit_budget=200_000
+        )
+        self.assertTrue(res_stc02.valid_update)
+        self.assertEqual(res_stc02.bit_width, 1)
+        self.assertEqual(res_stc02.k, int(0.02 * 5000))
+
 
 if __name__ == "__main__":
     unittest.main()

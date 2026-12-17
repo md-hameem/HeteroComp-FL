@@ -28,6 +28,8 @@ class TestConfigAndContracts(unittest.TestCase):
         self.assertAlmostEqual(cfg["models"]["uci_har"]["flops_per_sample_mflops"], 0.079)
         self.assertAlmostEqual(cfg["models"]["wisdm"]["flops_per_sample_mflops"], 0.581)
         self.assertAlmostEqual(cfg["models"]["edge_iiot"]["flops_per_sample_mflops"], 0.078)
+        self.assertAlmostEqual(cfg["federated"]["dataset_lr"]["uci_har"], 0.02)
+        self.assertAlmostEqual(cfg["compression"]["capped_ratios"]["stc_capped_gr_02"], 0.02)
         self.assertAlmostEqual(cfg["compression"]["capped_ratios"]["stc_capped_gr_10"], 0.10)
         self.assertAlmostEqual(cfg["compression"]["capped_ratios"]["topk2_capped_gr_05"], 0.05)
         self.assertEqual(cfg["compression"]["selection_mode"], "rate_distortion")

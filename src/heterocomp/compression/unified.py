@@ -31,6 +31,7 @@ BAKEOFF_METHODS: tuple[str, ...] = (
     "dense_2bit_ef",
     "sparse_02_8b_ef",
     "stc_golomb_ef",
+    "stc_capped_gr_02",
     "stc_capped_gr",
     "stc_capped_gr_10",
     "topk4_capped_gr",
@@ -561,6 +562,7 @@ def compress_bakeoff_compressor(
         "topk4_capped_gr",
         "topk2_capped_gr",
         "topk2_capped_gr_05",
+        "stc_capped_gr_02",
         "stc_capped_gr",
         "stc_capped_gr_10",
     ):
@@ -573,6 +575,9 @@ def compress_bakeoff_compressor(
         elif method == "topk2_capped_gr_05":
             b_val = 2
             ratio = 0.05
+        elif method == "stc_capped_gr_02":
+            b_val = 1
+            ratio = 0.02
         elif method == "stc_capped_gr_10":
             b_val = 1
             ratio = 0.10
