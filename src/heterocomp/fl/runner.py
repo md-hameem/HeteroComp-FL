@@ -868,7 +868,7 @@ def run_fl_experiment(
                     accepted_fc_selected += fc_selected_params
                     if sparse_update:
                         sparse_accepted_updates += 1
-                        if conv_selected_params == 0:
+                        if conv_param_total > 0 and conv_selected_params == 0:
                             sparse_zero_conv_updates += 1
                 round_bytes += sim_bytes
 

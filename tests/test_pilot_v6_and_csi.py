@@ -40,6 +40,7 @@ from run_pilot_v6 import (  # noqa: E402
     render_pilot_v6_markdown,
     validate_pilot_v6_config,
 )
+from run_precheck import build_precheck_jobs  # noqa: E402
 
 
 def _edge_bundle() -> DatasetBundle:
@@ -291,9 +292,33 @@ class TestRunnerCsiAndConvMetrics(unittest.TestCase):
         self.assertEqual(s["deadline_exceeded_rate"], 0.0)
 
     def test_conv_layer_selection_metrics_logged(self) -> None:
+        rng = np.random.default_rng(19)
+        wisdm_bundle = DatasetBundle(
+            name="wisdm",
+            train_clients_x=[rng.normal(size=(16, 8, 200)).astype(np.float32) for _ in range(10)],
+            train_clients_y=[rng.integers(0, 18, size=(16,), dtype=np.int64) for _ in range(10)],
+            val_x=rng.normal(size=(24, 8, 200)).astype(np.float32),
+            val_y=rng.integers(0, 18, size=(24,), dtype=np.int64),
+            test_x=rng.normal(size=(10, 8, 200)).astype(np.float32),
+            test_y=rng.integers(0, 18, size=(10,), dtype=np.int64),
+            num_classes=18,
+            metric_name="accuracy",
+        )
         with tempfile.TemporaryDirectory() as tmp:
             cfg = _runner_cfg(rounds=1)
-            s = run_fl_experiment(
+            s_wisdm = run_fl_experiment(
+                cfg=cfg,
+                bundle=wisdm_bundle,
+                track="track_a",
+                method="heterocomp",
+                seed=13,
+                run_dir=Path(tmp) / "wisdm",
+                radio_speed="100kbps_tight",
+                lambda_rd=2.5,
+                skip_test_eval=True,
+            )
+            rows = [json.loads(line) for line in (Path(tmp) / "wisdm" / "client_metrics.jsonl").open()]
+            s_uci = run_fl_experiment(
                 cfg=cfg,
                 bundle=_uci_bundle(),
                 track="track_a",
@@ -304,18 +329,19 @@ class TestRunnerCsiAndConvMetrics(unittest.TestCase):
                 lambda_rd=2.5,
                 skip_test_eval=True,
             )
-            rows = [json.loads(line) for line in (Path(tmp) / "uci" / "client_metrics.jsonl").open()]
-        self.assertAlmostEqual(s["conv_param_fraction"], 10400 / 22302, places=6)
-        self.assertIn("conv_selected_fraction", s)
-        self.assertIn("sparse_accepted_updates", s)
-        self.assertIn("sparse_zero_conv_update_rate", s)
+        self.assertAlmostEqual(s_wisdm["conv_param_fraction"], 2624 / 10002, places=6)
+        self.assertIn("conv_selected_fraction", s_wisdm)
+        self.assertIn("sparse_accepted_updates", s_wisdm)
+        self.assertIn("sparse_zero_conv_update_rate", s_wisdm)
         self.assertTrue(all("conv_selected_params" in r for r in rows))
-        if s["conv_selected_fraction"] is not None:
+        if s_wisdm["conv_selected_fraction"] is not None:
             self.assertAlmostEqual(
-                s["conv_selection_ratio"],
-                s["conv_selected_fraction"] / s["conv_param_fraction"],
+                s_wisdm["conv_selection_ratio"],
+                s_wisdm["conv_selected_fraction"] / s_wisdm["conv_param_fraction"],
                 places=9,
             )
+        self.assertEqual(s_uci["conv_param_fraction"], 0.0)
+        self.assertEqual(s_uci["sparse_zero_conv_update_rate"], 0.0)
 
 
 def _write_json(path: Path, data: object) -> None:
@@ -517,6 +543,20 @@ class TestPilotV6Preregistration(unittest.TestCase):
             self.assertFalse(incomplete["kill_gate"]["passed"])
             self.assertEqual(incomplete["kill_gate"]["decision"], "fail_pivot_per_contingency")
             self.assertEqual(incomplete["d3_2_gate"]["decision"], "skip_d3_2_keep_sparse_bits_1_2_4")
+
+    def test_precheck_job_matrix_unique_and_complete(self) -> None:
+        cfg = load_config(ROOT_DIR / "configs" / "pilot_v6.yaml")
+        jobs = build_precheck_jobs(cfg)
+        self.assertEqual(len(jobs), 44)
+        self.assertEqual(len({j.run_dir("/runs") for j in jobs}), len(jobs))
+        methods = {j.method for j in jobs}
+        self.assertEqual(
+            methods, {"heterocomp", "stc_capped_gr", "stc_capped_gr_10", "topk2_capped_gr_05"}
+        )
+        lambdas = {j.lambda_rd for j in jobs if j.method == "heterocomp"}
+        self.assertEqual(lambdas, {5.0, 10.0, 20.0, 35.0})
+        decays = {j.staleness_decay for j in jobs if j.group == "decay_check"}
+        self.assertEqual(decays, {1.0})
 
 
 if __name__ == "__main__":

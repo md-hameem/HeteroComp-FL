@@ -62,9 +62,9 @@ class TestWireBitsAndBudget(unittest.TestCase):
                     self.assertGreater(payload_index_bits(k + 1, b, d), b_max)
 
     def test_capped_baseline_gross_budget_never_overruns(self) -> None:
-        # Real model dimensions for UCI-HAR, WISDM, and Edge-IIoTset, plus tiny and
+        # Real compact model dimensions for UCI-HAR, WISDM-W, and Edge-IIoTset, plus tiny and
         # boundary budgets around the 416-bit fixed header+scale overhead.
-        dims = {"uci_har": 22302, "wisdm": 24534, "edge_iiot": 15247}
+        dims = {"uci_har": 19238, "wisdm": 10002, "edge_iiot": 15247}
         budgets = (
             0, 1, 32, 384, 385, 415, 416, 417, 432, 433, 448, 500, 900,
             1000, 1200, 5000, 15000, 20000, 50000, 100000, 200000, 500000,
@@ -90,8 +90,8 @@ class TestWireBitsAndBudget(unittest.TestCase):
                     if k < target_k:
                         self.assertGreater(total_wire_bits(k + 1, b, d), total_bits)
 
-        # Minimum one-coordinate update (416 overhead + index + value) is 433 bits at
-        # b=1/d=22302; one bit less cannot fit any k >= 1.
+        # Minimum one-coordinate update (416 overhead + index + value) at
+        # b=1/d=19238; one bit less cannot fit any k >= 1.
         d = dims["uci_har"]
         min_one = total_wire_bits(1, 1, d)
         self.assertGreaterEqual(min_one, MIN_UPDATE_OVERHEAD_BITS)
@@ -226,7 +226,7 @@ class TestWireBitsAndBudget(unittest.TestCase):
 
     def test_golomb_rice_lossless_roundtrip_and_bit_count(self) -> None:
         rng = np.random.default_rng(13)
-        for d in (15247, 24534):
+        for d in (10002, 15247, 19238):
             for k in (1, 50, 500, 3000):
                 idx = np.sort(rng.choice(d, size=k, replace=False))
                 payload, encoded_bits = golomb_rice_encode_indices(idx, d)
@@ -289,11 +289,26 @@ class TestWireBitsAndBudget(unittest.TestCase):
         self.assertLess(stc_res.k, int(0.05 * 5000))
         self.assertLessEqual(stc_res.wire_bits, very_tight_budget)
 
-        # Verify all 9 bake-off compressors satisfy wire budget contract
+        # Verify all registered bake-off compressors satisfy wire budget contract
         for m in BAKEOFF_METHODS:
             bm_res, _ = compress_bakeoff_compressor(m, g_t, e_t, total_bit_budget=25000, lambda_rd=2.0)
             self.assertTrue(bm_res.valid_update, msg=f"{m} failed under 25k budget")
             self.assertLessEqual(bm_res.wire_bits, 25000)
+
+        # Verify 5% Dual-Init 2-bit and 10% STC baselines match target ratios when unconstrained
+        res_2b05, _ = compress_bakeoff_compressor(
+            "topk2_capped_gr_05", g_t, e_t, total_bit_budget=200_000
+        )
+        self.assertTrue(res_2b05.valid_update)
+        self.assertEqual(res_2b05.bit_width, 2)
+        self.assertEqual(res_2b05.k, int(0.05 * 5000))
+
+        res_stc10, _ = compress_bakeoff_compressor(
+            "stc_capped_gr_10", g_t, e_t, total_bit_budget=200_000
+        )
+        self.assertTrue(res_stc10.valid_update)
+        self.assertEqual(res_stc10.bit_width, 1)
+        self.assertEqual(res_stc10.k, int(0.10 * 5000))
 
 
 if __name__ == "__main__":

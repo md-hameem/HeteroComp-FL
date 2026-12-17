@@ -72,9 +72,12 @@ def _lloyd_max_1step_pair(
 
 def dual_init_2bit_quantize_np(
     values: np.ndarray,
-    clip_percentile: float = 99.9,
 ) -> tuple[np.ndarray, float, float]:
-    """Symmetric zero-deadzone-free Dual-Init 1-step Lloyd-Max 2-bit quantizer ({-c2,-c1,+c1,+c2})."""
+    """Symmetric zero-deadzone-free Dual-Init 1-step Lloyd-Max 2-bit quantizer ({-c2,-c1,+c1,+c2}).
+
+    Uses ``M = max(|v|)`` directly (never percentile-clipped) so heavy-tailed single spikes
+    satisfy Proposition 1 contraction guarantees.
+    """
     vals = np.asarray(values, dtype=np.float32)
     if vals.size == 0:
         return vals.copy(), 0.0, 0.0
@@ -83,22 +86,14 @@ def dual_init_2bit_quantize_np(
     if max_a <= 1e-12:
         return np.zeros_like(vals, dtype=np.float32), 0.0, 0.0
 
-    if clip_percentile < 100.0 and vals.size > 1:
-        nth = max(1, int((1.0 - clip_percentile / 100.0) * vals.size))
-        ref_a = float(np.partition(abs_vals, -nth)[-nth])
-    else:
-        ref_a = max_a
-    if ref_a <= 1e-12:
-        ref_a = max_a
-
-    # Init A: uniform percentile span; Init B: mean/std heavy-tail split
+    # Init A: uniform max-magnitude span; Init B: mean/std heavy-tail split
     mean_a = float(abs_vals.mean())
     std_a = float(abs_vals.std())
-    cand_a = _lloyd_max_1step_pair(abs_vals, 0.25 * ref_a, 0.75 * ref_a)
+    cand_a = _lloyd_max_1step_pair(abs_vals, 0.25 * max_a, 0.75 * max_a)
     cand_b = _lloyd_max_1step_pair(
         abs_vals,
         max(1e-12, 0.5 * mean_a),
-        min(ref_a, mean_a + 1.5 * std_a),
+        min(max_a, mean_a + 1.5 * std_a),
     )
     c1, c2, q_mag, _ = cand_a if cand_a[3] <= cand_b[3] else cand_b
     q_out = np.where(vals >= 0.0, q_mag, -q_mag).astype(np.float32, copy=False)

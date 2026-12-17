@@ -15,7 +15,8 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from heterocomp.compression.unified import UnifiedRDController
+from heterocomp.compression.quantizer import dual_init_2bit_quantize_np
+from heterocomp.compression.unified import UnifiedRDController, _deterministic_topk_desc_idx
 from heterocomp.compression.wire_bits import (
     FRAME_HEADER_BYTES,
     MAX_MODEL_DIM,
@@ -972,6 +973,74 @@ class TestUnifiedRunnerAndMenu(unittest.TestCase):
             ]
             self.assertGreater(len(tier1_accepted), 0)
             self.assertTrue(any(rec["sim_energy_j"] > 3.0 for rec in tier1_accepted))
+
+    def test_dual_init_2bit_single_spike_proposition1_no_clipping(self) -> None:
+        # Both n=1000 and n=2000 previously suffered from 99.9th percentile clipping on single spikes
+        for n in (1000, 2000, 5000):
+            for sign in (1.0, -1.0):
+                vec = np.full(n, 0.01, dtype=np.float32)
+                vec[0] = sign * 100.0
+                q_out, c1, c2 = dual_init_2bit_quantize_np(vec)
+                mse = float(np.sum((vec - q_out) ** 2))
+                norm_sq = float(np.sum(vec**2))
+                realized_delta = 1.0 - mse / norm_sq
+                self.assertGreaterEqual(c2, 99.9)
+                self.assertGreater(c1, 0.0)
+                self.assertGreaterEqual(realized_delta, 0.99)
+
+        # Property check over randomized single-spike vectors
+        rng = np.random.default_rng(101)
+        for _ in range(50):
+            n = int(rng.integers(50, 3000))
+            base = rng.uniform(-0.02, 0.02, size=n).astype(np.float32)
+            idx = int(rng.integers(0, n))
+            base[idx] = float(rng.choice([-1.0, 1.0]) * rng.uniform(50.0, 200.0))
+            q_out, _, _ = dual_init_2bit_quantize_np(base)
+            realized_delta = 1.0 - float(np.sum((base - q_out) ** 2)) / float(np.sum(base**2))
+            self.assertGreaterEqual(realized_delta, 0.99)
+
+    def test_deterministic_topk_tie_breaking_oracle_property(self) -> None:
+        rng = np.random.default_rng(2026)
+        # Constant vector tie-breaker must strictly select lowest indices ascending
+        const = np.full(50, 3.5, dtype=np.float32)
+        np.testing.assert_array_equal(_deterministic_topk_desc_idx(const, 12), np.arange(12))
+
+        # Property oracle across 100 random tie-heavy nonnegative arrays
+        for _ in range(100):
+            d = int(rng.integers(10, 400))
+            k = int(rng.integers(1, d + 1))
+            # Quantized discrete levels guarantee heavy multi-way ties across Top-k cutoff
+            levels = np.array([0.0, 0.25, 0.5, 1.0, 2.0, 5.0], dtype=np.float32)
+            abs_v = rng.choice(levels, size=d)
+            oracle = np.lexsort((np.arange(d, dtype=np.int64), -abs_v))[:k]
+            got = _deterministic_topk_desc_idx(abs_v, k)
+            np.testing.assert_array_equal(got, oracle)
+
+    def test_runner_supports_topk2_capped_gr_05_and_stc_capped_gr_10(self) -> None:
+        bundle = _synthetic_bundle()
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = _run_cfg(rounds=2)
+            for method, expected_b in (("topk2_capped_gr_05", 2), ("stc_capped_gr_10", 1)):
+                s = run_fl_experiment(
+                    cfg=cfg,
+                    bundle=bundle,
+                    track="track_a",
+                    method=method,
+                    seed=13,
+                    run_dir=Path(tmp) / method,
+                    radio_speed="100kbps_tight",
+                    skip_test_eval=True,
+                )
+                self.assertEqual(s["method"], method)
+                rows = [
+                    json.loads(line)
+                    for line in (Path(tmp) / method / "client_metrics.jsonl")
+                    .read_text(encoding="utf-8")
+                    .splitlines()
+                    if line.strip()
+                ]
+                active_bits = {int(r["bit_width"]) for r in rows if r["valid_update"]}
+                self.assertEqual(active_bits, {expected_b})
 
 
 if __name__ == "__main__":

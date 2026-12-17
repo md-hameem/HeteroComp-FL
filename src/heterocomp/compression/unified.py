@@ -32,11 +32,33 @@ BAKEOFF_METHODS: tuple[str, ...] = (
     "sparse_02_8b_ef",
     "stc_golomb_ef",
     "stc_capped_gr",
+    "stc_capped_gr_10",
     "topk4_capped_gr",
     "topk2_capped_gr",
+    "topk2_capped_gr_05",
     "anycost_rate_map",
     "unified_rd_controller",
 )
+
+
+def _deterministic_topk_desc_idx(abs_vals: np.ndarray, k: int) -> np.ndarray:
+    """Select Top-k indices ordered deterministically by (|v| descending, index ascending)."""
+    d = int(abs_vals.size)
+    k_clamped = max(0, min(d, int(k)))
+    if k_clamped == 0:
+        return np.empty(0, dtype=np.int64)
+    if k_clamped >= d:
+        idx = np.arange(d, dtype=np.int64)
+        return idx[np.lexsort((idx, -abs_vals))]
+    tau = float(np.partition(abs_vals, -k_clamped)[-k_clamped])
+    gt_idx = np.flatnonzero(abs_vals > tau)
+    need_eq = k_clamped - int(gt_idx.size)
+    if need_eq > 0:
+        eq_idx = np.flatnonzero(abs_vals == tau)[:need_eq]
+        cand = np.concatenate((gt_idx, eq_idx))
+    else:
+        cand = gt_idx[:k_clamped]
+    return cand[np.lexsort((cand, -abs_vals[cand]))]
 
 
 def _mid_tread_quantize_np(vals: np.ndarray, bit_width: int, clip_percentile: float = 99.9) -> tuple[np.ndarray, float]:
@@ -101,7 +123,7 @@ def _quantize_sparse_subset(
         q_vals, mu = scaled_sign_1bit_quantize_np(vals)
         return q_vals, mu, None
     if bit_width == 2:
-        q_vals, c1, c2 = dual_init_2bit_quantize_np(vals, clip_percentile=clip_percentile)
+        q_vals, c1, c2 = dual_init_2bit_quantize_np(vals)
         return q_vals, c1, c2
     q_vals, clip_a = _mid_tread_quantize_np(vals, bit_width=bit_width, clip_percentile=clip_percentile)
     return q_vals, clip_a, None
@@ -281,9 +303,7 @@ class UnifiedRDController:
         # 2. Dense 2-bit Dual-Init arm
         w_d2 = dense_wire_bits(2, d, extra_scale_bits=32)
         if w_d2 <= total_bit_budget:
-            q_d2, c1_d2, c2_d2 = dual_init_2bit_quantize_np(
-                r_np, clip_percentile=self.clipping_percentile
-            )
+            q_d2, c1_d2, c2_d2 = dual_init_2bit_quantize_np(r_np)
             _consider_arm("dense_2b", d, 2, w_d2, 0.0, r_np, q_d2, c1_d2, c2_d2, None)
 
         # 3. Sparse arms across k/d in {0.02, 0.05, 0.10, 0.25} union {k_cap(b)} x b in {1, 2, 4, 8}
@@ -291,11 +311,7 @@ class UnifiedRDController:
         abs_r = np.abs(r_np)
         base_k_list = sorted({max(1, min(d, int(round(ratio * d)))) for ratio in self.sparse_ratios})
         k_max_sparse = base_k_list[-1]
-        if k_max_sparse < d:
-            part = np.argpartition(abs_r, -k_max_sparse)[-k_max_sparse:]
-            desc_idx = part[np.argsort(abs_r[part])[::-1]]
-        else:
-            desc_idx = np.argsort(abs_r)[::-1]
+        desc_idx = _deterministic_topk_desc_idx(abs_r, k_max_sparse)
         topk_ms = (time.perf_counter() - t_top0) * 1000.0
         desc_vals_sq = np.cumsum(r_np[desc_idx].astype(np.float64) ** 2)
 
@@ -509,7 +525,7 @@ def compress_bakeoff_compressor(
 
     if method == "dense_2bit_ef":
         w_bits = dense_wire_bits(2, d, extra_scale_bits=32)
-        q_full, c1, c2 = dual_init_2bit_quantize_np(r_np, clip_percentile=clipping_percentile)
+        q_full, c1, c2 = dual_init_2bit_quantize_np(r_np)
         return _finish_active(q_full, d, 2, w_bits, c1, "dense_2b", scale_b=c2)
 
     if method in ("sparse_02_8b_ef", "stc_golomb_ef"):
@@ -520,8 +536,7 @@ def compress_bakeoff_compressor(
         k_val = max(1, min(d, int(round(ratio * d))))
         t_top0 = time.perf_counter()
         abs_r = np.abs(r_np)
-        part = np.argpartition(abs_r, -k_val)[-k_val:] if k_val < d else np.arange(d, dtype=np.int64)
-        sorted_idx = np.sort(part)
+        sorted_idx = np.sort(_deterministic_topk_desc_idx(abs_r, k_val))
         topk_ms = (time.perf_counter() - t_top0) * 1000.0
         w_bits = actual_sparse_wire_bits(sorted_idx, b_val, d)
         q_sub, scale_a, scale_b = _quantize_sparse_subset(
@@ -542,13 +557,25 @@ def compress_bakeoff_compressor(
             topk_ms=topk_ms,
         )
 
-    if method in ("topk4_capped_gr", "topk2_capped_gr", "stc_capped_gr"):
+    if method in (
+        "topk4_capped_gr",
+        "topk2_capped_gr",
+        "topk2_capped_gr_05",
+        "stc_capped_gr",
+        "stc_capped_gr_10",
+    ):
         if method == "topk4_capped_gr":
             b_val = 4
             ratio = 0.25
         elif method == "topk2_capped_gr":
             b_val = 2
             ratio = 0.25
+        elif method == "topk2_capped_gr_05":
+            b_val = 2
+            ratio = 0.05
+        elif method == "stc_capped_gr_10":
+            b_val = 1
+            ratio = 0.10
         else:
             b_val = 1
             ratio = 0.05
@@ -560,11 +587,7 @@ def compress_bakeoff_compressor(
         k_target = max(1, min(d, int(ratio * d)))
         t_top0 = time.perf_counter()
         abs_r = np.abs(r_np)
-        if k_target < d:
-            part = np.argpartition(abs_r, -k_target)[-k_target:]
-            desc_idx = part[np.argsort(abs_r[part])[::-1]]
-        else:
-            desc_idx = np.argsort(abs_r)[::-1]
+        desc_idx = _deterministic_topk_desc_idx(abs_r, k_target)
         topk_ms = (time.perf_counter() - t_top0) * 1000.0
         best_k, w_bits = _max_feasible_k_golomb(
             desc_idx, d=d, bit_width=b_val, total_bit_budget=total_bit_budget, extra_scale_bits=extra_bits
@@ -640,8 +663,7 @@ def compress_bakeoff_compressor(
             return _finish_active(q_full, d, b_val, w_bits, scale_a, arm_name, scale_b=scale_b)
         t_top0 = time.perf_counter()
         abs_r = np.abs(r_np)
-        part = np.argpartition(abs_r, -k_val)[-k_val:]
-        sorted_idx = np.sort(part)
+        sorted_idx = np.sort(_deterministic_topk_desc_idx(abs_r, k_val))
         topk_ms = (time.perf_counter() - t_top0) * 1000.0
         w_bits = actual_sparse_wire_bits(sorted_idx, b_val, d, extra_scale_bits=extra_bits)
         q_sub, scale_a, scale_b = _quantize_sparse_subset(

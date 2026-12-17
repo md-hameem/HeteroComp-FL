@@ -25,9 +25,11 @@ class TestConfigAndContracts(unittest.TestCase):
         self.assertEqual(cfg["seeds"], [13, 29, 47, 71, 101])
         self.assertEqual(cfg["compression"]["bit_set"], [1, 2, 4])
         self.assertEqual(cfg["compression"]["unified"]["sparse_bits"], [1, 2, 4])
-        self.assertAlmostEqual(cfg["models"]["uci_har"]["flops_per_sample_mflops"], 17.632)
-        self.assertAlmostEqual(cfg["models"]["wisdm"]["flops_per_sample_mflops"], 7.245)
+        self.assertAlmostEqual(cfg["models"]["uci_har"]["flops_per_sample_mflops"], 0.079)
+        self.assertAlmostEqual(cfg["models"]["wisdm"]["flops_per_sample_mflops"], 0.575)
         self.assertAlmostEqual(cfg["models"]["edge_iiot"]["flops_per_sample_mflops"], 0.078)
+        self.assertAlmostEqual(cfg["compression"]["capped_ratios"]["stc_capped_gr_10"], 0.10)
+        self.assertAlmostEqual(cfg["compression"]["capped_ratios"]["topk2_capped_gr_05"], 0.05)
         self.assertEqual(cfg["compression"]["selection_mode"], "rate_distortion")
         self.assertAlmostEqual(cfg["compression"]["delta_min"], 0.05)
         self.assertAlmostEqual(cfg["compression"]["lambda_rd"], 2.5)
@@ -46,8 +48,8 @@ class TestConfigAndContracts(unittest.TestCase):
         self.assertEqual(cfg["seeds"], [13])
         self.assertEqual(cfg["compression"]["bit_set"], [1, 2, 4])
         self.assertEqual(cfg["compression"]["unified"]["sparse_bits"], [1, 2, 4])
-        self.assertAlmostEqual(cfg["models"]["uci_har"]["flops_per_sample_mflops"], 17.632)
-        self.assertAlmostEqual(cfg["models"]["wisdm"]["flops_per_sample_mflops"], 7.245)
+        self.assertAlmostEqual(cfg["models"]["uci_har"]["flops_per_sample_mflops"], 0.079)
+        self.assertAlmostEqual(cfg["models"]["wisdm"]["flops_per_sample_mflops"], 0.575)
         self.assertAlmostEqual(cfg["models"]["edge_iiot"]["flops_per_sample_mflops"], 0.078)
 
     def test_compression_menu_validator_edges(self) -> None:
@@ -78,26 +80,32 @@ class TestConfigAndContracts(unittest.TestCase):
                 validate_spec_v3(broken)
 
     def test_all_models_under_25k_params(self) -> None:
+        cfg = load_config(REPO_ROOT / "configs" / "base.yaml")
         shapes = {"uci_har": (2, 561), "wisdm": (2, 8, 200), "edge_iiot": (2, 46)}
         num_classes = {"uci_har": 6, "wisdm": 18, "edge_iiot": 15}
+        expected_params = {"uci_har": 19238, "wisdm": 10002, "edge_iiot": 15247}
         for ds in ("uci_har", "wisdm", "edge_iiot"):
             model = build_model(ds)
             self.assertLessEqual(count_parameters(model), 25000)
+            self.assertEqual(count_parameters(model), expected_params[ds])
             out = model(torch.randn(*shapes[ds]))
             self.assertEqual(tuple(out.shape), (2, num_classes[ds]))
+            # Every compact model fits Tier-1 ESP32-S3 (50 MFLOP/s, 0.5W, 480 samples/rd) inside 3.0 J
+            mflops = float(cfg["models"][ds]["flops_per_sample_mflops"])
+            energy_j = 0.5 * (480.0 * mflops / 50.0)
+            self.assertLessEqual(energy_j, 3.0, msg=f"{ds} Tier-1 round energy {energy_j:.3f}J > 3.0J")
             if ds == "wisdm":
-                self.assertEqual(model.classifier[0].in_features, 64 * 4 + 2 * 8)
-                self.assertEqual(count_parameters(model), 24534)
-            elif ds == "edge_iiot":
-                self.assertEqual(count_parameters(model), 15247)
-            if ds in ("uci_har", "wisdm"):
-                self.assertTrue(any(isinstance(m, nn.GroupNorm) for m in model.modules()))
-                # Zero-variance inputs must produce finite gradients (no sqrt(0) NaN)
-                zero_in = torch.zeros(*shapes[ds], requires_grad=True)
-                model(zero_in).sum().backward()
-                self.assertIsNotNone(zero_in.grad)
-                assert zero_in.grad is not None
-                self.assertTrue(torch.isfinite(zero_in.grad).all())
+                self.assertEqual(model.classifier[0].in_features, 96)
+                self.assertTrue(any(isinstance(m, nn.Conv1d) and m.groups > 1 for m in model.modules()))
+            else:
+                self.assertFalse(any(isinstance(m, nn.Conv1d) for m in model.modules()))
+            # Zero-variance inputs must produce finite gradients across all compact models
+            zero_in = torch.zeros(*shapes[ds], requires_grad=True)
+            model(zero_in).sum().backward()
+            self.assertIsNotNone(zero_in.grad)
+            assert zero_in.grad is not None
+            self.assertTrue(torch.isfinite(zero_in.grad).all())
+        self.assertEqual(count_parameters(build_model("uci_har", uci_har_hidden_dims=(40, 32))), 23990)
 
     def test_ablation_configs_extend_base_validly(self) -> None:
         abl_dir = REPO_ROOT / "configs" / "ablations"

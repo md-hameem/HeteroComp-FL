@@ -82,18 +82,19 @@ partitions:
     min_samples_per_class_per_client: 2
 
 # FLOPs convention (D3.1 / Decision 1): measured forward+backward FLOPs per sample,
-# batch 32, multiply-add counted as 2 FLOPs with torch.utils.flop_counter.FlopCounterMode.
+# batch 32, multiply-add counted as 2 FLOPs with torch.utils.flop_counter.FlopCounterMode
+# (DSCNN1D corrects PyTorch's grouped-conv convolution_backward bug; 3x fwd upper bound = 0.586).
 models:
   uci_har:
-    arch: cnn1d_two_block
+    arch: uci_har_mlp
     params_max: 25000
-    flops_per_sample_mflops: 17.632
+    flops_per_sample_mflops: 0.079
   wisdm:
-    arch: cnn1d_two_block
+    arch: dscnn1d
     params_max: 25000
-    flops_per_sample_mflops: 7.245
+    flops_per_sample_mflops: 0.575
   edge_iiot:
-    arch: mlp_61_128_64
+    arch: edge_iiot_mlp
     params_max: 25000
     flops_per_sample_mflops: 0.078
 
@@ -153,10 +154,12 @@ compression:
   unified:
     sparse_bits: [1, 2, 4]
     sparse_ratios: [0.02, 0.05, 0.10, 0.25]
-  # Target k/d of the budget-capped Golomb-Rice baselines (previous code constants).
+  # Target k/d of the budget-capped Golomb-Rice baselines.
   capped_ratios:
     stc_capped_gr: 0.05
+    stc_capped_gr_10: 0.10
     topk2_capped_gr: 0.25
+    topk2_capped_gr_05: 0.05
     topk4_capped_gr: 0.25
   index_encoding:
     mode: min_index_list_or_bitmask
