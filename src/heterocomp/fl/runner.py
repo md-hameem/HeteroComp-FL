@@ -76,6 +76,7 @@ def _true_channel_check(
     deadline_s: float,
     tier: HardwareTier,
     sim_comp_s: float,
+    enforce_energy_cap: bool = True,
 ) -> NoUpdateReason | None:
     """Physical check of one upload against the TRUE channel; None means it arrives in time.
 
@@ -85,7 +86,7 @@ def _true_channel_check(
     energy_j = tier.active_power_w * (sim_comp_s + wire_bits / rate_bps)
     if tx_s > deadline_s:
         return NoUpdateReason.DEADLINE_EXCEEDED
-    if energy_j > tier.max_energy_j:
+    if enforce_energy_cap and energy_j > tier.max_energy_j:
         return NoUpdateReason.ENERGY_EXCEEDED
     return None
 
@@ -223,6 +224,8 @@ def run_fl_experiment(
 
     fed_cfg = cfg["federated"]
     comp_cfg = cfg["compression"]
+    deadlines_cfg = cfg.get("deadlines", {}) or {}
+    enforce_energy_cap = bool(deadlines_cfg.get("enforce_energy_cap", False))
     rng_mode = str(fed_cfg.get("rng_streams", "split"))
     unified_cfg = comp_cfg.get("unified", {}) or {}
     unified_sparse_bits = tuple(int(b) for b in unified_cfg.get("sparse_bits", (1, 2, 4)))
@@ -291,6 +294,7 @@ def run_fl_experiment(
         "csi_error_sigma": resolved_csi_sigma,
         "csi_backoff_factor": resolved_backoff,
         "rng_streams": rng_mode,
+        "enforce_energy_cap": enforce_energy_cap,
     }
     fingerprints = {
         "protocol_sha256": protocol_sha256(cfg),
@@ -458,9 +462,13 @@ def run_fl_experiment(
                     rate_bps=rate_bps, access_delay_s=access_delay_s, deadline_s=deadline_s
                 )
                 # One gross wire-bit Budget ledger shared by every method branch.
-                est_budget = compute_client_budget(tier, est_channel, sim_comp_s)
+                est_budget = compute_client_budget(
+                    tier, est_channel, sim_comp_s, enforce_energy_cap=enforce_energy_cap
+                )
                 infeasible_reason = est_budget.infeasible_reason
-                true_budget = compute_client_budget(tier, true_channel, sim_comp_s)
+                true_budget = compute_client_budget(
+                    tier, true_channel, sim_comp_s, enforce_energy_cap=enforce_energy_cap
+                )
                 true_energy_binding = true_budget.energy_binding
 
                 client_loss_val = (
@@ -505,7 +513,13 @@ def run_fl_experiment(
                     send_flat = delta_flat
                 elif method in ("fedavg", "fedprox", "scaffold"):
                     miss_reason = _true_channel_check(
-                        wire_bits, rate_bps, access_delay_s, deadline_s, tier, sim_comp_s
+                        wire_bits,
+                        rate_bps,
+                        access_delay_s,
+                        deadline_s,
+                        tier,
+                        sim_comp_s,
+                        enforce_energy_cap=enforce_energy_cap,
                     )
                     if miss_reason is not None:
                         valid_update = False
@@ -570,7 +584,13 @@ def run_fl_experiment(
                     # Physical check against TRUE channel rate (captures CSI estimation errors F11).
                     miss_reason = (
                         _true_channel_check(
-                            wire_bits, rate_bps, access_delay_s, deadline_s, tier, sim_comp_s
+                            wire_bits,
+                            rate_bps,
+                            access_delay_s,
+                            deadline_s,
+                            tier,
+                            sim_comp_s,
+                            enforce_energy_cap=enforce_energy_cap,
                         )
                         if valid_update
                         else None
@@ -784,7 +804,13 @@ def run_fl_experiment(
                         miss_reason = budget_no_update_reason
                     else:
                         miss_reason = _true_channel_check(
-                            wire_bits, rate_bps, access_delay_s, deadline_s, tier, sim_comp_s
+                            wire_bits,
+                            rate_bps,
+                            access_delay_s,
+                            deadline_s,
+                            tier,
+                            sim_comp_s,
+                            enforce_energy_cap=enforce_energy_cap,
                         )
                     # Residual moves only AFTER the physical check: a missed upload must not
                     # remove q from the client's error-feedback memory (it never reached the server).
@@ -842,7 +868,7 @@ def run_fl_experiment(
                     accepted_fc_selected += fc_selected_params
                     if sparse_update:
                         sparse_accepted_updates += 1
-                        if conv_selected_params == 0:
+                        if conv_param_total > 0 and conv_selected_params == 0:
                             sparse_zero_conv_updates += 1
                 round_bytes += sim_bytes
 
@@ -996,6 +1022,7 @@ def run_fl_experiment(
         "energy_exceeded_rate": no_update_reasons[NoUpdateReason.ENERGY_EXCEEDED.value] / total_cnt,
         "no_update_reason_counts": dict(sorted(no_update_reasons.items())),
         "rng_streams": rng_mode,
+        "enforce_energy_cap": enforce_energy_cap,
         **fingerprints,
         "guard_trigger_rate": guard_triggers / total_cnt,
         "conv_param_fraction": conv_param_total / max(1, d_total),

@@ -18,9 +18,9 @@ Interactive browser deck: [`dec16_team_sync.html`](dec16_team_sync.html) *(note:
 | **4** | **Vaskar Biswas** | [`0009-0007-7881-5663`](https://orcid.org/0009-0007-7881-5663) | `vaskarstudy@gmail.com` | School of Computer Science and Technology |
 
 - **Primary Target:** *IEEE Internet of Things Journal (IEEE IoT-J)* — **Single-Blind**, **Traditional Subscription (\$0 APC)**, strict **$\le 8$ IEEEtran two-column pages** (**\$175/page** > 8 pages; backup: *Elsevier Ad Hoc Networks*).
-- **Reconciled Repo Baseline (`431c7b2`, PR #1 + PR #2):** **`42` passing `pytest` tests**, **`31` `mypy`-clean source files**, **`ruff` clean**, all `4` ORCIDs & BIT schools synced in `CITATION.cff` and [`paper/main.tex`](../../paper/main.tex).
+- **Verified Repo Baseline (`ha-pilot-v6-preflight`, post-PR #3):** **`73` passing `pytest` tests**, **`31` `mypy`-clean source files**, **`ruff` clean**, `flwr` removed (`framework: native-pytorch`), `deadlines.enforce_energy_cap: false`, measured fwd+bwd FLOPs (`17.632 / 7.245 / 0.078` MFLOPs/sample), `uplink_only` `bytes_to_target` (+ separate downlink logging), and all `4` ORCIDs & BIT schools synced.
 
-> **Speaker Notes:** Since yesterday's draft, we merged PR #1 (`c7c008c`, external independent audit + Dec 16 briefing) and PR #2 (`431c7b2`, measurement integrity fixes). All 42 tests, 31 mypy source files, and ruff checks pass on `main`. This deck reconciles every remaining audit point so today's meeting locks a clean, unified Step D3.1 plan.
+> **Speaker Notes:** Since PR #1 (`c7c008c`), PR #2 (`431c7b2`), and PR #3 (`D3.1` unification), we resolved pre-Pilot-v6 blockers (`enforce_energy_cap: false`, Windows `profile_sbc.py`) and aligned `F10` physical profiling on `ESP32-S3-DevKitC-1 N8R8` + `EdgeMLP` (`Edge-IIoTset`, partial 1-of-3 dataset scope). All 73 tests, 31 mypy source files, and ruff checks pass cleanly.
 
 ---
 
@@ -63,7 +63,7 @@ Interactive browser deck: [`dec16_team_sync.html`](dec16_team_sync.html) *(note:
 
 ![Hardened Architecture](fig_architecture_hardened.png)
 
-- **Three IoT Tiers (`60% / 30% / 10%`):** `ESP32-S3` (`0.5 W`, `1.5s`, simulated), `Pi Zero 2 W` (`1.2 W`, `2.0s`, real ARM profiling in Gate 2), `Jetson` (`8 W`, `2.0s`) over fading links. *(Scope note: `BAKEOFF_METHODS` uses lossless Golomb-Rice + `UnifiedRD`; unifying legacy `heterocomp` onto this single pipeline + single `Budget` object is Step **D3.1**.)*
+- **Three IoT Tiers (`60% / 30% / 10%`):** `ESP32-S3-DevKitC-1 N8R8` (`0.5 W`, `1.5s`; primary `F10` physical target on `EdgeMLP` / `Edge-IIoTset` only, partial 1-of-3 scope), `Pi Zero 2 W` (`1.2 W`, `2.0s`; simulated Tier 2, optional Python parity), `Jetson` (`8 W`, `2.0s`) over fading links. (`D3.1` unified controller + `Budget`; `deadlines.enforce_energy_cap: false`, measured fwd+bwd FLOPs `17.632 / 7.245 / 0.078`, `uplink_only` `bytes_to_target` + separate downlink log.)
 - **Exact Lossless Wire Codec:** $\text{index\_bits} = \min(\text{golomb\_rice\_bits}(\text{sorted\_idx}, d), d)$ with $m = 2^{\lfloor \log_2(0.69 d / k) \rfloor}$ + `448b` header (`+32b` Dual-Init centroids).
 - **Online Mixed-Precision RD Controller & Contractive EF:** Target menu **`{sp_1b, sp_2b, sp_4b}`** (config-wired via PR #2, zero-deadzone Dual-Init 2-bit **Prop. 1**, **`k_cap(b)`** fade fallback, runtime $\delta_{\min}=0.05$ check, `Fed-EF` unbiased active-set aggregation).
 
@@ -129,14 +129,14 @@ All `6` settings (`100kbps_tight`, `120r`, `seed=13`, Validation ONLY) with **`s
 ## Slide 8 — Sharpened Contribution & Literature Positioning
 
 ### Claims Tightened to What Evidence Actually Supports
-- **Claim Scope (Post-Audit):** Client-local online mixed-precision compression (`{1b, 2b, 4b}` + Golomb-Rice/bitmask) under hard wireless deadlines (`F11` Gaussian CSI backoff + runtime $\delta_{\min}=0.05$ check), **Proposition 1** (Dual-Init 2-bit calibration/contraction), **`Fed-EF`** citation for partial participation, and physical **Pi Zero 2 W** verification (`F10`).
+- **Claim Scope (Post-Audit):** Client-local online mixed-precision compression (`{1b, 2b, 4b}` + Golomb-Rice/bitmask) under hard wireless deadlines (`F11` Gaussian CSI backoff + runtime $\delta_{\min}=0.05$ check, `enforce_energy_cap: false`, `uplink_only` `bytes_to_target` + separate downlink logging, native PyTorch without `flwr`), **Proposition 1** (Dual-Init 2-bit calibration/contraction), **`Fed-EF`** citation for partial participation, and primary physical **`ESP32-S3-DevKitC-1 N8R8` (`EdgeMLP` on `Edge-IIoTset` only, partial 1-of-3 scope)** verification (`F10`; optional Pi Zero 2 W parity).
 - **Metrics Integrity (PR #2):** Report full **accuracy-vs-cumulative-bytes Pareto curves** (with 5-seed 95% CIs / bootstrap), `bytes_to_target` at frozen $\tau$, plus `target_streak_stats()` (`best_ema`, `longest_streak`)—never claiming "beats all baselines unconditionally."
 
 | Baseline | Online Sparsity + Bit-Width | Wire Parity | Contractive EF / Robustness | Differentiation vs. `HeteroComp-FL` |
 | :--- | :---: | :---: | :---: | :--- |
 | **`STC`** (*IEEE TNNLS* 2020) | Static `1b` (`{-μ,0,+μ}`) | Golomb-Rice | No $\delta_{\min}$ claim | Fails `WISDM-B` (`0.4992`); `HeteroComp` adds `2b/4b` adaptation |
 | **`AnycostFL`** (*INFOCOM* 2023) | Offline rate map | No | Heuristic (`5%–8%` drops) | Tail-aware distortion + runtime $\delta_{\min}$ + `fed_ef` framing |
-| **`SQFL` / `JointSQ`** (2024) | Joint $(k,b)$ | Idealized | Channel-allocation dep. | Lossless Golomb/bitmask + Dual-Init 2b + Pi Zero 2 W HW |
+| **`SQFL` / `JointSQ`** (2024) | Joint $(k,b)$ | Idealized | Channel-allocation dep. | Lossless Golomb/bitmask + Dual-Init 2b + `ESP32-S3` `Edge-IIoTset` HW |
 | **`FL-CATE`** (*IEEE IoT-J* 2025) | FP32 Top-$B$ only | Packet FP32 | Yes | Collapses to `k/d=0.01`; quantized `{1b,2b,4b}` stays feasible |
 | **`adaMC` / `GRACE-FL` / `EFSkip`** (2025) | FP32 / skip / single | No | Aux nets / skip | Zero +2 MB aux-net MCU RAM; intra-round deadline adaptation |
 | **`FedSparQ`** (*IEEE FLTA* 2025) | EMA Top-$k$ + FP16 | FP16 | Yes (`50%+` misses) | `8×–16×` denser bit-widths under tight fading uplinks |
@@ -152,9 +152,9 @@ All `6` settings (`100kbps_tight`, `120r`, `seed=13`, Validation ONLY) with **`s
 
 *(See also PR #1's detailed gate timeline in [`audit_brief/fig_d3_to_journal_roadmap.svg`](audit_brief/fig_d3_to_journal_roadmap.svg).)*
 
-1. **D3.1 Unification & Pilot v6 Kill Gate:** Single `CompressionPipeline` + single `Budget` object, `UnifiedRD` promoted to `heterocomp`, drop unused `flwr` claims, lock `sparse_bits: [1, 2, 4]`, run `200r` Gaussian `F11` CSI check ($\sigma \in \{10\%, 20\%\}$). **Conditional D3.2:** Trigger per-tensor Top-$k$ *only* if `UCI-HAR Track B` still shows conv-layer starvation.
+1. **D3.1 Unification & Pilot v6 Kill Gate (Code Ready on Preflight):** Unified `CompressionPipeline` + single `Budget`, `UnifiedRD` promoted to `heterocomp`, `flwr` removed (`native-pytorch`), `deadlines.enforce_energy_cap: false` (FLOPs `17.632 / 7.245 / 0.078`, `uplink_only` `bytes_to_target` + separate downlink log), `sparse_bits: [1, 2, 4]`, `200r` + Gaussian `F11` CSI. **Conditional D3.2:** Trigger per-tensor Top-$k$ *only* if `UCI-HAR Track B` still shows conv-layer starvation.
 2. **5-Seed Evidence Campaign (`{13, 29, 47, 71, 101}`):** `UCI-HAR`, `WISDM-W`, leak-free `Edge-IIoTset` across Track A + Track B ($\alpha \in \{0.1, 0.5\}$), **`rc-non-iid` swap control**, `4` core ablations (`lambda_rd=0`, no Dual-Init 2b, no `sp_1b`, no staleness decay) + dropout stress (`10%`, `30%`), full Pareto curves + 95% CIs (`protocol_sha256` & `runs/` JSONLs deposited).
-3. **Physical Pi Zero 2 W Profiling (`F10`) & 8-Page Manuscript:** Benchmark unified `heterocomp` controller + training latency (ms) and peak RSS (MB) on real **Raspberry Pi Zero 2 W**, finalize Proposition 1 + `Fed-EF` section, submit **$\le 8$ pages** to *IEEE IoT-J* (**Traditional `$0` APC**; `$175`/page > 8 pp).
+3. **Physical `ESP32-S3` Profiling (`F10`) & 8-Page Manuscript:** Primary target **1× `ESP32-S3-DevKitC-1 N8R8`** profiling `UnifiedRDController` + **`EdgeMLP` on `Edge-IIoTset` only** *(explicitly partial 1-of-3 dataset scope)*; borrowed Pi Zero 2 W optional for separately labeled Python parity only. Finalize Proposition 1 + `Fed-EF` section, submit **$\le 8$ pages** to *IEEE IoT-J* (**Traditional `$0` APC**; `$175`/page > 8 pp).
 
 > **Speaker Notes:** Highlight how clean the D3.1 -> Conditional D3.2 -> Pilot v6 -> 5-Seed -> Pi Zero 2 W -> 8-page IoT-J submission pipeline is, and point out `audit_brief/fig_d3_to_journal_roadmap.svg` for the date-by-date schedule.
 
@@ -164,7 +164,7 @@ All `6` settings (`100kbps_tight`, `120r`, `seed=13`, Validation ONLY) with **`s
 
 | Author | Track & Modules Owned | Dec 16 → Submission Deliverables |
 | :--- | :--- | :--- |
-| **Mohammad Hamim** (`@md-hameem`) | **Track 1 — Systems & Edge HW** (`systems/`, `fl/`, Kaggle T4 x2, Pi Zero 2 W) | Run D3.1 unification (`Budget` + `runner.py`), drop unused `flwr` claims, run Pilot v6 + 5-seed Kaggle sweeps, real Pi Zero 2 W profiling (`F10`) |
+| **Mohammad Hamim** (`@md-hameem`) | **Track 1 — Systems & Edge HW** (`systems/`, `fl/`, Kaggle T4 x2, ESP32-S3) | Preflight + Pilot v6 + 5-seed Kaggle sweeps, primary `F10` **1× `ESP32-S3-DevKitC-1 N8R8`** (`EdgeMLP` / `Edge-IIoTset`, partial 1-of-3 scope) + optional Pi Zero 2 W parity |
 | **Nurul Hakim Asif** (`@Aatist`) | **Track 4 — IEEE IoT-J Manuscript** (`paper/main.tex`, figures, `references.bib`) | Draft 8-page two-column IEEEtran manuscript, vector Pareto figs/tables, audit 28–30 BibTeX entries, prepare Traditional `$0` APC & PSPB AI disclosure |
 | **Bishal Poudel** (`@theanxiuser`) | **Track 2 — Compression & Theory** (`compression/`, `baselines/`) | Execute D3.1 single `CompressionPipeline` (`{1b,2b,4b}`), conditional D3.2 per-tensor gate, STC / Gaussian CSI parity, Proposition 1 + `Fed-EF` section |
 | **Vaskar Biswas** (`@Vaskar71`) | **Track 3 — Data & Evaluation** (`data/`, `models/`, `eval/`) | Deposit `runs/` + 5-seed bootstrap CIs / Pareto curves, verify `target_streak_stats()`, `rc-non-iid` swap control, and ablation plots |
@@ -174,7 +174,7 @@ All `6` settings (`100kbps_tight`, `120r`, `seed=13`, Validation ONLY) with **`s
 2. **Menu, Horizon & CSI Protocol:** Lock `sparse_bits: [1, 2, 4]` + `200r` pre-registered horizon (re-anchor $\tau$) + Gaussian/log-normal `F11` CSI ($\sigma \in \{10\%, 20\%\}$); trigger D3.2 per-tensor *only* if `UCI-HAR-B` conv starvation persists.
 3. **Evaluation Metrics Policy:** Primary = Pareto accuracy vs. cumulative wire bytes (95% CIs); include `stc_capped_gr` (`1b` scaled-sign Top-$k$) alongside `topk2` and `target_streak_stats()`.
 4. **Config Lock & Artifacts:** Freeze `protocol_sha256` (`repro.py` landed in PR #2) and commit/archive full `summary.json` + JSONL logs before running Test sweeps.
-5. **Confirm Author Order (`Hamim -> Asif -> Poudel -> Biswas`) & Assign Physical Pi Zero 2 W Profiling Owner.**
+5. **Lock `F10` Physical Scope (`ESP32-S3-DevKitC-1 N8R8` + `EdgeMLP` on `Edge-IIoTset` only, optional Pi Zero 2 W parity), Author Order (`Hamim -> Asif -> Poudel -> Biswas`) & Owner.**
 
 ---
 

@@ -171,3 +171,20 @@ Executed via [`notebooks/archive/bakeoff_v2_executed.ipynb`](../notebooks/archiv
    - **Dynamic Multi-Bit Allocation (`lam10`):** `6.5%–40.8% sp_1b`, `9.3%–70.0% sp_2b`, `6.2%–26.8% sp_4b`, `2.4%–81.2% sp_8b`, with `min_realized_delta` `0.0638–0.2094` (strictly `>= 0.05` on `6/6`).
 4. **Two Focused Post-Dec-16 Fixes Remaining:**
    - **`UCI-HAR Track B` `sp_8b` Layer-Starvation Trap:** `unified_rd_v2` selected `sp_8b` on `81.2%–95.7%` of client-rounds (`0.3480–0.4373` Val EMA vs. `0.5325` `topk2_capped_gr`). Dropping `sp_8b` from the online menu to **`{sp_1b, sp_2b, sp_4b}`** (plus `200`-round horizon for `±15%` CSI + `0.85` backoff where `lam10` finished at `0.8922` at `120r`, and pre-registered config hash per `F6`) directly targets this single flaw.
+
+
+---
+
+## Phase 14: Stage 1A/1B Compact-Model Calibration & Locking `Pilot v6` (`lambda_rd = 32.0`, `144` Jobs)
+
+- **Compact 3-of-3 ESP32-S3-Feasible Models:**
+  - `UCI-HAR`: `UCIHarMLP(561 -> 32 -> 32 -> 6)` (`19,238` params, `0.079` MFLOP/sample fwd+bwd, `lr = 0.02`, `0` conv params).
+  - `WISDM-W`: `DSCNN1D + GroupNorm + InputStats` (`11,218` params, `0.581` MFLOP/sample fwd+bwd, `lr = 0.02`, `2,624` conv params).
+  - `Edge-IIoTset`: `EdgeIIoTMLP(46 -> 128 -> 64 -> 15)` (`15,247` params, `0.078` MFLOP/sample fwd+bwd, `lr = 0.05`, `0` conv params).
+  - All 3 models bring Tier-1 `ESP32-S3` round energy under `3.0 J` (`0.37–2.79 J` compute) while preserving Proposition 1 exact spike quantization (`clip_percentile` removed from `dual_init_2bit_quantize_np`) and deterministic Top-$k$ tie-breaking.
+- **Stage 1B Validation Precheck (`seed = 13`, `200` rounds, `100kbps_tight`, `sigma = 0.20, beta = 0.85`, [`experiments/PRECHECK_STAGE1B_REPORT.md`](../experiments/PRECHECK_STAGE1B_REPORT.md)):**
+  - Verified `residual_staleness_decay = 0.9` and canonical unit-weighted **`lambda_rd = 32.0`** ($\lambda_{\text{bpp}} = 1.0$ bit/param on $R_i / d$).
+  - Frozen `fedavg_ref` Validation targets: `uci_har` Track A `0.9490` / Track B `0.9190`; `wisdm` Track A `0.5660` / Track B `0.4460`; `edge_iiot` Track A `0.3967` / Track B `0.3550`.
+  - Under CSI noise (`sigma = 0.20, beta = 0.85`), `heterocomp_lam32` reached `tau` on `5/6` regimes, achieved `5/6` common-budget wins vs `stc_capped_gr` (`5%` 1b) and `5/6` vs `topk2_capped_gr_05` (`5%` 2b), stayed competitive with `stc_capped_gr_02` (`2%` 1b) with lower `b2t` on `uci_har` (`161.3 vs 200.1 KB` Track A, `749.1 vs 1095.3 KB` Track B), and maintained genuine multi-bit Track B switching (`13.2%` `uci_har`, `23.9%` `wisdm`, `41.5%` `edge_iiot` non-`sp_1b` active arms) with `0.0%` `DSCNN1D` conv starvation (`conv_selection_ratio = 0.601` observed precheck).
+- **Locked `configs/pilot_v6.yaml` & `scripts/run_pilot_v6.py`:**
+  - Locked `lambda_rd: 32.0`, `methods: [heterocomp, stc_capped_gr, stc_capped_gr_02, topk2_capped_gr_05]` (`144` pre-registered jobs), and `d3_2_gate.dataset: wisdm` (conv-bearing `DSCNN1D`), with `deadline_exceeded_pct`, `contraction_infeasible_pct`, `Arm Share`, and secondary matched-byte comparisons reported in `pilot_v6_report.md`.

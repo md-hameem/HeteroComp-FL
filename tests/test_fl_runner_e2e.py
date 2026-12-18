@@ -241,6 +241,9 @@ class TestFLRunnerAndLoadersE2E(unittest.TestCase):
                                 deadline_s=float(row["deadline_s"]),
                             ),
                             comp_time_s=float(row["sim_comp_time_s"]),
+                            enforce_energy_cap=bool(
+                                cfg.get("deadlines", {}).get("enforce_energy_cap", False)
+                            ),
                         )
                         if method in ("topk4_capped", "topk4_ef"):
                             sent_bits = total_wire_bits(int(row["k"]), 4, d_total)

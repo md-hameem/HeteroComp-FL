@@ -3,21 +3,21 @@
 This document summarizes the experimental guarantees enforced by `HeteroComp-FL` (Spec v3.0+ Hardened) in alignment with IEEE artifact evaluation and open-science standards.
 
 ## 1. Software & Determinism
-- **Pinned FL Framework:** `flwr==1.45.0`
+- **FL Simulation Framework:** Native PyTorch (`framework: native-pytorch`; `flwr` removed)
 - **Tensor Precision:** `torch.float32` (`project.deterministic: true`)
 - **Fixed Seeds:** `[13, 29, 47, 71, 101]` across all main comparisons (`seed=13` for Validation-only bake-offs)
-- **Config Validation & Pre-Registered Freeze (`F6`):** `src/heterocomp/config.py` validates `spec_version == "v3.0"`, $\le 25,000$ model parameters (`22,302` UCI-HAR / `24,534` WISDM-W / `15,247` Edge-IIoTset), `tier_mixture` sum $= 1.0$, `delta_min` $\in (0, 1)$, and separate `sim_*` / `host_*` logging (verified by **`29 passed`** in `pytest -q`). All compression hyperparameters (`lambda_rd`, menu `{sp_1b, sp_2b, sp_4b}`, `csi_backoff_factor=0.85`) are frozen via **Validation-only SHA-256 config hash** (`F6`) before any Test-split sweep runs.
+- **Config Validation & Pre-Registered Freeze (`F6`):** `src/heterocomp/config.py` validates `spec_version == "v3.0"`, $\le 25,000$ model parameters (`22,302` UCI-HAR / `24,534` WISDM-W / `15,247` Edge-IIoTset, measured fwd+bwd FLOPs `17.632 / 7.245 / 0.078` MFLOPs/sample), `tier_mixture` sum $= 1.0$, `delta_min` $\in (0, 1)$, boolean `deadlines.enforce_energy_cap`, and separate `sim_*` / `host_*` logging (verified by **`73 passed`** in `pytest -q`). All compression hyperparameters (`lambda_rd`, menu `{sp_1b, sp_2b, sp_4b}`, `csi_backoff_factor=0.85`) are frozen via **Validation-only SHA-256 config hash** (`F6`) before any Test-split sweep runs.
 
 ## 2. Telemetry Separation (`sim_*` vs. `host_*`)
-Simulated IoT hardware/network costs and host Flower runtime overheads are never conflated:
-- **Simulated IoT Metrics (`sim_*`):** `sim_comp_time_s`, `sim_tx_time_s`, `sim_energy_j`, `sim_tx_bytes`, `sim_deadline_miss`
+Simulated IoT hardware/network costs and host PyTorch runtime overheads are never conflated:
+- **Simulated IoT Metrics (`sim_*`):** `sim_comp_time_s`, `sim_tx_time_s`, `sim_energy_j`, `sim_tx_bytes`, `sim_deadline_miss` (with `total_sim_downlink_bytes` logged separately and `bytes_to_target` strictly `uplink_only`)
 - **Host Execution Metrics (`host_*`):** `host_controller_time_ms`, `host_topk_time_ms`, `host_round_wall_clock_s`
-- **Measured TX Energy Outcome (`F3`):** Because `bakeoff_v1` confirmed **`Energy-Bind % = 0.0%`** across all `60` runs (`0.5 W * 1.5s << 3.0 J`), `HeteroComp-FL` enforces **deadline-constrained uplink bit budgets** and reports `sim_energy_j` strictly as a **measured secondary outcome**.
+- **Measured TX+Compute Energy Outcome (`F3` & `enforce_energy_cap: false`):** Because `deadlines.t_max_definition == "uplink_after_local_compute"` and measured-FLOP CNN compute exceeds `3.0 J` (`84.6 J` UCI-HAR / `34.8 J` WISDM-W), `configs/base.yaml` sets `deadlines.enforce_energy_cap: false` so `HeteroComp-FL` enforces **deadline-constrained uplink bit budgets** and continues to report full compute + TX `sim_energy_j` strictly as a **measured secondary outcome** (`enforce_energy_cap: true` remains available for opt-in energy ablations).
 
 ## 3. Hardware Tiers, CSI Backoff & Wire Codec
 All clients train identical $\le 25\text{k}$-parameter models (`local_steps_S = 15`, `batch_size = 32`) across a fixed mixture:
-- **60% Tier 1 (ESP32-S3, 8 MB PSRAM):** 50 MFLOP/s, 0.5 W active power, `T_max = 1.5s` (`100kbps_tight`) / `0.8s` (`500kbps_tight`), `515.12 KB` SRAM peak excl. activations (Tier 1 compute/energy are **simulated** unless timed directly in C on-chip).
-- **30% Tier 2 (Raspberry Pi Zero 2 W, 512 MB RAM):** 1.5 GFLOP/s, 1.2 W active power, `T_max = 2.0s` / `1.0s`; **real end-to-end training + Golomb-Rice/Dual-Init 2-bit compression** profiled directly on physical hardware (`F10`).
+- **60% Tier 1 (ESP32-S3-DevKitC-1 N8R8, 8 MB PSRAM):** 50 MFLOP/s, 0.5 W active power, `T_max = 1.5s` (`100kbps_tight`) / `0.8s` (`500kbps_tight`), `515.12 KB` SRAM peak excl. activations. Primary physical `F10` target profiles `UnifiedRDController` + **`EdgeMLP` on `Edge-IIoTset` only** (*explicitly partial 1-of-3 dataset scope*); CNN compute/energy remain simulated.
+- **30% Tier 2 (Raspberry Pi Zero 2 W, 512 MB RAM):** 1.5 GFLOP/s, 1.2 W active power, `T_max = 2.0s` / `1.0s`; simulated in FL sweeps, with borrowed hardware **optional** for separately labeled Python parity (`scripts/profile_sbc.py`) only.
 - **10% Tier 3 (Jetson-Class Gateway, 8 GB RAM):** 10 GFLOP/s, 8.0 W active power, `T_max = 2.0s` / `1.0s`.
 
 Radio links model log-normal shadowing + Rayleigh/Rician fading updated every 100 ms across NB-IoT, LTE-M, and Wi-Fi HaLow. Under imperfect CSI (`±15%` rate estimation noise, `F11`), `csi_backoff_factor = 0.85` preserves `0.00%` deadline misses. Every sparse method uses the identical lossless **Golomb-Rice delta-index + bitmask** wire codec (`min(golomb_bits(sorted_idx, d), d) + k*b + header + scale/centroid bits`, optimal $m = 2^{\lfloor \log_2(0.69 \cdot d / k) \rfloor}$, `+32` centroid bits for Dual-Init 2-bit).
@@ -27,12 +27,12 @@ Radio links model log-normal shadowing + Rayleigh/Rician fading updated every 10
 - **Contraction Telemetry:** Client logs (`client_metrics.jsonl`) record `(k_i, b_i)`, `reason_code`, `min_realized_delta` (runtime check enforcing $\delta_{\min} = 0.05$ with no active residual norm cap), and `alpha_guard` when triggered.
 - **Right-Censoring:** Seeds failing to reach $\tau_{d,\alpha}$ within max rounds are **never** dropped or extrapolated; they report `bytes_to_target` censored-LB Median [IQR].
 
-## 5. Physical Edge SBC Verification (`F10`)
-Controller + Top-$k$ + Golomb-Rice / Dual-Init 2-bit compression latency (ms) and peak RSS are benchmarked on Raspberry Pi Zero 2 W via:
+## 5. Physical Edge Verification (`F10`)
+Per Decision #2 ([`docs/network_arch/NOTE.md`](network_arch/NOTE.md)), the primary physical `F10` target is **1× `ESP32-S3-DevKitC-1 N8R8`** profiling `UnifiedRDController` + **`EdgeMLP` on `Edge-IIoTset` only** (*explicitly partial 1-of-3 dataset scope*). A borrowed Raspberry Pi Zero 2 W is optional for separately labeled Python parity via:
 ```bash
-python scripts/profile_sbc.py --dim 24534 --b-max 40000 --iters 50
+python scripts/profile_sbc.py --dim 15247 --b-max 40000 --iters 50
 ```
-Host single-process verification measured `0.380 ms` on a trained `CNN1DTwoBlock` gradient (`0.548 ms` `b-max 40000` / `0.723 ms` `b-max 800000` Gaussian worst case); real Raspberry Pi Zero 2 W training + compression measurements (`F10`) run in Gate 2 before manuscript freeze.
+Host single-process verification measured `0.380 ms` on a trained `CNN1DTwoBlock` gradient (`0.548 ms` `b-max 40000` / `0.723 ms` `b-max 800000` Gaussian worst case); real `ESP32-S3` `Edge-IIoTset` measurements (`F10`) run in Gate 2 before manuscript freeze.
 
 ## 6. Baseline Parity & Falsification Audit (`G001`)
 Per [`docs/LITERATURE_EVIDENCE_REVIEW.md`](LITERATURE_EVIDENCE_REVIEW.md) (including Section 7 External Audit Addendum):

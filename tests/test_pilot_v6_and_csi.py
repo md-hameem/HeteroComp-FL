@@ -5,10 +5,12 @@ from __future__ import annotations
 import copy
 import json
 import math
+import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 
@@ -40,6 +42,7 @@ from run_pilot_v6 import (  # noqa: E402
     render_pilot_v6_markdown,
     validate_pilot_v6_config,
 )
+from run_precheck import build_precheck_jobs, generate_precheck_report, run_precheck_jobs  # noqa: E402
 
 
 def _edge_bundle() -> DatasetBundle:
@@ -291,9 +294,33 @@ class TestRunnerCsiAndConvMetrics(unittest.TestCase):
         self.assertEqual(s["deadline_exceeded_rate"], 0.0)
 
     def test_conv_layer_selection_metrics_logged(self) -> None:
+        rng = np.random.default_rng(19)
+        wisdm_bundle = DatasetBundle(
+            name="wisdm",
+            train_clients_x=[rng.normal(size=(16, 8, 200)).astype(np.float32) for _ in range(10)],
+            train_clients_y=[rng.integers(0, 18, size=(16,), dtype=np.int64) for _ in range(10)],
+            val_x=rng.normal(size=(24, 8, 200)).astype(np.float32),
+            val_y=rng.integers(0, 18, size=(24,), dtype=np.int64),
+            test_x=rng.normal(size=(10, 8, 200)).astype(np.float32),
+            test_y=rng.integers(0, 18, size=(10,), dtype=np.int64),
+            num_classes=18,
+            metric_name="accuracy",
+        )
         with tempfile.TemporaryDirectory() as tmp:
             cfg = _runner_cfg(rounds=1)
-            s = run_fl_experiment(
+            s_wisdm = run_fl_experiment(
+                cfg=cfg,
+                bundle=wisdm_bundle,
+                track="track_a",
+                method="heterocomp",
+                seed=13,
+                run_dir=Path(tmp) / "wisdm",
+                radio_speed="100kbps_tight",
+                lambda_rd=2.5,
+                skip_test_eval=True,
+            )
+            rows = [json.loads(line) for line in (Path(tmp) / "wisdm" / "client_metrics.jsonl").open()]
+            s_uci = run_fl_experiment(
                 cfg=cfg,
                 bundle=_uci_bundle(),
                 track="track_a",
@@ -304,18 +331,19 @@ class TestRunnerCsiAndConvMetrics(unittest.TestCase):
                 lambda_rd=2.5,
                 skip_test_eval=True,
             )
-            rows = [json.loads(line) for line in (Path(tmp) / "uci" / "client_metrics.jsonl").open()]
-        self.assertAlmostEqual(s["conv_param_fraction"], 10400 / 22302, places=6)
-        self.assertIn("conv_selected_fraction", s)
-        self.assertIn("sparse_accepted_updates", s)
-        self.assertIn("sparse_zero_conv_update_rate", s)
+        self.assertAlmostEqual(s_wisdm["conv_param_fraction"], 2624 / 11218, places=6)
+        self.assertIn("conv_selected_fraction", s_wisdm)
+        self.assertIn("sparse_accepted_updates", s_wisdm)
+        self.assertIn("sparse_zero_conv_update_rate", s_wisdm)
         self.assertTrue(all("conv_selected_params" in r for r in rows))
-        if s["conv_selected_fraction"] is not None:
+        if s_wisdm["conv_selected_fraction"] is not None:
             self.assertAlmostEqual(
-                s["conv_selection_ratio"],
-                s["conv_selected_fraction"] / s["conv_param_fraction"],
+                s_wisdm["conv_selection_ratio"],
+                s_wisdm["conv_selected_fraction"] / s_wisdm["conv_param_fraction"],
                 places=9,
             )
+        self.assertEqual(s_uci["conv_param_fraction"], 0.0)
+        self.assertEqual(s_uci["sparse_zero_conv_update_rate"], 0.0)
 
 
 def _write_json(path: Path, data: object) -> None:
@@ -334,13 +362,19 @@ class TestPilotV6Preregistration(unittest.TestCase):
         validate_pilot_v6_config(cfg)
         self.assertEqual(cfg["seeds"], [13])
         self.assertEqual(cfg["federated"]["server_rounds"], 200)
+        self.assertAlmostEqual(float(cfg["pilot_v6"]["lambda_rd"]), 32.0)
+        self.assertEqual(cfg["pilot_v6"]["d3_2_gate"]["dataset"], "wisdm")
+        self.assertEqual(
+            cfg["pilot_v6"]["methods"],
+            ["heterocomp", "stc_capped_gr", "stc_capped_gr_02", "topk2_capped_gr_05"],
+        )
         grid = pilot_v6_csi_grid(cfg)
         self.assertEqual(
             grid,
             [(0.10, 1.0), (0.10, 0.90), (0.10, 0.85), (0.20, 1.0), (0.20, 0.90), (0.20, 0.85)],
         )
         jobs = build_pilot_v6_jobs(cfg)
-        self.assertEqual(len(jobs), 6 * 3 * 2 * 3)
+        self.assertEqual(len(jobs), 6 * 3 * 2 * 4)
         self.assertEqual(len({j.run_dir("/runs") for j in jobs}), len(jobs))
         self.assertTrue(all(j.seed == 13 and j.radio_speed == "100kbps_tight" for j in jobs))
         self.assertEqual(
@@ -370,22 +404,51 @@ class TestPilotV6Preregistration(unittest.TestCase):
         _, edge_tau = compute_target_from_ref(rows, "edge_iiot")
         self.assertAlmostEqual(edge_tau, 0.5900)
 
-        cfg = load_config(ROOT_DIR / "configs" / "pilot_v6.yaml")
         with tempfile.TemporaryDirectory() as tmp:
-            cfg["paths"]["data_root"] = str(Path(tmp) / "data")
-            cfg["paths"]["run_root"] = str(Path(tmp) / "runs")
-            payload = compute_target_anchors(cfg, skip_missing_datasets=True)
-            self.assertFalse(payload["complete"])
-            self.assertEqual(set(payload["missing_datasets"]), {"uci_har", "wisdm", "edge_iiot"})
-            self.assertFalse((Path(cfg["paths"]["run_root"]) / "pilot_v6_targets.json").exists())
-            with self.assertRaises(FileNotFoundError):
-                compute_target_anchors(cfg, skip_missing_datasets=False)
+            temp_data = str(Path(tmp) / "data")
+            temp_runs = str(Path(tmp) / "runs")
+            with patch.dict(
+                os.environ,
+                {
+                    "HETEROCOMP_DATA_ROOT": temp_data,
+                    "HETEROCOMP_RUN_ROOT": temp_runs,
+                    "HETEROCOMP_SPLIT_ROOT": str(Path(tmp) / "splits"),
+                },
+            ):
+                cfg = load_config(ROOT_DIR / "configs" / "pilot_v6.yaml")
+                self.assertEqual(cfg["paths"]["data_root"], temp_data)
+                self.assertEqual(cfg["paths"]["run_root"], temp_runs)
 
-            with self.assertRaises(FileNotFoundError):
-                load_frozen_anchors(cfg, Path(cfg["paths"]["run_root"]) / "pilot_v6_targets.json")
-            report = build_pilot_v6_report(cfg, run_root=Path(tmp) / "runs")
-            self.assertEqual(report["status"], "blocked_missing_anchors")
-            self.assertTrue(report["empirical_gate_blocked"])
+                # Explicit temp data_root must never fall back to global /kaggle paths even if they exist.
+                from heterocomp.data.loaders import resolve_dataset_dir
+
+                orig_exists = Path.exists
+
+                def _fake_exists(p: Path) -> bool:
+                    if str(p).replace("\\", "/").startswith("/kaggle/"):
+                        return True
+                    return orig_exists(p)
+
+                with patch.object(Path, "exists", _fake_exists):
+                    self.assertEqual(
+                        resolve_dataset_dir(temp_data, "uci_har"),
+                        Path(temp_data) / "uci_har",
+                    )
+
+                payload = compute_target_anchors(cfg, skip_missing_datasets=True)
+                self.assertFalse(payload["complete"])
+                self.assertEqual(set(payload["missing_datasets"]), {"uci_har", "wisdm", "edge_iiot"})
+                self.assertFalse((Path(cfg["paths"]["run_root"]) / "pilot_v6_targets.json").exists())
+                with self.assertRaises(FileNotFoundError):
+                    compute_target_anchors(cfg, skip_missing_datasets=False)
+
+                with self.assertRaises(FileNotFoundError):
+                    load_frozen_anchors(
+                        cfg, Path(cfg["paths"]["run_root"]) / "pilot_v6_targets.json"
+                    )
+                report = build_pilot_v6_report(cfg, run_root=Path(tmp) / "runs")
+                self.assertEqual(report["status"], "blocked_missing_anchors")
+                self.assertTrue(report["empirical_gate_blocked"])
 
     def test_report_schema_gate_decisions_and_missing_artifacts(self) -> None:
         cfg = load_config(ROOT_DIR / "configs" / "pilot_v6.yaml")
@@ -454,20 +517,24 @@ class TestPilotV6Preregistration(unittest.TestCase):
                         "seed": job.seed,
                         "final_val_score": ema,
                         "total_sim_bytes": 2048,
+                        "client_rounds": 40,
                         "deadline_miss_rate": 0.05,
                         "deadline_exceeded_rate": 0.02,
-                        "no_update_reason_counts": {"deadline_exceeded": 1},
+                        "no_update_reason_counts": {"deadline_exceeded": 1, "contraction_infeasible": 1},
+                        "arm_sp_1b_pct": 60.0,
+                        "arm_sp_2b_pct": 35.0,
+                        "arm_no_update_pct": 5.0,
                         "csi_error_model": "gaussian_log_normal",
                         "csi_error_sigma": job.csi_sigma,
                         "csi_backoff_factor": job.csi_backoff,
                         "csi_raw_overestimate_rate": 0.1,
                         "csi_est_overestimate_rate": 0.05,
-                        "conv_param_fraction": 10400 / 22302
-                        if job.dataset == "uci_har"
+                        "conv_param_fraction": 2624 / 11218
+                        if job.dataset == "wisdm"
                         else 0.0,
-                        "conv_selected_fraction": conv_sel / 1000.0 if job.dataset == "uci_har" else None,
-                        "conv_selection_ratio": (conv_sel / 1000.0) / (10400 / 22302)
-                        if job.dataset == "uci_har"
+                        "conv_selected_fraction": conv_sel / 1000.0 if job.dataset == "wisdm" else None,
+                        "conv_selection_ratio": (conv_sel / 1000.0) / (2624 / 11218)
+                        if job.dataset == "wisdm"
                         else None,
                         "accepted_conv_selected_params": conv_sel,
                         "accepted_fc_selected_params": 1000 - conv_sel,
@@ -485,13 +552,24 @@ class TestPilotV6Preregistration(unittest.TestCase):
             self.assertEqual(report["present_run_count"], report["expected_run_count"])
             self.assertEqual(report["kill_gate"]["datasets_won"], 3)
             self.assertTrue(report["kill_gate"]["passed"])
+            self.assertEqual(
+                set(report["secondary_comparisons"].keys()),
+                {"stc_capped_gr_02", "topk2_capped_gr_05"},
+            )
+            self.assertEqual(report["secondary_comparisons"]["stc_capped_gr_02"]["datasets_won"], 3)
             self.assertEqual(report["d3_2_gate"]["decision"], "implement_d3_2_per_tensor_topk")
             self.assertTrue(report["d3_2_gate"]["triggered"])
             self.assertEqual(report["runs"][0]["reached_target"], True)
+            self.assertAlmostEqual(report["runs"][0]["contraction_infeasible_pct"], 2.5)
+            self.assertIn("sp_1b:60.0%", report["runs"][0]["arm_share"])
             self.assertEqual(report["reach_summary"]["heterocomp"]["uci_har"]["reached"], 12)
             md = render_pilot_v6_markdown(report)
             self.assertIn("implement_d3_2_per_tensor_topk", md)
             self.assertIn("pass_proceed_to_evidence_campaign", md)
+            self.assertIn("Matched-Byte Comparisons vs. Additional Baselines", md)
+            self.assertIn("Deadl. %", md)
+            self.assertIn("Contr.Inf %", md)
+            self.assertIn("Arm Share", md)
 
             out_md = Path(tmp) / "report.md"
             out_json = Path(tmp) / "report.json"
@@ -507,7 +585,7 @@ class TestPilotV6Preregistration(unittest.TestCase):
             _write_fixture(hetero_ema=0.40, stc_ema=0.55, starved=False)
             # Remove topk2 runs to also exercise incomplete status handling.
             for job in build_pilot_v6_jobs(cfg):
-                if job.method == "topk2_capped_gr":
+                if job.method == "topk2_capped_gr_05":
                     for p in job.run_dir(root).glob("*"):
                         p.unlink()
             incomplete = build_pilot_v6_report(cfg, run_root=root)
@@ -517,6 +595,144 @@ class TestPilotV6Preregistration(unittest.TestCase):
             self.assertFalse(incomplete["kill_gate"]["passed"])
             self.assertEqual(incomplete["kill_gate"]["decision"], "fail_pivot_per_contingency")
             self.assertEqual(incomplete["d3_2_gate"]["decision"], "skip_d3_2_keep_sparse_bits_1_2_4")
+
+    def test_precheck_job_matrix_unique_and_complete(self) -> None:
+        cfg = load_config(ROOT_DIR / "configs" / "pilot_v6.yaml")
+        jobs = build_precheck_jobs(cfg)
+        self.assertEqual(len(jobs), 36)
+        self.assertEqual(len({j.run_dir("/runs") for j in jobs}), len(jobs))
+        methods = {j.method for j in jobs}
+        self.assertEqual(
+            methods,
+            {"heterocomp", "stc_capped_gr_02", "stc_capped_gr", "topk2_capped_gr_05"},
+        )
+        lambdas = {j.lambda_rd for j in jobs if j.method == "heterocomp"}
+        self.assertEqual(lambdas, {24.0, 28.0, 32.0})
+        self.assertEqual(
+            {(j.csi_sigma, j.csi_backoff, j.staleness_decay) for j in jobs},
+            {(0.20, 0.85, 0.9)},
+        )
+
+    def test_precheck_report_populates_arm_share(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            troot = Path(tmp)
+            with patch.dict(
+                os.environ,
+                {
+                    "HETEROCOMP_DATA_ROOT": str(troot / "data"),
+                    "HETEROCOMP_RUN_ROOT": str(troot / "runs"),
+                    "HETEROCOMP_SPLIT_ROOT": str(troot / "splits"),
+                },
+            ):
+                cfg = load_config(ROOT_DIR / "configs" / "pilot_v6.yaml")
+                jobs = build_precheck_jobs(cfg)
+                anchor_path = troot / "runs" / "precheck_v2" / "precheck_targets.json"
+                _write_json(
+                    anchor_path,
+                    {
+                        "anchors": {
+                            "track_a|alpha=natural|uci_har": {
+                                "track": "track_a",
+                                "alpha": None,
+                                "dataset": "uci_har",
+                                "lr": 0.02,
+                                "params": 19238,
+                                "final_val_ema": 0.95,
+                                "round8_val_ema": 0.85,
+                                "tail10_min": 0.94,
+                                "tail10_mean": 0.95,
+                                "tau": 0.94,
+                                "tier1_energy_mean_j": 0.4,
+                                "tier1_energy_max_j": 0.9,
+                                "source": "synthetic",
+                            }
+                        }
+                    },
+                )
+                target_job = next(
+                    j
+                    for j in jobs
+                    if j.dataset == "uci_har" and j.track == "track_a" and j.label == "heterocomp_lam28"
+                )
+                rdir = target_job.run_dir(troot / "runs")
+                _write_json(
+                    rdir / "summary.json",
+                    {
+                        "dataset": "uci_har",
+                        "final_val_score": 0.955,
+                        "total_sim_bytes": 512000,
+                        "deadline_miss_rate": 0.01,
+                        "deadline_exceeded_rate": 0.01,
+                        "reached_target": True,
+                        "arm_sp_1b_pct": 60.0,
+                        "arm_sp_2b_pct": 30.0,
+                        "arm_sp_4b_pct": 10.0,
+                    },
+                )
+                _write_jsonl(
+                    rdir / "round_metrics.jsonl",
+                    [{"round_idx": 1, "ema_score": 0.955, "sim_cum_bytes": 512000}],
+                )
+                _write_jsonl(
+                    rdir / "client_metrics.jsonl",
+                    [
+                        {
+                            "tier": "tier1_esp32s3",
+                            "sim_energy_j": 0.45,
+                            "valid_update": True,
+                            "arm_name": "sp_1b",
+                            "k": 385,
+                            "bit_width": 1,
+                        },
+                        {
+                            "tier": "tier2_pi_zero2w",
+                            "sim_energy_j": 0.10,
+                            "valid_update": True,
+                            "arm_name": "sp_2b",
+                            "k": 962,
+                            "bit_width": 2,
+                        },
+                    ],
+                )
+                out_md = troot / "precheck_report.md"
+                out_json = troot / "precheck_report.json"
+                payload = generate_precheck_report(cfg, output_md=out_md, output_json=out_json)
+                md_text = out_md.read_text(encoding="utf-8")
+                self.assertIn("sp_1b:50.0% sp_2b:50.0%", md_text)
+                self.assertIn("k/d=", md_text)
+                self.assertNotIn("`n/a`", md_text)
+                self.assertEqual(len(payload["runs"]), 1)
+                self.assertIn("sp_1b:50.0%", payload["runs"][0]["arm_share"])
+
+    def test_run_precheck_jobs_uses_time_budget_guard(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            troot = Path(tmp)
+            with patch.dict(
+                os.environ,
+                {
+                    "HETEROCOMP_DATA_ROOT": str(troot / "data"),
+                    "HETEROCOMP_RUN_ROOT": str(troot / "runs"),
+                    "HETEROCOMP_SPLIT_ROOT": str(troot / "splits"),
+                },
+            ):
+                cfg = load_config(ROOT_DIR / "configs" / "pilot_v6.yaml")
+                jobs = build_precheck_jobs(cfg)
+
+                # Expired session budget stops before starting any job (uses TimeBudgetGuard.has_budget).
+                with patch("run_precheck.TimeBudgetGuard.has_budget", return_value=False):
+                    stopped = run_precheck_jobs(cfg, num_shards=2, shard_index=0)
+                self.assertEqual(stopped["stopped_budget"], 1)
+                self.assertEqual(stopped["executed"], 0)
+
+                # When all shard jobs are already complete, guard.has_budget() allows cleanly skipping them.
+                shard0 = [j for idx, j in enumerate(jobs) if idx % 2 == 0]
+                for job in shard0:
+                    _write_json(job.run_dir(tmp + "/runs") / "summary.json", {"reached_target": False})
+                resumed = run_precheck_jobs(cfg, num_shards=2, shard_index=0)
+                self.assertEqual(resumed["total"], len(shard0))
+                self.assertEqual(resumed["skipped_complete"], len(shard0))
+                self.assertEqual(resumed["stopped_budget"], 0)
+                self.assertEqual(resumed["executed"], 0)
 
 
 if __name__ == "__main__":

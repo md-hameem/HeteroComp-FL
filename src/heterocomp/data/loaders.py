@@ -89,9 +89,18 @@ def download_and_extract(url: str, dest_dir: Path) -> Path:
 
 
 def resolve_dataset_dir(data_root: str | Path, ds_name: str) -> Path:
-    """Resolve dataset directory across `data_root`, `/kaggle/working/data`, and `/kaggle/input/*`."""
+    """Resolve dataset directory across `data_root`, plus Kaggle mount fallback on default/Kaggle roots."""
     primary = Path(data_root) / ds_name
     if primary.exists():
+        return primary
+
+    # Only fall back to global Kaggle directories when using default or Kaggle-root paths,
+    # never when the caller explicitly passes a local/temp directory to test missing datasets.
+    root_norm = Path(data_root).as_posix().rstrip("/")
+    allow_kaggle_fallback = root_norm in ("data", "/kaggle/working/data") or root_norm.startswith(
+        "/kaggle/input"
+    )
+    if not allow_kaggle_fallback:
         return primary
 
     kaggle_work_ds = Path("/kaggle/working/data") / ds_name

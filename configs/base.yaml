@@ -82,18 +82,19 @@ partitions:
     min_samples_per_class_per_client: 2
 
 # FLOPs convention (D3.1 / Decision 1): measured forward+backward FLOPs per sample,
-# batch 32, multiply-add counted as 2 FLOPs with torch.utils.flop_counter.FlopCounterMode.
+# batch 32, multiply-add counted as 2 FLOPs with torch.utils.flop_counter.FlopCounterMode
+# (DSCNN1D corrects PyTorch's grouped-conv convolution_backward bug; 3x fwd upper bound = 0.592).
 models:
   uci_har:
-    arch: cnn1d_two_block
+    arch: uci_har_mlp
     params_max: 25000
-    flops_per_sample_mflops: 17.632
+    flops_per_sample_mflops: 0.079
   wisdm:
-    arch: cnn1d_two_block
+    arch: dscnn1d
     params_max: 25000
-    flops_per_sample_mflops: 7.245
+    flops_per_sample_mflops: 0.581
   edge_iiot:
-    arch: mlp_61_128_64
+    arch: edge_iiot_mlp
     params_max: 25000
     flops_per_sample_mflops: 0.078
 
@@ -106,7 +107,7 @@ federated:
   weight_decay: 0.0005
   lr_grid: [0.01, 0.02, 0.03, 0.05, 0.1]
   dataset_lr:
-    uci_har: 0.05
+    uci_har: 0.02
     wisdm: 0.02
     edge_iiot: 0.05
   client_sampling: uniform_without_replacement
@@ -153,10 +154,13 @@ compression:
   unified:
     sparse_bits: [1, 2, 4]
     sparse_ratios: [0.02, 0.05, 0.10, 0.25]
-  # Target k/d of the budget-capped Golomb-Rice baselines (previous code constants).
+  # Target k/d of the budget-capped Golomb-Rice baselines.
   capped_ratios:
+    stc_capped_gr_02: 0.02
     stc_capped_gr: 0.05
+    stc_capped_gr_10: 0.10
     topk2_capped_gr: 0.25
+    topk2_capped_gr_05: 0.05
     topk4_capped_gr: 0.25
   index_encoding:
     mode: min_index_list_or_bitmask
@@ -235,6 +239,10 @@ deadlines:
   include_downlink: false
   include_access_delay: true
   deadline_miss_target_pct: [15, 35]
+  # Decouple uplink bit budgets from Tier-1 CNN local compute energy (84.6 J UCI-HAR / 34.8 J WISDM > 3.0 J)
+  # under F3 deadline-constrained uplink framing while continuing to log full compute + TX sim_energy_j.
+  # Set true for opt-in energy-cap ablations.
+  enforce_energy_cap: false
 
 baselines:
   fedavg: {}

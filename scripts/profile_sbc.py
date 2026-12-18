@@ -12,8 +12,12 @@ import argparse
 import json
 import math
 import platform
-import resource
 import socket
+
+try:
+    import resource as _resource
+except ImportError:  # POSIX-only stdlib module (absent on Windows)
+    _resource = None  # type: ignore[assignment]
 import statistics
 import sys
 import time
@@ -59,21 +63,25 @@ def _detect_label() -> str:
 
 
 def _peak_rss_mb() -> tuple[float, float]:
-    # Linux VmHWM is the process high-water RSS; resource.ru_maxrss is the fallback.
+    # Linux VmHWM is the process high-water RSS; resource.ru_maxrss / Windows peak_wset is the fallback.
+    mem = psutil.Process().memory_info()
+    current_mb = mem.rss / (1024.0**2)
     status = Path("/proc/self/status")
     if status.is_file():
         try:
             for line in status.read_text(encoding="utf-8").splitlines():
                 if line.startswith("VmHWM:"):
                     kb = float(line.split()[1])
-                    return kb / 1024.0, psutil.Process().memory_info().rss / (1024.0**2)
+                    return kb / 1024.0, current_mb
         except (OSError, ValueError, IndexError):
             pass
-    maxrss = float(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
-    # macOS reports bytes; Linux reports KiB.
-    peak_mb = maxrss / (1024.0**2) if sys.platform == "darwin" else maxrss / 1024.0
-    current_mb = psutil.Process().memory_info().rss / (1024.0**2)
-    return peak_mb, current_mb
+    if _resource is not None:
+        maxrss = float(_resource.getrusage(_resource.RUSAGE_SELF).ru_maxrss)
+        # macOS reports bytes; Linux reports KiB.
+        peak_mb = maxrss / (1024.0**2) if sys.platform == "darwin" else maxrss / 1024.0
+        return peak_mb, current_mb
+    peak_wset = getattr(mem, "peak_wset", mem.rss)
+    return float(peak_wset) / (1024.0**2), current_mb
 
 
 def _process_swap_mb() -> float | None:

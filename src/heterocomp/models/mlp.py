@@ -1,9 +1,35 @@
-"""MLP 46 -> 128 -> 64 -> 15 (<= 25k params) for Edge-IIoTset (Spec v3.0 Section 7.3)."""
+"""MLP architectures (<= 25k params) for Edge-IIoTset and UCI-HAR."""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 import torch
 from torch import nn
+
+
+class UCIHarMLP(nn.Module):
+    """Compact 3-layer Linear+ReLU MLP for UCI-HAR 561 tabular features (19,238 params)."""
+
+    def __init__(
+        self,
+        in_features: int = 561,
+        num_classes: int = 6,
+        hidden_dims: Sequence[int] = (32, 32),
+    ) -> None:
+        super().__init__()
+        dims = [int(in_features), *[int(h) for h in hidden_dims]]
+        layers: list[nn.Module] = []
+        for in_d, out_d in zip(dims[:-1], dims[1:], strict=True):
+            layers.append(nn.Linear(in_d, out_d))
+            layers.append(nn.ReLU(inplace=True))
+        layers.append(nn.Linear(dims[-1], int(num_classes)))
+        self.net = nn.Sequential(*layers)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        if x.ndim > 2:
+            x = x.reshape(x.shape[0], -1)
+        return self.net(x)
 
 
 class EdgeIIoTMLP(nn.Module):
