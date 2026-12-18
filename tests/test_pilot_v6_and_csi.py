@@ -362,13 +362,19 @@ class TestPilotV6Preregistration(unittest.TestCase):
         validate_pilot_v6_config(cfg)
         self.assertEqual(cfg["seeds"], [13])
         self.assertEqual(cfg["federated"]["server_rounds"], 200)
+        self.assertAlmostEqual(float(cfg["pilot_v6"]["lambda_rd"]), 32.0)
+        self.assertEqual(cfg["pilot_v6"]["d3_2_gate"]["dataset"], "wisdm")
+        self.assertEqual(
+            cfg["pilot_v6"]["methods"],
+            ["heterocomp", "stc_capped_gr", "stc_capped_gr_02", "topk2_capped_gr_05"],
+        )
         grid = pilot_v6_csi_grid(cfg)
         self.assertEqual(
             grid,
             [(0.10, 1.0), (0.10, 0.90), (0.10, 0.85), (0.20, 1.0), (0.20, 0.90), (0.20, 0.85)],
         )
         jobs = build_pilot_v6_jobs(cfg)
-        self.assertEqual(len(jobs), 6 * 3 * 2 * 3)
+        self.assertEqual(len(jobs), 6 * 3 * 2 * 4)
         self.assertEqual(len({j.run_dir("/runs") for j in jobs}), len(jobs))
         self.assertTrue(all(j.seed == 13 and j.radio_speed == "100kbps_tight" for j in jobs))
         self.assertEqual(
@@ -511,20 +517,24 @@ class TestPilotV6Preregistration(unittest.TestCase):
                         "seed": job.seed,
                         "final_val_score": ema,
                         "total_sim_bytes": 2048,
+                        "client_rounds": 40,
                         "deadline_miss_rate": 0.05,
                         "deadline_exceeded_rate": 0.02,
-                        "no_update_reason_counts": {"deadline_exceeded": 1},
+                        "no_update_reason_counts": {"deadline_exceeded": 1, "contraction_infeasible": 1},
+                        "arm_sp_1b_pct": 60.0,
+                        "arm_sp_2b_pct": 35.0,
+                        "arm_no_update_pct": 5.0,
                         "csi_error_model": "gaussian_log_normal",
                         "csi_error_sigma": job.csi_sigma,
                         "csi_backoff_factor": job.csi_backoff,
                         "csi_raw_overestimate_rate": 0.1,
                         "csi_est_overestimate_rate": 0.05,
-                        "conv_param_fraction": 10400 / 22302
-                        if job.dataset == "uci_har"
+                        "conv_param_fraction": 2624 / 11218
+                        if job.dataset == "wisdm"
                         else 0.0,
-                        "conv_selected_fraction": conv_sel / 1000.0 if job.dataset == "uci_har" else None,
-                        "conv_selection_ratio": (conv_sel / 1000.0) / (10400 / 22302)
-                        if job.dataset == "uci_har"
+                        "conv_selected_fraction": conv_sel / 1000.0 if job.dataset == "wisdm" else None,
+                        "conv_selection_ratio": (conv_sel / 1000.0) / (2624 / 11218)
+                        if job.dataset == "wisdm"
                         else None,
                         "accepted_conv_selected_params": conv_sel,
                         "accepted_fc_selected_params": 1000 - conv_sel,
@@ -542,13 +552,24 @@ class TestPilotV6Preregistration(unittest.TestCase):
             self.assertEqual(report["present_run_count"], report["expected_run_count"])
             self.assertEqual(report["kill_gate"]["datasets_won"], 3)
             self.assertTrue(report["kill_gate"]["passed"])
+            self.assertEqual(
+                set(report["secondary_comparisons"].keys()),
+                {"stc_capped_gr_02", "topk2_capped_gr_05"},
+            )
+            self.assertEqual(report["secondary_comparisons"]["stc_capped_gr_02"]["datasets_won"], 3)
             self.assertEqual(report["d3_2_gate"]["decision"], "implement_d3_2_per_tensor_topk")
             self.assertTrue(report["d3_2_gate"]["triggered"])
             self.assertEqual(report["runs"][0]["reached_target"], True)
+            self.assertAlmostEqual(report["runs"][0]["contraction_infeasible_pct"], 2.5)
+            self.assertIn("sp_1b:60.0%", report["runs"][0]["arm_share"])
             self.assertEqual(report["reach_summary"]["heterocomp"]["uci_har"]["reached"], 12)
             md = render_pilot_v6_markdown(report)
             self.assertIn("implement_d3_2_per_tensor_topk", md)
             self.assertIn("pass_proceed_to_evidence_campaign", md)
+            self.assertIn("Matched-Byte Comparisons vs. Additional Baselines", md)
+            self.assertIn("Deadl. %", md)
+            self.assertIn("Contr.Inf %", md)
+            self.assertIn("Arm Share", md)
 
             out_md = Path(tmp) / "report.md"
             out_json = Path(tmp) / "report.json"
@@ -564,7 +585,7 @@ class TestPilotV6Preregistration(unittest.TestCase):
             _write_fixture(hetero_ema=0.40, stc_ema=0.55, starved=False)
             # Remove topk2 runs to also exercise incomplete status handling.
             for job in build_pilot_v6_jobs(cfg):
-                if job.method == "topk2_capped_gr":
+                if job.method == "topk2_capped_gr_05":
                     for p in job.run_dir(root).glob("*"):
                         p.unlink()
             incomplete = build_pilot_v6_report(cfg, run_root=root)

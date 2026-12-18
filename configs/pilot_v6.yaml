@@ -13,7 +13,8 @@ pilot_v6:
   round_horizon: 200
   seed: 13
   radio_speed: 100kbps_tight
-  lambda_rd: 2.5
+  # Canonical unit-weighted RD: lambda_bpp = 1.0 bit/param on R_i/d, equivalent to 32.0 on R_i/(32*d)
+  lambda_rd: 32.0
   datasets: [uci_har, wisdm, edge_iiot]
   tracks:
     - track: track_a
@@ -21,8 +22,9 @@ pilot_v6:
     - track: track_b
       alpha: 0.1
   # Kill/reach gate: candidate `heterocomp` vs true ternary STC baseline
-  # (`stc_capped_gr`: 1-bit scaled-sign on Top-5% + Golomb-Rice indices).
-  methods: [heterocomp, stc_capped_gr, topk2_capped_gr]
+  # (`stc_capped_gr`: 1-bit scaled-sign on Top-5% + Golomb-Rice indices),
+  # plus strong 2% STC (`stc_capped_gr_02`) and 5% 2-bit (`topk2_capped_gr_05`) comparisons.
+  methods: [heterocomp, stc_capped_gr, stc_capped_gr_02, topk2_capped_gr_05]
   csi:
     error_model: gaussian_log_normal
     sigmas: [0.10, 0.20]
@@ -41,7 +43,7 @@ pilot_v6:
     min_dataset_wins: 2
     require_strict_dataset_majority: true
   d3_2_gate:
-    dataset: uci_har
+    dataset: wisdm
     track: track_b
     alpha: 0.1
     conv_selection_ratio_threshold: 0.5

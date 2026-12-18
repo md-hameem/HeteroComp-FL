@@ -20,14 +20,14 @@ Mohammad Hamim, Nurul Hakim Asif, Bishal Poudel, Vaskar Biswas
 
 ## Overview
 
-Heterogeneous IoT deployments combine severely resource-constrained microcontrollers (e.g., `ESP32-S3-DevKitC-1 N8R8`, primary `F10` physical target on `EdgeMLP` / `Edge-IIoTset`), single-board computers (e.g., `Raspberry Pi Zero 2 W`, optional Python parity via `scripts/profile_sbc.py`), and edge gateways operating over time-varying wireless links (`NB-IoT`, `LTE-M`, `Wi-Fi HaLow`). Existing wireless federated learning (FL) frameworks rely on server-side resource solvers, offline rate maps, or static precision that either misses deadlines or stalls on noisy non-IID updates.
+Heterogeneous IoT deployments combine severely resource-constrained microcontrollers (e.g., `ESP32-S3-DevKitC-1 N8R8`, primary `F10` physical target with **3-of-3 compact `< 3.0 J` models**: shared-kernel `EdgeIIoTMLP` / `UCIHarMLP` plus compact `DSCNN1D`), single-board computers (e.g., `Raspberry Pi Zero 2 W`, optional Python parity via `scripts/profile_sbc.py`), and edge gateways operating over time-varying wireless links (`NB-IoT`, `LTE-M`, `Wi-Fi HaLow`). Existing wireless federated learning (FL) frameworks rely on server-side resource solvers, offline rate maps, or static precision that either misses deadlines or stalls on noisy non-IID updates.
 
 **HeteroComp-FL** eliminates server-side radio-resource optimization via an online, device-local Mixed-Precision Rate-Distortion controller:
 
 1. **Deadline-Constrained Wire-Bit Feasibility ($B_i^{\max}$) with CSI Backoff:** Each client computes its exact payload bit budget from its estimated uplink throughput with a **`0.85` CSI safety backoff** (`F11`), access delay $T_i^{\text{access}}$, and hard uplink deadline $T_{\max}$ (`Energy-Bind = 0.0%` per Audit `F3`, so TX/active energy in Joules is reported strictly as a **measured secondary outcome**).
 2. **Lossless Golomb-Rice + Bitmask Parity & Online RD Selection:** Clients use exact lossless wire coding—$\min(\text{golomb\_bits}(\text{sorted\_idx}, d), d) + kb + H$ ($m = 2^{\lfloor \log_2(0.69 d / k) \rfloor}$)—across `{sp_1b, sp_2b, sp_4b}` $\cup$ `{dense_1b, dense_2b}` with **Dual-Init 1-step 2-bit calibration (Proposition 1)** and smooth `k_cap(b)` fade fallback (`0.00%` misses).
 3. **Runtime Contraction Guarantee & `Fed-EF` Aggregation:** No active residual norm cap is applied; instead, an explicit runtime check verifies minimum contraction $\delta_{\min} = 0.05$, emitting a 385-bit `no_update` signal with staleness decay ($\rho_{\text{stale}} = 0.9$) only when infeasible, with partial-participation convergence grounded directly in **`Fed-EF`**.
-4. **Physical Edge Verification (`F10`):** Primary physical target per Decision #2 ([`docs/network_arch/NOTE.md`](docs/network_arch/NOTE.md)) is **1× `ESP32-S3-DevKitC-1 N8R8`** profiling `UnifiedRDController` + **`EdgeMLP` on `Edge-IIoTset` only** *(explicitly partial 1-of-3 dataset scope)*; a borrowed Raspberry Pi Zero 2 W is optional for separately labeled Python parity (`scripts/profile_sbc.py`) only. All FL simulation experiments execute in native PyTorch ([`src/heterocomp/fl/runner.py`](src/heterocomp/fl/runner.py), `framework: native-pytorch`, `flwr` removed).
+4. **Physical Edge Verification (`F10`):** Primary physical target per Decision #2 ([`docs/network_arch/NOTE.md`](docs/network_arch/NOTE.md)) updated with compact models is **1× `ESP32-S3-DevKitC-1 N8R8`** profiling `UnifiedRDController` + **2-of-3 shared Linear+ReLU MLP kernels (`EdgeIIoTMLP` + `UCIHarMLP`)** and **3-of-3 ESP32-S3-feasible models (`< 3.0 J` Tier-1 compute including `DSCNN1D`)**; a borrowed Raspberry Pi Zero 2 W is optional for separately labeled Python parity (`scripts/profile_sbc.py`) only. All FL simulation experiments execute in native PyTorch ([`src/heterocomp/fl/runner.py`](src/heterocomp/fl/runner.py), `framework: native-pytorch`, `flwr` removed).
 
 ---
 
@@ -54,7 +54,8 @@ HeteroComp-FL/
 ├── configs/
 │   ├── base.yaml                 # Frozen Spec v3.0+ configuration (single source of truth)
 │   ├── kaggle.yaml               # Kaggle T4 x2 paths, 4-worker cap, & 11.5h session guard
-│   ├── pilot_v5.yaml             # 1-seed, 150-round tight-deadline Kill-Gate Pilot v5 override
+│   ├── pilot_v6.yaml             # Locked 144-job, 200-round Validation Pilot v6 (lambda_rd=32.0)
+│   ├── pilot_v5.yaml             # Archived 1-seed, 150-round Pilot v5 override
 │   ├── step0_sanity.yaml         # 50-round 1-seed pre-flight sanity check override
 │   └── ablations/                # Override configs for ablation studies
 ├── data/                         # Dataset preparation guide (raw files gitignored)
@@ -72,6 +73,7 @@ HeteroComp-FL/
 │   ├── kaggle_bakeoff_v1.ipynb   # F5 leak audit + 8-compressor Golomb-Rice bake-off
 │   ├── kaggle_bakeoff_v2.ipynb   # Path A vs B validation bake-off (sp_1b, k_cap, 0.85 backoff)
 │   ├── kaggle_runner.ipynb       # Official Kaggle GPU T4 x2 full sweep notebook
+│   ├── kaggle_pilot_v6.ipynb     # Pre-registered 144-job Pilot v6 Validation sweep notebook
 │   ├── kaggle_pilot_v5.ipynb     # 1-seed Kill-Gate Pilot v5 notebook (Stages A, B, C)
 │   ├── kaggle_wisdm_diagnostic.ipynb # Kaggle WISDM v2.0 & Edge-IIoTset diagnostic notebook
 │   └── archive/                  # Executed Kaggle notebooks preserved for audit
@@ -81,6 +83,8 @@ HeteroComp-FL/
 │   ├── run_kaggle_sweep.py       # Dual-T4 sharded sweep runner with auto-resume
 │   ├── run_validation_bakeoff.py # Validation-only bakeoff_v1 & F5 leak audit runner
 │   ├── run_bakeoff_v2.py         # Validation-only bakeoff_v2 runner
+│   ├── run_pilot_v6.py           # Pre-registered 144-job Pilot v6 runner & Kill/D3.2 report
+│   ├── run_precheck.py           # Stage 1B compact-model & lambda_rd validation calibration
 │   ├── run_pilot_v5.py           # Validation-only lambda_rd + Pilot v5 Stages A/B/C runner
 │   ├── run_data_diagnostic.py    # WISDM-P/W 4-variant & Edge-IIoTset F1 diagnostic script
 │   ├── run_step0.py              # Step 0 model-budget & dataset pre-flight verifier
@@ -162,8 +166,8 @@ All evaluations use public **CC BY 4.0** benchmarks with strictly train-only nor
 
 | Dataset | Task & Metric | Model ($\le 25\text{k}$ Params) | Track A (Natural) | Track B (Dirichlet $\alpha \in \{0.1, 0.5\}$) |
 | :--- | :--- | :--- | :---: | :---: |
-| **UCI-HAR** | 6-class HAR (Accuracy) | GroupNorm+Stats 1D-CNN (`22,302` params) | 21 train / 4 val / 5 test subjects ($K=7$) | $N=100, K=20$ |
-| **WISDM v2.0** (`WISDM-W`, Watch @ 20 Hz, 8 ch) | 18-class HAR (Accuracy) | Orientation-Invariant 1D-CNN (`24,534` params, no `ch_mean`) | 35 train / 8 val / 8 test subjects ($K=12$) | $N=100, K=20$ (synthetic Dirichlet) |
+| **UCI-HAR** | 6-class HAR (Accuracy) | `UCIHarMLP(561 -> 32 -> 32 -> 6)` (`19,238` params) | 21 train / 4 val / 5 test subjects ($K=7$) | $N=100, K=20$ |
+| **WISDM v2.0** (`WISDM-W`, Watch @ 20 Hz, 8 ch) | 18-class HAR (Accuracy) | `DSCNN1D+GN+Stats` (`11,218` params, no `ch_mean`) | 35 train / 8 val / 8 test subjects ($K=12$) | $N=100, K=20$ (synthetic Dirichlet) |
 | **Edge-IIoTset** (`F5` leak-free, `46` exact features) | 15-class IIoT IDS (Macro-F1) | MLP `46->128->64->15` (`15,247` params, $w_{\text{idx}}=14$) | 10 / 2 / 3 contiguous blocks (`1,885,728` deduped rows, `'0'`/`'0.0'` canonicalized, `0` cross-split dupes) | $N=100, K=20$ (synthetic Dirichlet) |
 
 ---
@@ -171,15 +175,15 @@ All evaluations use public **CC BY 4.0** benchmarks with strictly train-only nor
 ## Reproducibility & Artifact Mapping
 
 Per our [Reproducibility & Artifact Checklist](docs/REPRODUCIBILITY.md), every run enforces:
-- **Frozen Hyperparameters:** All main runs inherit directly from [`configs/base.yaml`](configs/base.yaml) (frozen via Validation-only SHA-256 config hash per `F6`) across fixed seeds `[13, 29, 47, 71, 101]`.
-- **Telemetry Separation & Accounting:** Simulated IoT compute/transmission/energy (`sim_*`, using measured forward+backward FLOPs `17.632 / 7.245 / 0.078` MFLOPs/sample and `deadlines.enforce_energy_cap: false`) and host wall-clock timing (`host_*`) are logged independently. `bytes_to_target` is strictly **`uplink_only`** (`total_sim_downlink_bytes` logged separately), and TX+compute energy (`sim_energy_j`) is reported as a measured secondary outcome.
+- **Frozen Hyperparameters:** All main runs inherit directly from [`configs/base.yaml`](configs/base.yaml) (with Pilot v6 locking canonical `lambda_rd = 32.0` / $\lambda_{\text{bpp}} = 1.0$ via [`configs/pilot_v6.yaml`](configs/pilot_v6.yaml) and Validation-only SHA-256 config hash per `F6`) across fixed seeds `[13, 29, 47, 71, 101]`.
+- **Telemetry Separation & Accounting:** Simulated IoT compute/transmission/energy (`sim_*`, using measured forward+backward FLOPs `0.079 / 0.581 / 0.078` MFLOPs/sample across our 3-of-3 `< 3.0 J` compact models) and host wall-clock timing (`host_*`) are logged independently. `bytes_to_target` is strictly **`uplink_only`** (`total_sim_downlink_bytes` logged separately), and TX+compute energy (`sim_energy_j`) is reported as a measured secondary outcome.
 - **Right-Censoring Integrity:** Runs failing to reach the zero-miss `fedavg_ref` target $\tau_{d,\alpha}$ within max rounds are logged with `reached_target=False` and censoring bounds—never dropped or imputed.
 
 | Paper Artifact | Description | Verification / Command | Status |
 | :--- | :--- | :--- | :---: |
 | **Contract & Budget Checks** | Golomb-Rice wire coding, `F5` Edge-IIoT leak guard, split RNG CRN, `protocol_sha256`, RD menu, `enforce_energy_cap` | `pytest -q` | Verified (`73 passed`) |
 | **Validation Bake-Offs `v1` & `v2`** | `F5` leak fix (`PASS`), `65 + 35` Validation-only runs (`0.00%` misses `35/35`, `stc_capped_gr` fails `WISDM-W`, `unified_rd_v2_lam10` `-37.8%` mean `b2t`) | [`experiments/BAKEOFF_V2_REPORT.md`](experiments/BAKEOFF_V2_REPORT.md), [`BAKEOFF_V1_REPORT.md`](experiments/BAKEOFF_V1_REPORT.md) | Done (`Validation Only`, `seed=13`) |
-| **Physical Edge Benchmark (`F10`)** | **1× `ESP32-S3-DevKitC-1 N8R8`** (`UnifiedRDController` + `EdgeMLP` on `Edge-IIoTset` only, partial 1-of-3 scope); optional Pi Zero 2 W Python parity | `python scripts/profile_sbc.py --dim 15247 --iters 50` | Host CPU verified; ESP32-S3 testbed queued |
+| **Physical Edge Benchmark (`F10`)** | **1× `ESP32-S3-DevKitC-1 N8R8`** (`UnifiedRDController` + shared Linear+ReLU MLP kernels on **2-of-3 MLP (`EdgeIIoTMLP` + `UCIHarMLP`)** & **3-of-3 compact `< 3.0 J` models**); optional Pi Zero 2 W Python parity | `python scripts/profile_sbc.py --dim 15247 --iters 50` | Host CPU verified; ESP32-S3 testbed queued |
 | **Dec 16 Sync & Roadmap** | Post-audit architecture & gated publication plan | [`docs/meeting_dec16/dec16_team_sync.md`](docs/meeting_dec16/dec16_team_sync.md) | Ready for Dec 16 sign-off |
 
 ---

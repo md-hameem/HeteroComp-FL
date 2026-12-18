@@ -6,7 +6,6 @@ import argparse
 import copy
 import json
 import sys
-from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -29,6 +28,7 @@ from run_pilot_v6 import (  # noqa: E402
     _read_jsonl,
     _stratum_key,
     compute_target_from_ref,
+    format_arm_share,
 )
 
 LAMBDA_SWEEP_FINE: tuple[float, ...] = (24.0, 28.0, 32.0)
@@ -184,95 +184,6 @@ def _tier1_energy_stats(run_dir: Path) -> tuple[float | None, float | None]:
     if not t1:
         return None, None
     return sum(t1) / len(t1), max(t1)
-
-
-def format_arm_share(
-    summary: dict[str, Any],
-    run_dir: Path | None = None,
-) -> str:
-    """Format exact arm mix and mean active k/d % from ``summary.json`` and ``client_metrics.jsonl``."""
-    dataset = str(summary.get("dataset", ""))
-    d_dim = MODEL_DIMS.get(dataset, 0)
-    mean_kd_pct: float | None = None
-    top_rb: list[str] = []
-
-    client_path = None if run_dir is None else run_dir / "client_metrics.jsonl"
-    if client_path is not None and client_path.is_file():
-        rows = _read_jsonl(client_path)
-        if rows:
-            arm_counter: Counter[str] = Counter()
-            kd_vals: list[float] = []
-            rb_counter: Counter[str] = Counter()
-            for r in rows:
-                arm = str(r.get("arm_name") or ("no_update" if not r.get("valid_update") else "other"))
-                arm_counter[arm] += 1
-                if r.get("valid_update") and d_dim > 0:
-                    k_val = int(r.get("k", 0))
-                    b_val = int(r.get("bit_width", 0))
-                    kd = 100.0 * k_val / d_dim
-                    kd_vals.append(kd)
-                    rb_counter[f"{round(kd):d}%-{b_val}b"] += 1
-            total = max(1, len(rows))
-            ordered_arms = (
-                "dense_1b",
-                "dense_2b",
-                "sp_1b",
-                "sp_2b",
-                "sp_4b",
-                "sp_8b",
-                "stc_1b",
-                "no_update",
-            )
-            parts = [
-                f"{arm}:{100.0 * arm_counter[arm] / total:.1f}%"
-                for arm in ordered_arms
-                if arm_counter.get(arm, 0) > 0
-            ]
-            if kd_vals:
-                mean_kd_pct = sum(kd_vals) / len(kd_vals)
-                top_rb = [
-                    f"{tag}:{100.0 * cnt / len(kd_vals):.0f}%"
-                    for tag, cnt in rb_counter.most_common(3)
-                ]
-            if parts:
-                base_str = " ".join(parts)
-                if mean_kd_pct is not None:
-                    rb_str = f" [{' '.join(top_rb)}]" if top_rb else ""
-                    return f"{base_str} (k/d={mean_kd_pct:.1f}%{rb_str})"
-                return base_str
-
-    # Fallback directly onto runner.py summary.json percentage fields
-    arm_fields = (
-        ("dense_1b", float(summary.get("arm_dense_1b_pct", 0.0))),
-        ("dense_2b", float(summary.get("arm_dense_2b_pct", 0.0))),
-        ("sp_1b", float(summary.get("arm_sp_1b_pct", 0.0))),
-        ("sp_2b", float(summary.get("arm_sp_2b_pct", 0.0))),
-        ("sp_4b", float(summary.get("arm_sp_4b_pct", 0.0))),
-        ("sp_8b", float(summary.get("arm_sp_8b_pct", 0.0))),
-        ("stc_1b", float(summary.get("arm_stc_1b_pct", 0.0))),
-        ("no_update", float(summary.get("arm_no_update_pct", 0.0))),
-    )
-    parts = [f"{name}:{pct:.1f}%" for name, pct in arm_fields if pct > 0.0]
-    if not parts:
-        bit_fields = (
-            ("1b", float(summary.get("bit_1_pct", 0.0))),
-            ("2b", float(summary.get("bit_2_pct", 0.0))),
-            ("4b", float(summary.get("bit_4_pct", 0.0))),
-            ("8b", float(summary.get("bit_8_pct", 0.0))),
-            ("no", float(summary.get("no_update_pct", 0.0))),
-        )
-        parts = [f"{name}:{pct:.1f}%" for name, pct in bit_fields if pct > 0.0]
-
-    # Estimate mean k/d from summary totals when client_metrics.jsonl is absent
-    accepted = int(summary.get("sparse_accepted_updates", 0))
-    sel_total = int(summary.get("accepted_conv_selected_params", 0)) + int(
-        summary.get("accepted_fc_selected_params", 0)
-    )
-    if accepted > 0 and d_dim > 0 and sel_total > 0:
-        kd_est = 100.0 * sel_total / (accepted * d_dim)
-        if parts:
-            return f"{' '.join(parts)} (k/d={kd_est:.1f}%)"
-    return " ".join(parts) if parts else "n/a"
 
 
 def run_precheck_anchors(

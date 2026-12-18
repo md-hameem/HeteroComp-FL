@@ -8,6 +8,7 @@ import json
 import math
 import os
 import sys
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -32,6 +33,7 @@ PILOT_V6_ANCHORS_SCHEMA = "pilot_v6_targets_v1"
 PILOT_V6_REPORT_SCHEMA = "pilot_v6_report_v1"
 PILOT_V6_REQUIRED_SIGMAS = (0.10, 0.20)
 PILOT_V6_REQUIRED_BACKOFFS = (1.0, 0.90, 0.85)
+MODEL_DIMS: dict[str, int] = {"uci_har": 19238, "wisdm": 11218, "edge_iiot": 15247}
 
 
 @dataclass(frozen=True)
@@ -513,6 +515,93 @@ def _ema_at_budget(rows: list[dict[str, Any]], budget_bytes: int) -> dict[str, A
     }
 
 
+def format_arm_share(
+    summary: dict[str, Any],
+    run_dir: Path | None = None,
+) -> str:
+    """Format exact arm mix and mean active k/d % from ``summary.json`` and ``client_metrics.jsonl``."""
+    dataset = str(summary.get("dataset", ""))
+    d_dim = MODEL_DIMS.get(dataset, 0)
+    mean_kd_pct: float | None = None
+    top_rb: list[str] = []
+
+    client_path = None if run_dir is None else run_dir / "client_metrics.jsonl"
+    if client_path is not None and client_path.is_file():
+        rows = _read_jsonl(client_path)
+        if rows:
+            arm_counter: Counter[str] = Counter()
+            kd_vals: list[float] = []
+            rb_counter: Counter[str] = Counter()
+            for r in rows:
+                arm = str(r.get("arm_name") or ("no_update" if not r.get("valid_update") else "other"))
+                arm_counter[arm] += 1
+                if r.get("valid_update") and d_dim > 0:
+                    k_val = int(r.get("k", 0))
+                    b_val = int(r.get("bit_width", 0))
+                    kd = 100.0 * k_val / d_dim
+                    kd_vals.append(kd)
+                    rb_counter[f"{round(kd):d}%-{b_val}b"] += 1
+            total = max(1, len(rows))
+            ordered_arms = (
+                "dense_1b",
+                "dense_2b",
+                "sp_1b",
+                "sp_2b",
+                "sp_4b",
+                "sp_8b",
+                "stc_1b",
+                "no_update",
+            )
+            parts = [
+                f"{arm}:{100.0 * arm_counter[arm] / total:.1f}%"
+                for arm in ordered_arms
+                if arm_counter.get(arm, 0) > 0
+            ]
+            if kd_vals:
+                mean_kd_pct = sum(kd_vals) / len(kd_vals)
+                top_rb = [
+                    f"{tag}:{100.0 * cnt / len(kd_vals):.0f}%"
+                    for tag, cnt in rb_counter.most_common(3)
+                ]
+            if parts:
+                base_str = " ".join(parts)
+                if mean_kd_pct is not None:
+                    rb_str = f" [{' '.join(top_rb)}]" if top_rb else ""
+                    return f"{base_str} (k/d={mean_kd_pct:.1f}%{rb_str})"
+                return base_str
+
+    arm_fields = (
+        ("dense_1b", float(summary.get("arm_dense_1b_pct", 0.0))),
+        ("dense_2b", float(summary.get("arm_dense_2b_pct", 0.0))),
+        ("sp_1b", float(summary.get("arm_sp_1b_pct", 0.0))),
+        ("sp_2b", float(summary.get("arm_sp_2b_pct", 0.0))),
+        ("sp_4b", float(summary.get("arm_sp_4b_pct", 0.0))),
+        ("sp_8b", float(summary.get("arm_sp_8b_pct", 0.0))),
+        ("stc_1b", float(summary.get("arm_stc_1b_pct", 0.0))),
+        ("no_update", float(summary.get("arm_no_update_pct", 0.0))),
+    )
+    parts = [f"{name}:{pct:.1f}%" for name, pct in arm_fields if pct > 0.0]
+    if not parts:
+        bit_fields = (
+            ("1b", float(summary.get("bit_1_pct", 0.0))),
+            ("2b", float(summary.get("bit_2_pct", 0.0))),
+            ("4b", float(summary.get("bit_4_pct", 0.0))),
+            ("8b", float(summary.get("bit_8_pct", 0.0))),
+            ("no", float(summary.get("no_update_pct", 0.0))),
+        )
+        parts = [f"{name}:{pct:.1f}%" for name, pct in bit_fields if pct > 0.0]
+
+    accepted = int(summary.get("sparse_accepted_updates", 0))
+    sel_total = int(summary.get("accepted_conv_selected_params", 0)) + int(
+        summary.get("accepted_fc_selected_params", 0)
+    )
+    if accepted > 0 and d_dim > 0 and sel_total > 0:
+        kd_est = 100.0 * sel_total / (accepted * d_dim)
+        if parts:
+            return f"{' '.join(parts)} (k/d={kd_est:.1f}%)"
+    return " ".join(parts) if parts else "n/a"
+
+
 def _evaluate_run(run_dir: Path, tau: float | None, consecutive_required: int = 2) -> dict[str, Any] | None:
     s_path = run_dir / "summary.json"
     r_path = run_dir / "round_metrics.jsonl"
@@ -545,6 +634,14 @@ def _evaluate_run(run_dir: Path, tau: float | None, consecutive_required: int = 
     total_bytes = int(summary.get("total_sim_bytes", rows[-1].get("sim_cum_bytes", 0)))
     total_kb = total_bytes / 1024.0
     miss_pct = 100.0 * float(summary.get("deadline_miss_rate", 0.0))
+    reason_counts = summary.get("no_update_reason_counts") or {}
+    client_rounds = int(summary.get("client_rounds", 0))
+    contraction_infeasible_count = int(reason_counts.get("contraction_infeasible", 0))
+    contraction_infeasible_pct = (
+        100.0 * contraction_infeasible_count / client_rounds
+        if client_rounds > 0
+        else 0.0
+    )
     return {
         "reached_target": reached,
         "bytes_to_target": None if bytes_to_target is None else int(bytes_to_target),
@@ -560,7 +657,9 @@ def _evaluate_run(run_dir: Path, tau: float | None, consecutive_required: int = 
         "total_kb": total_kb,
         "miss_pct": miss_pct,
         "deadline_exceeded_pct": 100.0 * float(summary.get("deadline_exceeded_rate", 0.0)),
-        "no_update_reason_counts": summary.get("no_update_reason_counts", {}),
+        "contraction_infeasible_pct": contraction_infeasible_pct,
+        "no_update_reason_counts": reason_counts,
+        "arm_share": format_arm_share(summary, run_dir),
         "csi_error_model": summary.get("csi_error_model"),
         "csi_error_sigma": summary.get("csi_error_sigma"),
         "csi_backoff_factor": summary.get("csi_backoff_factor"),
@@ -610,6 +709,92 @@ def _matched_bytes_compare(
         "outcome": outcome,
         "candidate_round_at_budget": cand_point["round"],
         "baseline_round_at_budget": base_point["round"],
+    }
+
+
+def _compare_against_baseline(
+    cfg: dict[str, Any],
+    run_dirs: dict[tuple[str, float | None, str, str, float, float], Path],
+    grid: list[tuple[float, float]],
+    *,
+    candidate: str,
+    baseline: str,
+    require_strict_majority: bool,
+    min_dataset_wins: int,
+    matched_bytes_metric: Any,
+) -> dict[str, Any]:
+    pilot = _pilot_cfg(cfg)
+    dataset_results: dict[str, dict[str, Any]] = {}
+    for dataset in pilot["datasets"]:
+        ds = str(dataset)
+        strata_details: list[dict[str, Any]] = []
+        wins = losses = ties = incomplete = 0
+        for track, alpha in _tracks(cfg):
+            for sigma, backoff in grid:
+                cand_dir = run_dirs.get((track, alpha, ds, candidate, sigma, backoff))
+                base_dir = run_dirs.get((track, alpha, ds, baseline, sigma, backoff))
+                cmp = (
+                    _matched_bytes_compare(cand_dir, base_dir)
+                    if cand_dir is not None and base_dir is not None
+                    else None
+                )
+                entry: dict[str, Any] = {
+                    "track": track,
+                    "alpha": alpha,
+                    "csi_error_sigma": sigma,
+                    "csi_backoff_factor": backoff,
+                }
+                if cmp is None:
+                    incomplete += 1
+                    entry["outcome"] = "missing"
+                else:
+                    entry.update(cmp)
+                    if cmp["outcome"] == "win":
+                        wins += 1
+                    elif cmp["outcome"] == "loss":
+                        losses += 1
+                    else:
+                        ties += 1
+                strata_details.append(entry)
+        if incomplete > 0:
+            won: bool | None = None
+        elif require_strict_majority:
+            won = wins > losses
+        else:
+            won = wins >= losses
+        dataset_results[ds] = {
+            "won": won,
+            "wins": wins,
+            "losses": losses,
+            "ties": ties,
+            "incomplete": incomplete,
+            "strata": strata_details,
+        }
+    datasets_won = sum(1 for item in dataset_results.values() if item["won"] is True)
+    all_dataset_decisions_complete = all(
+        item["won"] is not None for item in dataset_results.values()
+    )
+    passed: bool | None = None
+    if all_dataset_decisions_complete:
+        passed = datasets_won >= int(min_dataset_wins)
+    return {
+        "candidate": candidate,
+        "baseline": baseline,
+        "matched_bytes_metric": matched_bytes_metric,
+        "min_dataset_wins": int(min_dataset_wins),
+        "datasets_won": datasets_won,
+        "datasets_total": len(dataset_results),
+        "dataset_results": dataset_results,
+        "passed": passed,
+        "decision": (
+            "pass_proceed_to_evidence_campaign"
+            if passed is True
+            else (
+                "fail_pivot_per_contingency"
+                if passed is False
+                else "pending_empirical_runs"
+            )
+        ),
     }
 
 
@@ -715,96 +900,30 @@ def build_pilot_v6_report(
     kill_cfg = pilot["kill_gate"]
     candidate = str(kill_cfg["candidate"])
     baseline = str(kill_cfg["baseline"])
-    dataset_results: dict[str, dict[str, Any]] = {}
-    for dataset in pilot["datasets"]:
-        ds = str(dataset)
-        strata_details: list[dict[str, Any]] = []
-        wins = losses = ties = incomplete = 0
-        for track, alpha in _tracks(cfg):
-            for sigma, backoff in grid:
-                cand_dir = run_dirs.get((track, alpha, ds, candidate, sigma, backoff))
-                base_dir = run_dirs.get((track, alpha, ds, baseline, sigma, backoff))
-                cmp = (
-                    _matched_bytes_compare(cand_dir, base_dir)
-                    if cand_dir is not None and base_dir is not None
-                    else None
-                )
-                entry: dict[str, Any] = {
-                    "track": track,
-                    "alpha": alpha,
-                    "csi_error_sigma": sigma,
-                    "csi_backoff_factor": backoff,
-                }
-                if cmp is None:
-                    incomplete += 1
-                    entry["outcome"] = "missing"
-                else:
-                    entry.update(cmp)
-                    if cmp["outcome"] == "win":
-                        wins += 1
-                    elif cmp["outcome"] == "loss":
-                        losses += 1
-                    else:
-                        ties += 1
-                strata_details.append(entry)
-        if incomplete > 0:
-            won: bool | None = None
-        elif kill_cfg.get("require_strict_dataset_majority", True):
-            won = wins > losses
-        else:
-            won = wins >= losses
-        if won is True:
-            dataset_results[ds] = {
-                "won": True,
-                "wins": wins,
-                "losses": losses,
-                "ties": ties,
-                "incomplete": incomplete,
-                "strata": strata_details,
-            }
-        elif won is False:
-            dataset_results[ds] = {
-                "won": False,
-                "wins": wins,
-                "losses": losses,
-                "ties": ties,
-                "incomplete": incomplete,
-                "strata": strata_details,
-            }
-        else:
-            dataset_results[ds] = {
-                "won": None,
-                "wins": wins,
-                "losses": losses,
-                "ties": ties,
-                "incomplete": incomplete,
-                "strata": strata_details,
-            }
-    datasets_won = sum(1 for item in dataset_results.values() if item["won"] is True)
-    all_dataset_decisions_complete = all(
-        item["won"] is not None for item in dataset_results.values()
+    require_strict = bool(kill_cfg.get("require_strict_dataset_majority", True))
+    kill_gate = _compare_against_baseline(
+        cfg,
+        run_dirs,
+        grid,
+        candidate=candidate,
+        baseline=baseline,
+        require_strict_majority=require_strict,
+        min_dataset_wins=int(kill_cfg["min_dataset_wins"]),
+        matched_bytes_metric=kill_cfg.get("matched_bytes_metric"),
     )
-    kill_passed: bool | None = None
-    if all_dataset_decisions_complete:
-        kill_passed = datasets_won >= int(kill_cfg["min_dataset_wins"])
-    kill_gate = {
-        "candidate": candidate,
-        "baseline": baseline,
-        "matched_bytes_metric": kill_cfg.get("matched_bytes_metric"),
-        "min_dataset_wins": int(kill_cfg["min_dataset_wins"]),
-        "datasets_won": datasets_won,
-        "datasets_total": len(dataset_results),
-        "dataset_results": dataset_results,
-        "passed": kill_passed,
-        "decision": (
-            "pass_proceed_to_evidence_campaign"
-            if kill_passed is True
-            else (
-                "fail_pivot_per_contingency"
-                if kill_passed is False
-                else "pending_empirical_runs"
-            )
-        ),
+    secondary_comparisons = {
+        str(other): _compare_against_baseline(
+            cfg,
+            run_dirs,
+            grid,
+            candidate=candidate,
+            baseline=str(other),
+            require_strict_majority=require_strict,
+            min_dataset_wins=int(kill_cfg["min_dataset_wins"]),
+            matched_bytes_metric=kill_cfg.get("matched_bytes_metric"),
+        )
+        for other in pilot["methods"]
+        if str(other) not in (candidate, baseline)
     }
 
     d3_cfg = pilot["d3_2_gate"]
@@ -919,6 +1038,7 @@ def build_pilot_v6_report(
         "runs": runs,
         "reach_summary": reach_summary,
         "kill_gate": kill_gate,
+        "secondary_comparisons": secondary_comparisons,
         "d3_2_gate": d3_gate,
         "notes": [
             "Validation split only (`skip_test_eval=True`); Test split is never evaluated.",
@@ -1004,8 +1124,9 @@ def render_pilot_v6_markdown(report: dict[str, Any]) -> str:
                 "## Per-Stratum Runs",
                 "",
                 "| Track | Dataset | Method | $\\sigma$ | $\\beta$ | Reached | $\\tau$ | "
-                "`bytes_to_target` (KB) | Total KB | Val EMA | Miss % | CSI raw overest. % |",
-                "| :--- | :--- | :--- | ---: | ---: | :---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+                "`bytes_to_target` (KB) | Total KB | Val EMA | Miss % | Deadl. % | Contr.Inf % | "
+                "CSI raw overest. % | Arm Share |",
+                "| :--- | :--- | :--- | ---: | ---: | :---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |",
             ]
         )
         for run in report["runs"]:
@@ -1021,7 +1142,8 @@ def render_pilot_v6_markdown(report: dict[str, Any]) -> str:
                 f"{run['csi_error_sigma']:.2f} | {run['csi_backoff_factor']:.2f} | "
                 f"{'Y' if run['reached_target'] else 'N'} | {_fmt_num(run['tau'])} | "
                 f"{b2t} | {run['total_kb']:.1f} | {run['final_val_score']:.4f} | "
-                f"{run['miss_pct']:.2f} | {raw_pct} |"
+                f"{run['miss_pct']:.2f} | {run['deadline_exceeded_pct']:.2f} | "
+                f"{run['contraction_infeasible_pct']:.2f} | {raw_pct} | `{run['arm_share']}` |"
             )
         lines.append("")
 
@@ -1045,6 +1167,27 @@ def render_pilot_v6_markdown(report: dict[str, Any]) -> str:
             f"{item['ties']} | {item['incomplete']} |"
         )
     lines.append("")
+
+    secondary = report.get("secondary_comparisons") or {}
+    if secondary:
+        lines.extend(["## Matched-Byte Comparisons vs. Additional Baselines", ""])
+        for base_name, cmp_block in sorted(secondary.items()):
+            lines.extend(
+                [
+                    f"### `{cmp_block['candidate']}` vs `{base_name}`",
+                    "",
+                    f"- Dataset wins: `{cmp_block['datasets_won']}/{cmp_block['datasets_total']}`",
+                    "",
+                    "| Dataset | Won | Wins | Losses | Ties | Missing strata |",
+                    "| :--- | :---: | ---: | ---: | ---: | ---: |",
+                ]
+            )
+            for ds, item in sorted(cmp_block["dataset_results"].items()):
+                lines.append(
+                    f"| `{ds}` | {item['won']} | {item['wins']} | {item['losses']} | "
+                    f"{item['ties']} | {item['incomplete']} |"
+                )
+            lines.append("")
 
     d3 = report["d3_2_gate"]
     lines.extend(
