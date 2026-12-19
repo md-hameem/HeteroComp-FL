@@ -29,6 +29,11 @@ SCRIPTS_DIR = ROOT_DIR / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
+from audit_pilot_v6_preflight import (  # noqa: E402
+    audit_baselines_and_seeds,
+    audit_pilot_v6_logs,
+    run_centralized_validation_check,
+)
 from run_pilot_v6 import (  # noqa: E402
     PILOT_V6_ANCHORS_SCHEMA,
     PILOT_V6_REPORT_SCHEMA,
@@ -733,6 +738,79 @@ class TestPilotV6Preregistration(unittest.TestCase):
                 self.assertEqual(resumed["skipped_complete"], len(shard0))
                 self.assertEqual(resumed["stopped_budget"], 0)
                 self.assertEqual(resumed["executed"], 0)
+
+    def test_audit_pilot_v6_preflight_helpers(self) -> None:
+        cfg = load_config(ROOT_DIR / "configs" / "base.yaml")
+        base_seed = audit_baselines_and_seeds(cfg)
+        self.assertTrue(base_seed["seed_independence"]["dirichlet_partition_differs"])
+        self.assertTrue(base_seed["seed_independence"]["model_init_weights_differs"])
+        self.assertTrue(base_seed["seed_independence"]["wireless_channel_and_csi_differ"])
+        self.assertEqual(len(base_seed["baselines"]), 10)
+        self.assertTrue(all(row["in_runner"] for row in base_seed["baselines"]))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            runs_dir = Path(tmp) / "runs_pilot_v6"
+            rdir = (
+                runs_dir
+                / "sigma_0.20"
+                / "beta_0.90"
+                / "track_a"
+                / "wisdm"
+                / "heterocomp"
+                / "seed_13"
+            )
+            _write_jsonl(
+                rdir / "client_metrics.jsonl",
+                [
+                    {
+                        "tier": "tier1_esp32s3",
+                        "sim_comp_time_s": 5.5776,
+                        "deadline_s": 1.5,
+                        "true_rate_bps": 80_000.0,
+                        "est_rate_bps": 90_000.0,
+                        "sim_energy_j": 2.85,
+                        "sim_tx_bytes": 320,
+                        "reason_code": "ok",
+                    },
+                    {
+                        "tier": "tier1_esp32s3",
+                        "sim_comp_time_s": 5.5776,
+                        "deadline_s": 1.5,
+                        "true_rate_bps": 80_000.0,
+                        "est_rate_bps": 100_000.0,
+                        "sim_energy_j": 2.80,
+                        "sim_tx_bytes": 49,
+                        "reason_code": "deadline_exceeded",
+                    },
+                    {
+                        "tier": "tier1_esp32s3",
+                        "sim_comp_time_s": 5.5776,
+                        "deadline_s": 1.5,
+                        "true_rate_bps": 80_000.0,
+                        "est_rate_bps": 80_000.0,
+                        "sim_energy_j": 2.79,
+                        "sim_tx_bytes": 49,
+                        "reason_code": "contraction_infeasible",
+                    },
+                ],
+            )
+            audit = audit_pilot_v6_logs(cfg, runs_dir=runs_dir)
+            self.assertEqual(audit["files_audited"], 1)
+            eng = audit["energy_by_tier"][0]
+            self.assertAlmostEqual(eng["b_eng_lt_b_time_true_pct"], 100.0)
+            self.assertAlmostEqual(eng["rem_energy_le_zero_pct"], 0.0)
+            waste = audit["waste_by_stratum"][0]
+            self.assertAlmostEqual(waste["abstained_pct"], 100.0 / 3.0, places=2)
+            self.assertAlmostEqual(waste["lost_pct"], 100.0 / 3.0, places=2)
+            # 80_000 * (1.5 - 0.05) / 8 / 1024 = 14.16 KB
+            self.assertAlmostEqual(waste["wasted_on_air_cutoff_kb"], (80_000 * 1.45 // 8) / 1024.0, places=2)
+
+            with patch("audit_pilot_v6_preflight.load_dataset_bundle", return_value=_edge_bundle()):
+                cent = run_centralized_validation_check(
+                    cfg, datasets=("edge_iiot",), seed=13, epochs=1, batch_size=32
+                )
+            self.assertEqual(len(cent), 2)
+            self.assertTrue(all(row["status"] == "ok" for row in cent))
 
 
 if __name__ == "__main__":
