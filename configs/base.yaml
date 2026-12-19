@@ -20,6 +20,11 @@ paths:
   run_root: ./runs
   checkpoint_root: ./checkpoints
 
+data:
+  # Optional lock for outer train/val/test subject or chunk permutation.
+  # null preserves legacy seed-coupled outer splits; Protocol v7 sets 13.
+  outer_split_seed: null
+
 datasets:
   uci_har:
     version: UCI-HAR
@@ -80,6 +85,12 @@ partitions:
     clients_per_round: 20
     alphas: [0.1, 0.5]
     min_samples_per_class_per_client: 2
+  rc_non_iid:
+    mode: resource_correlated_dirichlet
+    num_clients_train: 100
+    clients_per_round: 20
+    alpha: 0.1
+    tier1_skew_power: 3.0
 
 # FLOPs convention (D3.1 / Decision 1): measured forward+backward FLOPs per sample,
 # batch 32, multiply-add counted as 2 FLOPs with torch.utils.flop_counter.FlopCounterMode
@@ -150,6 +161,7 @@ compression:
   residual_staleness_decay: 0.9
   residual_norm_cap_multiplier: 5.0
   disable_error_feedback: false
+  downlink_int8: false
   # UnifiedRDController (canonical heterocomp) sparse menu locked to [1, 2, 4] (D3.1).
   unified:
     sparse_bits: [1, 2, 4]
@@ -218,20 +230,26 @@ radio_profiles:
 
 deadlines:
   tier1_esp32s3:
+    "50kbps_extreme": 1.5
     "100kbps": 7.0
     "100kbps_tight": 1.5
+    "250kbps_loose": 2.0
     "500kbps": 1.8
     "500kbps_tight": 0.8
     "2mbps": 0.9
   tier2_pi_zero_2w:
+    "50kbps_extreme": 2.0
     "100kbps": 8.0
     "100kbps_tight": 2.0
+    "250kbps_loose": 2.5
     "500kbps": 2.0
     "500kbps_tight": 1.0
     "2mbps": 1.0
   tier3_gateway:
+    "50kbps_extreme": 2.0
     "100kbps": 8.0
     "100kbps_tight": 2.0
+    "250kbps_loose": 2.5
     "500kbps": 2.0
     "500kbps_tight": 1.0
     "2mbps": 1.0

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
+import math
 import os
 import statistics
 import time
@@ -17,7 +18,10 @@ import yaml
 from sklearn.metrics import accuracy_score, f1_score  # type: ignore[import-untyped]
 from torch import nn
 
-from heterocomp.compression.quantizer import uniform_quantize_sparse
+from heterocomp.compression.quantizer import (
+    quantize_model_symmetric_int8,
+    uniform_quantize_sparse,
+)
 from heterocomp.compression.unified import (
     BAKEOFF_METHODS,
     UnifiedRDController,
@@ -43,12 +47,44 @@ from heterocomp.systems.radio import (
 from heterocomp.types import ChannelSample, HardwareTier, NoUpdateReason
 
 RADIO_SPEED_KEYS = {
+    "50kbps_extreme": ("nb_iot", 50_000.0),
     "100kbps": ("nb_iot", 100_000.0),
     "100kbps_tight": ("nb_iot", 100_000.0),
+    "250kbps_loose": ("lte_m", 250_000.0),
     "500kbps": ("lte_m", 500_000.0),
     "500kbps_tight": ("lte_m", 500_000.0),
     "2mbps": ("wifi_halow", 2_000_000.0),
 }
+
+
+def _resolve_stc_best_val(
+    cfg: dict[str, Any],
+    dataset: str,
+    track: str,
+) -> tuple[float | None, int | None]:
+    """Resolve frozen validation-selected ``(ratio, bit_width)`` for ``stc_best_val``."""
+    comp_cfg = cfg.get("compression", {}) or {}
+    sbv_cfg = comp_cfg.get("stc_best_val") or {}
+    ds_entry = sbv_cfg.get(dataset)
+    if isinstance(ds_entry, dict):
+        spec = ds_entry.get(track)
+        if isinstance(spec, dict) and "ratio" in spec and "bit_width" in spec:
+            return float(spec["ratio"]), int(spec["bit_width"])
+
+    default_path = Path(__file__).resolve().parents[3] / "experiments" / "stc_best_val_frozen.json"
+    frozen_path = Path(str(comp_cfg.get("stc_best_val_path", default_path)))
+    if frozen_path.is_file():
+        try:
+            payload = json.loads(frozen_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            payload = {}
+        selected = payload.get("selected", {})
+        if isinstance(selected, dict):
+            key = f"{dataset}|{track}"
+            spec = selected.get(key) or (selected.get(dataset) or {}).get(track)
+            if isinstance(spec, dict) and "ratio" in spec and "bit_width" in spec:
+                return float(spec["ratio"]), int(spec["bit_width"])
+    return None, None
 
 _FROM_CFG: Any = object()
 
@@ -234,6 +270,15 @@ def run_fl_experiment(
     )
     capped_ratio_cfg = (comp_cfg.get("capped_ratios", {}) or {}).get(method)
     capped_ratio = None if capped_ratio_cfg is None else float(capped_ratio_cfg)
+    capped_bit_width: int | None = None
+    if method == "stc_best_val":
+        sbv_ratio, sbv_bits = _resolve_stc_best_val(cfg, bundle.name, track)
+        if sbv_ratio is not None:
+            capped_ratio = sbv_ratio
+        if sbv_bits is not None:
+            capped_bit_width = sbv_bits
+    downlink_int8 = bool(comp_cfg.get("downlink_int8", False))
+    outer_split_seed = (cfg.get("data") or {}).get("outer_split_seed")
     resolved_lr = (
         float(lr)
         if lr is not None
@@ -295,6 +340,10 @@ def run_fl_experiment(
         "csi_backoff_factor": resolved_backoff,
         "rng_streams": rng_mode,
         "enforce_energy_cap": enforce_energy_cap,
+        "downlink_int8": downlink_int8,
+        "outer_split_seed": None if outer_split_seed is None else int(outer_split_seed),
+        "capped_ratio": capped_ratio,
+        "capped_bit_width": capped_bit_width,
     }
     fingerprints = {
         "protocol_sha256": protocol_sha256(cfg),
@@ -316,26 +365,47 @@ def run_fl_experiment(
             sort_keys=False,
         )
 
-    num_b_clients = int(cfg["partitions"]["track_b"]["num_clients_train"])
-    clients_x, clients_y = build_track_clients(
-        bundle, track=track, seed=seed, alpha=alpha, num_clients_track_b=num_b_clients
-    )
-    num_clients = len(clients_x)
-    if track in ("track_a", "step0_sanity"):
-        k_per_round = int(cfg["datasets"][bundle.name]["clients_per_round_natural"])
-    else:
-        k_per_round = int(cfg["partitions"]["track_b"]["clients_per_round"])
-    k_per_round = min(k_per_round, num_clients)
-
-    # Pre-stage client & eval tensors on device once to avoid per-step PCIe transfers
-    clients_x_t = [torch.from_numpy(x).to(device) for x in clients_x]
-    clients_y_t = [torch.from_numpy(y).to(device) for y in clients_y]
-    val_x_t = torch.from_numpy(bundle.val_x).to(device)
-    test_x_t = None if skip_test_eval else torch.from_numpy(bundle.test_x).to(device)
-
-    rngs = RunRngs(seed, num_clients=num_clients, mode=rng_mode)
     tiers = load_hardware_tiers(cfg)
-    client_tiers = _assign_client_tiers(num_clients, tiers, cfg["tier_mixture"], rngs.tiers)
+    if track == "rc_non_iid":
+        rc_cfg = (cfg.get("partitions", {}) or {}).get("rc_non_iid", {}) or {}
+        num_rc_clients = int(rc_cfg.get("num_clients_train", 100))
+        rngs = RunRngs(seed, num_clients=num_rc_clients, mode=rng_mode)
+        client_tiers = _assign_client_tiers(num_rc_clients, tiers, cfg["tier_mixture"], rngs.tiers)
+        clients_x, clients_y = build_track_clients(
+            bundle,
+            track=track,
+            seed=seed,
+            alpha=alpha,
+            num_clients_track_b=num_rc_clients,
+            tier_names=[t.name for t in client_tiers],
+            tier1_skew_power=float(rc_cfg.get("tier1_skew_power", 3.0)),
+        )
+        num_clients = len(clients_x)
+        k_per_round = min(int(rc_cfg.get("clients_per_round", 20)), num_clients)
+        clients_x_t = [torch.from_numpy(x).to(device) for x in clients_x]
+        clients_y_t = [torch.from_numpy(y).to(device) for y in clients_y]
+        val_x_t = torch.from_numpy(bundle.val_x).to(device)
+        test_x_t = None if skip_test_eval else torch.from_numpy(bundle.test_x).to(device)
+    else:
+        num_b_clients = int(cfg["partitions"]["track_b"]["num_clients_train"])
+        clients_x, clients_y = build_track_clients(
+            bundle, track=track, seed=seed, alpha=alpha, num_clients_track_b=num_b_clients
+        )
+        num_clients = len(clients_x)
+        if track in ("track_a", "step0_sanity"):
+            k_per_round = int(cfg["datasets"][bundle.name]["clients_per_round_natural"])
+        else:
+            k_per_round = int(cfg["partitions"]["track_b"]["clients_per_round"])
+        k_per_round = min(k_per_round, num_clients)
+
+        # Pre-stage client & eval tensors on device once to avoid per-step PCIe transfers
+        clients_x_t = [torch.from_numpy(x).to(device) for x in clients_x]
+        clients_y_t = [torch.from_numpy(y).to(device) for y in clients_y]
+        val_x_t = torch.from_numpy(bundle.val_x).to(device)
+        test_x_t = None if skip_test_eval else torch.from_numpy(bundle.test_x).to(device)
+
+        rngs = RunRngs(seed, num_clients=num_clients, mode=rng_mode)
+        client_tiers = _assign_client_tiers(num_clients, tiers, cfg["tier_mixture"], rngs.tiers)
     profile_key, median_bps = RADIO_SPEED_KEYS[radio_speed]
     access_delay_s = float(cfg["radio_profiles"][profile_key]["access_delay_s"])
 
@@ -350,6 +420,7 @@ def run_fl_experiment(
 
     global_model = build_model(bundle.name).to(device)
     local_model = copy.deepcopy(global_model).to(device)
+    broadcast_model = copy.deepcopy(global_model).to(device) if downlink_int8 else global_model
     param_shapes = [p.shape for p in global_model.parameters()]
     param_numels = [p.numel() for p in global_model.parameters()]
     d_total = sum(param_numels)
@@ -388,6 +459,7 @@ def run_fl_experiment(
     prox_mu = 0.01 if method == "fedprox" else 0.0
     cum_bytes = 0
     cum_downlink_bytes = 0
+    on_air_cutoff_wasted_bytes = 0
     ema_score: float | None = None
     ema_history: list[float] = []
     bytes_history: list[int] = []
@@ -430,6 +502,8 @@ def run_fl_experiment(
     ):
         for r_idx in range(1, server_rounds + 1):
             t_round0 = time.perf_counter()
+            if downlink_int8:
+                quantize_model_symmetric_int8(global_model, broadcast_model)
             selected = rngs.selection.choice(num_clients, size=k_per_round, replace=False)
 
             active_deltas: list[list[torch.Tensor]] = []
@@ -472,13 +546,13 @@ def run_fl_experiment(
                 true_energy_binding = true_budget.energy_binding
 
                 client_loss_val = (
-                    _eval_client_loss(global_model, clients_x_t[cid], clients_y_t[cid])
+                    _eval_client_loss(broadcast_model, clients_x_t[cid], clients_y_t[cid])
                     if method == "fedadaptq"
                     else 0.0
                 )
                 scaffold_corr = (c_global - c_clients[cid]) if method == "scaffold" else None
                 delta_flat = _local_train_step(
-                    global_model=global_model,
+                    global_model=broadcast_model,
                     local_model=local_model,
                     x_client_t=clients_x_t[cid],
                     y_client_t=clients_y_t[cid],
@@ -555,6 +629,7 @@ def run_fl_experiment(
                             sparse_bits=unified_sparse_bits,
                             sparse_ratios=unified_sparse_ratios,
                             capped_ratio=capped_ratio,
+                            capped_bit_width=capped_bit_width,
                         )
                     valid_update = res.valid_update
                     guard_triggered = res.guard_triggered
@@ -859,6 +934,10 @@ def run_fl_experiment(
                     arm_counts["no_update"] += 1
                     if reason_str == NoUpdateReason.ENERGY_EXCEEDED.value:
                         energy_drop_count += 1
+                    if reason_str == NoUpdateReason.DEADLINE_EXCEEDED.value:
+                        on_air_cutoff_wasted_bytes += (
+                            max(0, math.floor(rate_bps * max(0.0, deadline_s - access_delay_s))) // 8
+                        )
                 else:
                     if used_b in bit_counts:
                         bit_counts[used_b] += 1
@@ -942,9 +1021,9 @@ def run_fl_experiment(
                 for p, nw in zip(global_model.parameters(), next_weights, strict=True):
                     p.copy_(nw)
 
-            # Server broadcasts the full flat-float32 global model each round. This
-            # downlink is logged separately and is NOT part of uplink-only bytes_to_target.
-            round_downlink_bytes = d_total * 4
+            # Server broadcasts the full flat-float32 (or opt-in int8) global model each round.
+            # This downlink is logged separately and is NOT part of uplink-only bytes_to_target.
+            round_downlink_bytes = ((d_total * 8 + 32 + 7) // 8) if downlink_int8 else (d_total * 4)
             cum_bytes += round_bytes
             cum_downlink_bytes += round_downlink_bytes
             val_score = _evaluate_model(global_model, val_x_t, bundle.val_y, bundle.metric_name)
@@ -1010,6 +1089,8 @@ def run_fl_experiment(
         "final_test_score": test_score,
         "total_sim_bytes": cum_bytes,
         "total_sim_downlink_bytes": cum_downlink_bytes,
+        "total_sim_up_plus_down_bytes": cum_bytes + cum_downlink_bytes,
+        "downlink_int8": downlink_int8,
         "bytes_to_target_accounting": "uplink_only",
         "downlink_included_in_bytes_to_target": False,
         # Legacy name kept for existing reports: counts EVERY no-update (deadline, energy,
@@ -1020,6 +1101,11 @@ def run_fl_experiment(
         "deadline_exceeded_rate": no_update_reasons[NoUpdateReason.DEADLINE_EXCEEDED.value]
         / total_cnt,
         "energy_exceeded_rate": no_update_reasons[NoUpdateReason.ENERGY_EXCEEDED.value] / total_cnt,
+        "abstained_pct": 100.0
+        * no_update_reasons[NoUpdateReason.CONTRACTION_INFEASIBLE.value]
+        / total_cnt,
+        "lost_pct": 100.0 * no_update_reasons[NoUpdateReason.DEADLINE_EXCEEDED.value] / total_cnt,
+        "on_air_cutoff_wasted_bytes": on_air_cutoff_wasted_bytes,
         "no_update_reason_counts": dict(sorted(no_update_reasons.items())),
         "rng_streams": rng_mode,
         "enforce_energy_cap": enforce_energy_cap,

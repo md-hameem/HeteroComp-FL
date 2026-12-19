@@ -34,6 +34,7 @@ BAKEOFF_METHODS: tuple[str, ...] = (
     "stc_capped_gr_02",
     "stc_capped_gr",
     "stc_capped_gr_10",
+    "stc_best_val",
     "topk4_capped_gr",
     "topk2_capped_gr",
     "topk2_capped_gr_05",
@@ -439,6 +440,7 @@ def compress_bakeoff_compressor(
     sparse_bits: Sequence[int] = (1, 2, 4),
     sparse_ratios: Sequence[float] = _BAKEOFF_SPARSE_RATIOS,
     capped_ratio: float | None = None,
+    capped_bit_width: int | None = None,
 ) -> tuple[CompressionResult, torch.Tensor]:
     """Dispatch all 8 Golomb-Rice / Dual-Init bake-off compressors on a shared budget contract.
 
@@ -565,6 +567,7 @@ def compress_bakeoff_compressor(
         "stc_capped_gr_02",
         "stc_capped_gr",
         "stc_capped_gr_10",
+        "stc_best_val",
     ):
         if method == "topk4_capped_gr":
             b_val = 4
@@ -581,6 +584,11 @@ def compress_bakeoff_compressor(
         elif method == "stc_capped_gr_10":
             b_val = 1
             ratio = 0.10
+        elif method == "stc_best_val":
+            b_val = 1 if capped_bit_width is None else int(capped_bit_width)
+            ratio = 0.05 if capped_ratio is None else float(capped_ratio)
+            if b_val not in (1, 2, 4):
+                raise ValueError(f"stc_best_val bit_width must be in {{1, 2, 4}}, got {b_val}")
         else:
             b_val = 1
             ratio = 0.05
