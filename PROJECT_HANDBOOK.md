@@ -131,7 +131,8 @@ Alongside the `11` registered baselines in `src/heterocomp/baselines/registry.py
 | **Phases 10–11: Diagnostic & Pilot v5** | `e4f3db1`–`6e5fa49` | `kaggle_wisdm_diagnostic.ipynb` solved `WISDM-P -> WISDM-W` (`0.251 -> 0.7515`); Pilot v5 (`68` runs) verified `WISDM-W` (`0.735–0.747`) and Track B `60.3%` byte advantage. |
 | **Phase 12: Leak Fix & `bakeoff_v1`** | `83bf58c`–`c6945f7` | Eliminated `F5` `Edge-IIoTset` serialization leak (`333,473` exact dupes removed, `7 -> 0` mixed `'0'`/`'0.0'` columns, `dns.qry.name.len` `0.9999 -> 0.7233`, realistic `fedavg_ref` Val `0.408–0.418` Track A / `0.346–0.364` Track B), implemented real Golomb-Rice + Dual-Init 2-bit codec, and ran `65` Validation-only `bakeoff_v1` runs ([`BAKEOFF_V1_REPORT.md`](experiments/BAKEOFF_V1_REPORT.md)). |
 | **Phase 13: Validation `bakeoff_v2`** | — | Upgraded `UnifiedRDv2` (`sp_1b`, `k_cap(b)`, `0.85` CSI backoff) and ran `35` Validation-only runs ([`BAKEOFF_V2_REPORT.md`](experiments/BAKEOFF_V2_REPORT.md)): **`0.00%` misses (`35/35`)**, `stc_capped_gr` failed `WISDM-W` (`4/6`) & violated $\delta_{\min}$ (`4/6`), while `unified_rd_v2_lam10` reached `6/6` and beat `topk2_capped_gr` on `6/6` (`-37.8%` mean `b2t`, `-48.9%` mean Total KB, `-27.8%` mean energy). |
-| **Phase 14: Stage 1A/1B Compact Reset & `Pilot v6` Lock** | `ha-compact-models-reset` | Replaced oversized CNNs with 3-of-3 Tier-1 `< 3.0 J` compact models (`UCIHarMLP 19,238`, `DSCNN1D+GN+stats 11,218`, `EdgeIIoTMLP 15,247`), verified canonical **`lambda_rd = 32.0`** ($\lambda_{\text{bpp}} = 1.0$) in Stage 1B ([`PRECHECK_STAGE1B_REPORT.md`](experiments/PRECHECK_STAGE1B_REPORT.md); `5/6` reached, `5/6` wins vs `stc_capped_gr` & `topk2_capped_gr_05`, `0.0%` `DSCNN1D` conv starvation), and locked the `144`-job [`configs/pilot_v6.yaml`](configs/pilot_v6.yaml). |
+| **Phase 14: Stage 1A/1B Compact Reset & `Pilot v6` Lock** | `51fd0b7` (`#4`) | Replaced oversized CNNs with 3-of-3 Tier-1 `< 3.0 J` compact models (`UCIHarMLP 19,238`, `DSCNN1D+GN+stats 11,218`, `EdgeIIoTMLP 15,247`), verified canonical **`lambda_rd = 32.0`** ($\lambda_{\text{bpp}} = 1.0$) in Stage 1B ([`PRECHECK_STAGE1B_REPORT.md`](experiments/PRECHECK_STAGE1B_REPORT.md); `5/6` reached, `5/6` wins vs `stc_capped_gr` & `topk2_capped_gr_05`, `0.0%` `DSCNN1D` conv starvation), and locked the `144`-job [`configs/pilot_v6.yaml`](configs/pilot_v6.yaml). |
+| **Phase 15: P0.5 `Pilot v6` COMPLETE (PASSED)** | `ha-pilot-v6-results` | **`144/144` Validation-only runs** completed on Kaggle `GPU T4 x2` ([`PILOT_V6_REPORT.md`](experiments/PILOT_V6_REPORT.md); SHA-256 `cd9530f9...`). **Kill Gate PASSED `3/3`** vs. `stc_capped_gr` (`30/36` strata, **`18/18` Track B**, `+2.21 pp` overall / `+3.76 pp` Track B, `-41.3%` mean `b2t`); beat `topk2_capped_gr_05` **`3/3`** (`31/36`, `+2.59 pp`, `-48.4%` `b2t`) and `stc_capped_gr_02` **`2/3`** (`20/36`, `+0.76 pp` final EMA on `edge_iiot` Track B across `6/6` CSI cells). **D3.2 Gate SKIPPED** (`conv_selection_ratio = 0.5959 >= 0.50`, `zero_conv_rate = 0.000126`). **Algorithm & wire format permanently frozen.** |
 
 ### Verified Validation-Only `bakeoff_v1` & `bakeoff_v2` Findings (`100kbps_tight`, `120` Rounds, `seed=13`, Zero Test Access)
 - **`stc_capped_gr` Failed Under Tight Deadlines (`bakeoff_v2`):** Budget-capped static 1-bit ternary failed both `WISDM-W` regimes (`4/6` reached: `0.6103` NR Track A, `0.4992` NR Track B), violated $\delta_{\min} = 0.05$ on **`4/6` regimes** (`0.0165–0.0486`), and failed the `±15%` CSI check (`0.8907` NR).
@@ -154,20 +155,22 @@ HeteroComp-FL/
 ├── configs/
 │   ├── base.yaml                   # Spec v3.0+ single source of truth
 │   ├── kaggle.yaml                 # Kaggle paths, 4-worker cap, 11.5h budget guard
+│   ├── pilot_v6.yaml               # Frozen 144-job, 200r Pilot v6 config (lambda_rd=32.0)
 │   ├── pilot_v5.yaml               # 1-seed, 150r Pilot v5 override
 │   ├── step0_sanity.yaml           # 50r dataset/model pre-flight override
 │   └── ablations/                  # 4 Spec v3.0 ablation YAMLs (incl. greedy_mse)
 ├── data/                           # Data guide (raw datasets gitignored)
 ├── docs/
 │   ├── LITERATURE_EVIDENCE_REVIEW.md
-│   ├── RESEARCH_LOG.md             # Full chronological phases 1–13
+│   ├── RESEARCH_LOG.md             # Full chronological phases 1–15
 │   ├── TEAM_WORKFLOW.md            # 4-author ownership matrix & IEEE IoT-J rules
 │   ├── REPRODUCIBILITY.md          # Determinism, censoring & hardware checks
 │   ├── KAGGLE_GUIDE.md             # Dual-T4 sharding & resume guide
 │   ├── meeting_dec16/              # Dec 16 team sync slides + hardened SVG/PNG diagrams
 │   └── figures/ & specs/           # Tracked PNG figures & Spec v3.0 blueprint
-├── experiments/                    # `BAKEOFF_V1_REPORT.md`, `BAKEOFF_V2_REPORT.md`, `edge_leak_audit.json`, Pilot v1–v4 CSVs
+├── experiments/                    # `PILOT_V6_REPORT.md`, `pilot_v6_report.json`, `BAKEOFF_V1/V2_REPORT.md`, `edge_leak_audit.json`, Pilot v1–v4 CSVs
 ├── notebooks/
+│   ├── kaggle_pilot_v6.ipynb       # P0.5 144-job Pilot v6 sweep notebook
 │   ├── kaggle_bakeoff_v1.ipynb     # Leak-audit & Golomb-Rice bakeoff v1 notebook
 │   ├── kaggle_bakeoff_v2.ipynb     # Path A vs B validation bakeoff v2 notebook
 │   ├── kaggle_pilot_v5.ipynb       # Pilot v5 (Stages A, B, C) notebook
@@ -175,9 +178,9 @@ HeteroComp-FL/
 │   ├── kaggle_runner.ipynb         # Multi-seed sweep template
 │   └── archive/                    # Executed notebooks (`bakeoff_v1_executed.ipynb`, `bakeoff_v2_executed.ipynb`, etc.)
 ├── paper/                          # IEEEtran manuscript skeleton (`main.tex`, `.bib`)
-├── scripts/                        # `run_validation_bakeoff.py`, `run_bakeoff_v2.py`, `run_pilot_v5.py`, `profile_sbc.py`, etc.
+├── scripts/                        # `run_pilot_v6.py`, `run_precheck.py`, `run_validation_bakeoff.py`, `run_bakeoff_v2.py`, `profile_sbc.py`, etc.
 ├── src/heterocomp/                 # Core package (`systems`, `fl`, `compression`, `baselines`, `data`, `models`, `eval`, `runtime`)
-└── tests/                          # Unit & contract suite (`42` tests)
+└── tests/                          # Unit & contract suite (`79` tests)
 ```
 
 ### Local Verification Commands
@@ -206,13 +209,13 @@ python scripts/profile_sbc.py --dim 24534 --b-max 40000 --iters 50
 
 ## 7. Exact Pause Point & Step-by-Step Roadmap ("Where We Stopped & What We Do Next")
 
-- **CURRENT STATUS (`bakeoff_v2` Archived → Dec 16 Team Sync & Sign-Off):** Both `BAKEOFF_V1_REPORT.md` and `BAKEOFF_V2_REPORT.md` are archived, zero Test-split data has been touched during controller selection, and the Dec 16 presentation + diagrams live in [`docs/meeting_dec16/`](docs/meeting_dec16/).
+- **CURRENT STATUS (`P0.5 Pilot v6` COMPLETE [PASSED] → Ready for Phase 2 Multi-Seed Sweeps):** All `144/144` P0.5 Pilot v6 Validation runs passed ([`experiments/PILOT_V6_REPORT.md`](experiments/PILOT_V6_REPORT.md)), the Primary Kill Gate passed `3/3`, Conditional D3.2 was skipped (`conv_selection_ratio = 0.5959`), and the algorithm & Golomb-Rice wire format are permanently frozen.
 
-### Phase 1 — Dec 16 Sign-Off, `{sp_1b, sp_2b, sp_4b}` Check & Config Hash Freeze (`F6`) *(Immediate Next Step)*
-1. Team locks `{sp_1b, sp_2b, sp_4b}` (dropping `sp_8b` to eliminate `UCI-HAR Track B` layer starvation), final author order (`Hamim -> Asif -> Poudel -> Biswas`), `deadlines.enforce_energy_cap: false`, and Decision #2 (`NOTE.md`) physical `F10` scope (`1× ESP32-S3-DevKitC-1 N8R8` on `Edge-IIoTset`).
-2. Run a ~15-min Validation-only check confirming `{sp_1b, sp_2b, sp_4b}` + `200`-round horizon + lazy `k_cap` on `UCI-HAR Track B` and `±15%` CSI backoff, then freeze the **pre-registered SHA-256 config hash** (`F6`) before evaluating Test.
+### Phase 1 — P0.5 Pilot v6 Validation Gate & Algorithm Freeze *(COMPLETE — PASSED)*
+1. **Compact 3-of-3 Models & Pre-Flight (`#4`):** Locked `{sp_1b, sp_2b, sp_4b}` sparse menu, deterministic tie-breaking, Proposition 1 exact spike preservation, `deadlines.enforce_energy_cap: false`, and compact Tier-1 `< 3.0 J` models (`UCIHarMLP 19,238`, `DSCNN1D+GN+Stats 11,218`, `EdgeIIoTMLP 15,247`).
+2. **P0.5 `Pilot v6` (`144/144` Passed, Protocol SHA-256 `cd9530f9...`):** Passed Primary Kill Gate `3/3` vs `stc_capped_gr` (`30/36` strata, `18/18` Track B, `+2.21 pp` overall / `+3.76 pp` Track B, `-41.3%` `b2t`), beat `topk2_capped_gr_05` `3/3` (`31/36`), beat `stc_capped_gr_02` `2/3` (`20/36`), and skipped D3.2 (`conv_selection_ratio = 0.5959`). **`lambda_rd = 32.0`, `residual_staleness_decay = 0.9`, and `{sp_1b, sp_2b, sp_4b}` are permanently frozen.**
 
-### Phase 2 — Full 5-Seed Paper Sweeps (`Track A`, `Track B`, `rc-non-iid` & Core Ablations)
+### Phase 2 — Full 5-Seed Paper Sweeps (`Track A`, `Track B`, `rc-non-iid` & Core Ablations) *(Active Next Step)*
 Run across frozen seeds `[13, 29, 47, 71, 101]` on Kaggle `GPU T4 x2`:
 - **Track A (`natural`) & Track B (`N = 100, K = 20`, $\alpha \in \{0.1, 0.5\}$):** Clean `UCI-HAR`, `WISDM-W`, leak-free `Edge-IIoTset` across tight deadlines with `0.85` CSI backoff.
 - **Compact 8-Page Ablation & Swap Budget:** `4` core ablations (`lambda_rd=0`, no Dual-Init 2b, no `sp_1b`, no staleness decay) + **`rc-non-iid` swap control** + forced dropout stress tests (`10%`/`30%`).
