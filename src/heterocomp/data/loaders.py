@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import urllib.request
 import zipfile
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -16,7 +17,11 @@ from sklearn.naive_bayes import GaussianNB  # type: ignore[import-untyped]
 from sklearn.preprocessing import StandardScaler  # type: ignore[import-untyped]
 from sklearn.tree import DecisionTreeClassifier  # type: ignore[import-untyped]
 
-from heterocomp.data.splits import dirichlet_partition, inspect_edge_iiot_ordering
+from heterocomp.data.splits import (
+    dirichlet_partition,
+    inspect_edge_iiot_ordering,
+    rc_non_iid_partition,
+)
 
 EDGE_IIOT_LEAKY_AND_LABEL_COLS = frozenset(
     {
@@ -151,7 +156,12 @@ def ensure_uci_har(ds_dir: Path) -> Path:
     return found
 
 
-def load_uci_har(data_root: str | Path, seed: int = 13, download: bool = False) -> DatasetBundle:
+def load_uci_har(
+    data_root: str | Path,
+    seed: int = 13,
+    download: bool = False,
+    outer_split_seed: int | None = None,
+) -> DatasetBundle:
     """Load UCI-HAR with disjoint 21 train / 4 val / 5 test subject split and train-only scaling."""
     ds_dir = resolve_dataset_dir(data_root, "uci_har")
     root = ensure_uci_har(ds_dir) if download else _find_uci_har_root(ds_dir)
@@ -171,7 +181,8 @@ def load_uci_har(data_root: str | Path, seed: int = 13, download: bool = False) 
     s_all = np.concatenate([s_tr, s_te], axis=0)
 
     subjects = np.unique(s_all)
-    rng = np.random.default_rng(seed)
+    split_seed = seed if outer_split_seed is None else int(outer_split_seed)
+    rng = np.random.default_rng(split_seed)
     perm_subj = rng.permutation(subjects)
     train_subj = perm_subj[:21]
     val_subj = perm_subj[21:25]
@@ -331,6 +342,7 @@ def load_wisdm(
     download: bool = False,
     window_samples: int = 200,
     stride_samples: int = 100,
+    outer_split_seed: int | None = None,
 ) -> DatasetBundle:
     """Load WISDM-W (smartwatch 8-ch, 20 Hz resampled, orient-inv) with 35/8/8 subject split."""
     ds_dir = resolve_dataset_dir(data_root, "wisdm")
@@ -351,7 +363,8 @@ def load_wisdm(
     act_codes = [c for c in "ABCDEFGHIJKLMOPQRS"]
     act_to_idx = {code: idx for idx, code in enumerate(act_codes)}
 
-    rng = np.random.default_rng(seed)
+    split_seed = seed if outer_split_seed is None else int(outer_split_seed)
+    rng = np.random.default_rng(split_seed)
     perm = rng.permutation(subj_ids[:51])
     train_subj, val_subj, test_subj = perm[:35], perm[35:43], perm[43:51]
 
@@ -722,6 +735,7 @@ def load_edge_iiot(
     seed: int = 13,
     num_features: int = 46,
     session_block_size: int = 20000,
+    outer_split_seed: int | None = None,
 ) -> DatasetBundle:
     """Load Edge-IIoTset CSV with zero-canonicalization, exact-row dedup, and contiguous chunks."""
     ds_dir = resolve_dataset_dir(data_root, "edge_iiot")
@@ -754,7 +768,8 @@ def load_edge_iiot(
     y_all = y_raw[keep_mask]
 
     n_chunks = 15
-    rng = np.random.default_rng(seed)
+    split_seed = seed if outer_split_seed is None else int(outer_split_seed)
+    rng = np.random.default_rng(split_seed)
     chunks = _build_contiguous_edge_chunks(
         y_all=y_all,
         n_classes=len(classes),
@@ -790,11 +805,16 @@ def load_dataset_bundle(
     cfg: dict[str, Any],
     seed: int = 13,
     download: bool = False,
+    outer_split_seed: int | None = None,
 ) -> DatasetBundle:
     """Dispatch loader by dataset name using frozen Spec v3.0 parameters."""
     data_root = cfg["paths"]["data_root"]
+    if outer_split_seed is None:
+        raw_outer = (cfg.get("data") or {}).get("outer_split_seed")
+        if raw_outer is not None:
+            outer_split_seed = int(raw_outer)
     if dataset_name == "uci_har":
-        return load_uci_har(data_root, seed=seed, download=download)
+        return load_uci_har(data_root, seed=seed, download=download, outer_split_seed=outer_split_seed)
     if dataset_name == "wisdm":
         ds_cfg = cfg["datasets"]["wisdm"]
         return load_wisdm(
@@ -803,6 +823,7 @@ def load_dataset_bundle(
             download=download,
             window_samples=int(ds_cfg["window_samples"]),
             stride_samples=int(ds_cfg["stride_samples"]),
+            outer_split_seed=outer_split_seed,
         )
     if dataset_name == "edge_iiot":
         ds_cfg = cfg["datasets"]["edge_iiot"]
@@ -811,6 +832,7 @@ def load_dataset_bundle(
             seed=seed,
             num_features=int(ds_cfg["num_features"]),
             session_block_size=int(ds_cfg["session_block_size"]),
+            outer_split_seed=outer_split_seed,
         )
     raise ValueError(f"Unknown dataset: {dataset_name!r}")
 
@@ -821,8 +843,10 @@ def build_track_clients(
     seed: int,
     alpha: float | None = None,
     num_clients_track_b: int = 100,
+    tier_names: Sequence[str] | None = None,
+    tier1_skew_power: float = 3.0,
 ) -> tuple[list[np.ndarray], list[np.ndarray]]:
-    """Build Track A / Step 0 (natural) or Track B (Dirichlet shard over train split only)."""
+    """Build Track A (natural), Track B (Dirichlet), or rc_non_iid (tier-skewed) clients."""
     if track in ("track_a", "step0_sanity"):
         return bundle.train_clients_x, bundle.train_clients_y
     if track == "track_b":
@@ -835,6 +859,24 @@ def build_track_clients(
             num_clients=num_clients_track_b,
             alpha=float(alpha),
             seed=seed,
+            min_samples_per_client=1,
+        )
+        return [x_train[idx] for idx in shards], [y_train[idx] for idx in shards]
+    if track == "rc_non_iid":
+        use_alpha = 0.1 if alpha is None else float(alpha)
+        if tier_names is None or len(tier_names) != num_clients_track_b:
+            raise ValueError(
+                f"rc_non_iid requires tier_names of length {num_clients_track_b}, "
+                f"got {None if tier_names is None else len(tier_names)}"
+            )
+        x_train = np.concatenate(bundle.train_clients_x, axis=0)
+        y_train = np.concatenate(bundle.train_clients_y, axis=0)
+        shards = rc_non_iid_partition(
+            labels=y_train,
+            tier_names=tier_names,
+            alpha=use_alpha,
+            seed=seed,
+            tier1_skew_power=float(tier1_skew_power),
             min_samples_per_client=1,
         )
         return [x_train[idx] for idx in shards], [y_train[idx] for idx in shards]

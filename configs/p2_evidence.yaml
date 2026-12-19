@@ -1,0 +1,99 @@
+# HeteroComp-FL Protocol v7 Full Evidence Sweep Configuration (P2)
+# Enforces cross-seed outer_split_seed=13, true energy+deadline caps, and pre-Test stc_best_val freeze.
+extends: kaggle.yaml
+
+seeds: [13, 29, 47, 71, 101]
+
+data:
+  outer_split_seed: 13
+
+federated:
+  server_rounds: 200
+
+csi:
+  error_model: gaussian_log_normal
+  sigma: 0.20
+  backoff_factor: 0.90
+  uniform_error_frac: 0.0
+
+compression:
+  lambda_rd: 32.0
+  residual_staleness_decay: 0.9
+  downlink_int8: false
+
+deadlines:
+  enforce_energy_cap: true
+
+p2_evidence:
+  schema_version: p2_evidence_config_v1
+  round_horizon: 200
+  datasets: [uci_har, wisdm, edge_iiot]
+  seeds: [13, 29, 47, 71, 101]
+  ablation_seeds: [13, 29, 47]
+  csi_sigma: 0.20
+  csi_backoff: 0.90
+  main_radio_speed: 100kbps_tight
+  extra_radio_speeds: [50kbps_extreme, 250kbps_loose]
+  anchor_method: fedavg_ref
+  anchor_ref_window_rounds: 10
+  target_rules:
+    edge_iiot_offset: 0.02
+    other_offset: 0.01
+    rounding: floor_milli
+  frozen_stc_path: experiments/stc_best_val_frozen.json
+  main_tracks:
+    - track: track_a
+      alpha: null
+    - track: track_b
+      alpha: 0.1
+  main_methods:
+    - heterocomp
+    - dense_sign_ef
+    - stc_capped_gr
+    - stc_capped_gr_02
+    - topk2_capped_gr_05
+    - stc_best_val
+    - anycost_rate_map
+    - fedsparq
+  alpha05_methods:
+    - heterocomp
+    - dense_sign_ef
+    - stc_capped_gr
+    - stc_capped_gr_02
+    - topk2_capped_gr_05
+    - stc_best_val
+    - anycost_rate_map
+    - fedsparq
+  rc_non_iid_methods:
+    - heterocomp
+    - stc_capped_gr_02
+    - stc_best_val
+    - topk2_capped_gr_05
+  radio_methods:
+    - heterocomp
+    - stc_capped_gr_02
+    - stc_best_val
+    - topk2_capped_gr_05
+    - dense_sign_ef
+  ablation_variants:
+    - name: greedy_mse_lam0
+      method: heterocomp
+      lambda_rd: 0.0
+    - name: rd_lam10
+      method: heterocomp
+      lambda_rd: 10.0
+    - name: rd_lam32_nodecay
+      method: heterocomp
+      lambda_rd: 32.0
+      residual_staleness_decay: 1.0
+    - name: rd_lam32_noguard
+      method: heterocomp
+      lambda_rd: 32.0
+      delta_min: -1.0e9
+    - name: rd_lam32_noef
+      method: heterocomp
+      lambda_rd: 32.0
+      disable_error_feedback: true
+  int8_dl_methods:
+    - heterocomp
+    - stc_best_val

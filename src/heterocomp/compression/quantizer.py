@@ -110,3 +110,15 @@ def scaled_sign_1bit_quantize_np(values: np.ndarray) -> tuple[np.ndarray, float]
         return np.zeros_like(vals, dtype=np.float32), 0.0
     q_out = np.where(vals >= 0.0, np.float32(mu), np.float32(-mu)).astype(np.float32, copy=False)
     return q_out, mu
+
+
+def quantize_model_symmetric_int8(src_model: torch.nn.Module, dst_model: torch.nn.Module) -> None:
+    """Copy per-tensor symmetric 8-bit mid-tread quantized weights from ``src_model`` into ``dst_model``."""
+    with torch.no_grad():
+        for sp, dp in zip(src_model.parameters(), dst_model.parameters(), strict=True):
+            q_tensor, _ = uniform_quantize_sparse(
+                sp.detach(),
+                bit_width=8,
+                clip_percentile=100.0,
+            )
+            dp.copy_(q_tensor)
