@@ -1,0 +1,958 @@
+{
+  "schema_version": "stc_best_val_frozen_v1",
+  "validation_only": true,
+  "outer_split_seed": 13,
+  "seed": 13,
+  "csi_sigma": 0.2,
+  "csi_backoff": 0.9,
+  "enforce_energy_cap": true,
+  "protocol_sha256": "d0663caeb4aee9a23982cb3d7ec6705d1b1023ed4f60bb03eea9378e827f7f3d",
+  "selected": {
+    "edge_iiot|track_a": {
+      "dataset": "edge_iiot",
+      "track": "track_a",
+      "alpha": null,
+      "ratio": 0.02,
+      "bit_width": 4,
+      "arm_tag": "r02_b4",
+      "final_val_score": 0.4200995235093926,
+      "total_sim_bytes": 463772,
+      "no_update_rate": 0.011
+    },
+    "edge_iiot|track_b": {
+      "dataset": "edge_iiot",
+      "track": "track_b",
+      "alpha": 0.1,
+      "ratio": 0.05,
+      "bit_width": 2,
+      "arm_tag": "r05_b2",
+      "final_val_score": 0.3815930306883114,
+      "total_sim_bytes": 3158676,
+      "no_update_rate": 0.01675
+    },
+    "uci_har|track_a": {
+      "dataset": "uci_har",
+      "track": "track_a",
+      "alpha": null,
+      "ratio": 0.02,
+      "bit_width": 2,
+      "arm_tag": "r02_b2",
+      "final_val_score": 0.9601042939751927,
+      "total_sim_bytes": 681546,
+      "no_update_rate": 0.007857142857142858
+    },
+    "uci_har|track_b": {
+      "dataset": "uci_har",
+      "track": "track_b",
+      "alpha": 0.1,
+      "ratio": 0.02,
+      "bit_width": 2,
+      "arm_tag": "r02_b2",
+      "final_val_score": 0.9375291820358376,
+      "total_sim_bytes": 1959423,
+      "no_update_rate": 0.009
+    },
+    "wisdm|track_a": {
+      "dataset": "wisdm",
+      "track": "track_a",
+      "alpha": null,
+      "ratio": 0.05,
+      "bit_width": 1,
+      "arm_tag": "r05_b1",
+      "final_val_score": 0.5652684329138474,
+      "total_sim_bytes": 1223467,
+      "no_update_rate": 0.03
+    },
+    "wisdm|track_b": {
+      "dataset": "wisdm",
+      "track": "track_b",
+      "alpha": 0.1,
+      "ratio": 0.05,
+      "bit_width": 4,
+      "arm_tag": "r05_b4",
+      "final_val_score": 0.45770142519666407,
+      "total_sim_bytes": 2748273,
+      "no_update_rate": 0.04575
+    }
+  },
+  "by_dataset_track": {
+    "edge_iiot": {
+      "track_a": {
+        "dataset": "edge_iiot",
+        "track": "track_a",
+        "alpha": null,
+        "ratio": 0.02,
+        "bit_width": 4,
+        "arm_tag": "r02_b4",
+        "final_val_score": 0.4200995235093926,
+        "total_sim_bytes": 463772,
+        "no_update_rate": 0.011
+      },
+      "track_b": {
+        "dataset": "edge_iiot",
+        "track": "track_b",
+        "alpha": 0.1,
+        "ratio": 0.05,
+        "bit_width": 2,
+        "arm_tag": "r05_b2",
+        "final_val_score": 0.3815930306883114,
+        "total_sim_bytes": 3158676,
+        "no_update_rate": 0.01675
+      }
+    },
+    "uci_har": {
+      "track_a": {
+        "dataset": "uci_har",
+        "track": "track_a",
+        "alpha": null,
+        "ratio": 0.02,
+        "bit_width": 2,
+        "arm_tag": "r02_b2",
+        "final_val_score": 0.9601042939751927,
+        "total_sim_bytes": 681546,
+        "no_update_rate": 0.007857142857142858
+      },
+      "track_b": {
+        "dataset": "uci_har",
+        "track": "track_b",
+        "alpha": 0.1,
+        "ratio": 0.02,
+        "bit_width": 2,
+        "arm_tag": "r02_b2",
+        "final_val_score": 0.9375291820358376,
+        "total_sim_bytes": 1959423,
+        "no_update_rate": 0.009
+      }
+    },
+    "wisdm": {
+      "track_a": {
+        "dataset": "wisdm",
+        "track": "track_a",
+        "alpha": null,
+        "ratio": 0.05,
+        "bit_width": 1,
+        "arm_tag": "r05_b1",
+        "final_val_score": 0.5652684329138474,
+        "total_sim_bytes": 1223467,
+        "no_update_rate": 0.03
+      },
+      "track_b": {
+        "dataset": "wisdm",
+        "track": "track_b",
+        "alpha": 0.1,
+        "ratio": 0.05,
+        "bit_width": 4,
+        "arm_tag": "r05_b4",
+        "final_val_score": 0.45770142519666407,
+        "total_sim_bytes": 2748273,
+        "no_update_rate": 0.04575
+      }
+    }
+  },
+  "candidates": {
+    "uci_har|track_a": [
+      {
+        "dataset": "uci_har",
+        "track": "track_a",
+        "alpha": null,
+        "ratio": 0.01,
+        "bit_width": 1,
+        "arm_tag": "r01_b1",
+        "final_val_score": 0.9549575324312333,
+        "total_sim_bytes": 380168,
+        "no_update_rate": 0.005714285714285714
+      },
+      {
+        "dataset": "uci_har",
+        "track": "track_a",
+        "alpha": null,
+        "ratio": 0.01,
+        "bit_width": 2,
+        "arm_tag": "r01_b2",
+        "final_val_score": 0.9577762939729995,
+        "total_sim_bytes": 418257,
+        "no_update_rate": 0.005714285714285714
+      },
+      {
+        "dataset": "uci_har",
+        "track": "track_a",
+        "alpha": null,
+        "ratio": 0.01,
+        "bit_width": 4,
+        "arm_tag": "r01_b4",
+        "final_val_score": 0.9588963369218337,
+        "total_sim_bytes": 477417,
+        "no_update_rate": 0.0064285714285714285
+      },
+      {
+        "dataset": "uci_har",
+        "track": "track_a",
+        "alpha": null,
+        "ratio": 0.02,
+        "bit_width": 1,
+        "arm_tag": "r02_b1",
+        "final_val_score": 0.9588006162147333,
+        "total_sim_bytes": 611667,
+        "no_update_rate": 0.007857142857142858
+      },
+      {
+        "dataset": "uci_har",
+        "track": "track_a",
+        "alpha": null,
+        "ratio": 0.02,
+        "bit_width": 2,
+        "arm_tag": "r02_b2",
+        "final_val_score": 0.9601042939751927,
+        "total_sim_bytes": 681546,
+        "no_update_rate": 0.007857142857142858
+      },
+      {
+        "dataset": "uci_har",
+        "track": "track_a",
+        "alpha": null,
+        "ratio": 0.02,
+        "bit_width": 4,
+        "arm_tag": "r02_b4",
+        "final_val_score": 0.9582258433460114,
+        "total_sim_bytes": 800431,
+        "no_update_rate": 0.012142857142857143
+      },
+      {
+        "dataset": "uci_har",
+        "track": "track_a",
+        "alpha": null,
+        "ratio": 0.03,
+        "bit_width": 1,
+        "arm_tag": "r03_b1",
+        "final_val_score": 0.9590341273269388,
+        "total_sim_bytes": 819308,
+        "no_update_rate": 0.013571428571428571
+      },
+      {
+        "dataset": "uci_har",
+        "track": "track_a",
+        "alpha": null,
+        "ratio": 0.03,
+        "bit_width": 2,
+        "arm_tag": "r03_b2",
+        "final_val_score": 0.9584207522785373,
+        "total_sim_bytes": 918445,
+        "no_update_rate": 0.015
+      },
+      {
+        "dataset": "uci_har",
+        "track": "track_a",
+        "alpha": null,
+        "ratio": 0.03,
+        "bit_width": 4,
+        "arm_tag": "r03_b4",
+        "final_val_score": 0.9579103512895041,
+        "total_sim_bytes": 1099799,
+        "no_update_rate": 0.015714285714285715
+      },
+      {
+        "dataset": "uci_har",
+        "track": "track_a",
+        "alpha": null,
+        "ratio": 0.05,
+        "bit_width": 1,
+        "arm_tag": "r05_b1",
+        "final_val_score": 0.9568956783746148,
+        "total_sim_bytes": 1197794,
+        "no_update_rate": 0.015714285714285715
+      },
+      {
+        "dataset": "uci_har",
+        "track": "track_a",
+        "alpha": null,
+        "ratio": 0.05,
+        "bit_width": 2,
+        "arm_tag": "r05_b2",
+        "final_val_score": 0.958491561344598,
+        "total_sim_bytes": 1354534,
+        "no_update_rate": 0.017857142857142856
+      },
+      {
+        "dataset": "uci_har",
+        "track": "track_a",
+        "alpha": null,
+        "ratio": 0.05,
+        "bit_width": 4,
+        "arm_tag": "r05_b4",
+        "final_val_score": 0.95547479620145,
+        "total_sim_bytes": 1645669,
+        "no_update_rate": 0.02214285714285714
+      }
+    ],
+    "wisdm|track_a": [
+      {
+        "dataset": "wisdm",
+        "track": "track_a",
+        "alpha": null,
+        "ratio": 0.01,
+        "bit_width": 1,
+        "arm_tag": "r01_b1",
+        "final_val_score": 0.5256073465066216,
+        "total_sim_bytes": 426893,
+        "no_update_rate": 0.014583333333333334
+      },
+      {
+        "dataset": "wisdm",
+        "track": "track_a",
+        "alpha": null,
+        "ratio": 0.01,
+        "bit_width": 2,
+        "arm_tag": "r01_b2",
+        "final_val_score": 0.5214248539472797,
+        "total_sim_bytes": 468206,
+        "no_update_rate": 0.01625
+      },
+      {
+        "dataset": "wisdm",
+        "track": "track_a",
+        "alpha": null,
+        "ratio": 0.01,
+        "bit_width": 4,
+        "arm_tag": "r01_b4",
+        "final_val_score": 0.512630232014733,
+        "total_sim_bytes": 523142,
+        "no_update_rate": 0.016666666666666666
+      },
+      {
+        "dataset": "wisdm",
+        "track": "track_a",
+        "alpha": null,
+        "ratio": 0.02,
+        "bit_width": 1,
+        "arm_tag": "r02_b1",
+        "final_val_score": 0.5611028301797928,
+        "total_sim_bytes": 653865,
+        "no_update_rate": 0.02
+      },
+      {
+        "dataset": "wisdm",
+        "track": "track_a",
+        "alpha": null,
+        "ratio": 0.02,
+        "bit_width": 2,
+        "arm_tag": "r02_b2",
+        "final_val_score": 0.5458522915620336,
+        "total_sim_bytes": 724922,
+        "no_update_rate": 0.0225
+      },
+      {
+        "dataset": "wisdm",
+        "track": "track_a",
+        "alpha": null,
+        "ratio": 0.02,
+        "bit_width": 4,
+        "arm_tag": "r02_b4",
+        "final_val_score": 0.5442238141245219,
+        "total_sim_bytes": 840707,
+        "no_update_rate": 0.022916666666666665
+      },
+      {
+        "dataset": "wisdm",
+        "track": "track_a",
+        "alpha": null,
+        "ratio": 0.03,
+        "bit_width": 1,
+        "arm_tag": "r03_b1",
+        "final_val_score": 0.5564425183377237,
+        "total_sim_bytes": 859216,
+        "no_update_rate": 0.022916666666666665
+      },
+      {
+        "dataset": "wisdm",
+        "track": "track_a",
+        "alpha": null,
+        "ratio": 0.03,
+        "bit_width": 2,
+        "arm_tag": "r03_b2",
+        "final_val_score": 0.5470765567293188,
+        "total_sim_bytes": 959209,
+        "no_update_rate": 0.025416666666666667
+      },
+      {
+        "dataset": "wisdm",
+        "track": "track_a",
+        "alpha": null,
+        "ratio": 0.03,
+        "bit_width": 4,
+        "arm_tag": "r03_b4",
+        "final_val_score": 0.5501044601576333,
+        "total_sim_bytes": 1130281,
+        "no_update_rate": 0.02875
+      },
+      {
+        "dataset": "wisdm",
+        "track": "track_a",
+        "alpha": null,
+        "ratio": 0.05,
+        "bit_width": 1,
+        "arm_tag": "r05_b1",
+        "final_val_score": 0.5652684329138474,
+        "total_sim_bytes": 1223467,
+        "no_update_rate": 0.03
+      },
+      {
+        "dataset": "wisdm",
+        "track": "track_a",
+        "alpha": null,
+        "ratio": 0.05,
+        "bit_width": 2,
+        "arm_tag": "r05_b2",
+        "final_val_score": 0.5595288760677907,
+        "total_sim_bytes": 1378811,
+        "no_update_rate": 0.032916666666666664
+      },
+      {
+        "dataset": "wisdm",
+        "track": "track_a",
+        "alpha": null,
+        "ratio": 0.05,
+        "bit_width": 4,
+        "arm_tag": "r05_b4",
+        "final_val_score": 0.5634884298234036,
+        "total_sim_bytes": 1652752,
+        "no_update_rate": 0.03875
+      }
+    ],
+    "edge_iiot|track_a": [
+      {
+        "dataset": "edge_iiot",
+        "track": "track_a",
+        "alpha": null,
+        "ratio": 0.01,
+        "bit_width": 1,
+        "arm_tag": "r01_b1",
+        "final_val_score": 0.40985116798089116,
+        "total_sim_bytes": 225502,
+        "no_update_rate": 0.005
+      },
+      {
+        "dataset": "edge_iiot",
+        "track": "track_a",
+        "alpha": null,
+        "ratio": 0.01,
+        "bit_width": 2,
+        "arm_tag": "r01_b2",
+        "final_val_score": 0.40412999237351493,
+        "total_sim_bytes": 247601,
+        "no_update_rate": 0.007
+      },
+      {
+        "dataset": "edge_iiot",
+        "track": "track_a",
+        "alpha": null,
+        "ratio": 0.01,
+        "bit_width": 4,
+        "arm_tag": "r01_b4",
+        "final_val_score": 0.40745290046419114,
+        "total_sim_bytes": 280273,
+        "no_update_rate": 0.008
+      },
+      {
+        "dataset": "edge_iiot",
+        "track": "track_a",
+        "alpha": null,
+        "ratio": 0.02,
+        "bit_width": 1,
+        "arm_tag": "r02_b1",
+        "final_val_score": 0.4162333559062366,
+        "total_sim_bytes": 356667,
+        "no_update_rate": 0.008
+      },
+      {
+        "dataset": "edge_iiot",
+        "track": "track_a",
+        "alpha": null,
+        "ratio": 0.02,
+        "bit_width": 2,
+        "arm_tag": "r02_b2",
+        "final_val_score": 0.41294739557225285,
+        "total_sim_bytes": 396142,
+        "no_update_rate": 0.01
+      },
+      {
+        "dataset": "edge_iiot",
+        "track": "track_a",
+        "alpha": null,
+        "ratio": 0.02,
+        "bit_width": 4,
+        "arm_tag": "r02_b4",
+        "final_val_score": 0.4200995235093926,
+        "total_sim_bytes": 463772,
+        "no_update_rate": 0.011
+      },
+      {
+        "dataset": "edge_iiot",
+        "track": "track_a",
+        "alpha": null,
+        "ratio": 0.03,
+        "bit_width": 1,
+        "arm_tag": "r03_b1",
+        "final_val_score": 0.4174965055657594,
+        "total_sim_bytes": 475917,
+        "no_update_rate": 0.01
+      },
+      {
+        "dataset": "edge_iiot",
+        "track": "track_a",
+        "alpha": null,
+        "ratio": 0.03,
+        "bit_width": 2,
+        "arm_tag": "r03_b2",
+        "final_val_score": 0.41481593803031347,
+        "total_sim_bytes": 531778,
+        "no_update_rate": 0.014
+      },
+      {
+        "dataset": "edge_iiot",
+        "track": "track_a",
+        "alpha": null,
+        "ratio": 0.03,
+        "bit_width": 4,
+        "arm_tag": "r03_b4",
+        "final_val_score": 0.41536627234829093,
+        "total_sim_bytes": 632802,
+        "no_update_rate": 0.017
+      },
+      {
+        "dataset": "edge_iiot",
+        "track": "track_a",
+        "alpha": null,
+        "ratio": 0.05,
+        "bit_width": 1,
+        "arm_tag": "r05_b1",
+        "final_val_score": 0.41751721047800167,
+        "total_sim_bytes": 687797,
+        "no_update_rate": 0.017
+      },
+      {
+        "dataset": "edge_iiot",
+        "track": "track_a",
+        "alpha": null,
+        "ratio": 0.05,
+        "bit_width": 2,
+        "arm_tag": "r05_b2",
+        "final_val_score": 0.41466539504287353,
+        "total_sim_bytes": 776706,
+        "no_update_rate": 0.021
+      },
+      {
+        "dataset": "edge_iiot",
+        "track": "track_a",
+        "alpha": null,
+        "ratio": 0.05,
+        "bit_width": 4,
+        "arm_tag": "r05_b4",
+        "final_val_score": 0.41406555642847515,
+        "total_sim_bytes": 943022,
+        "no_update_rate": 0.024
+      }
+    ],
+    "uci_har|track_b": [
+      {
+        "dataset": "uci_har",
+        "track": "track_b",
+        "alpha": 0.1,
+        "ratio": 0.01,
+        "bit_width": 1,
+        "arm_tag": "r01_b1",
+        "final_val_score": 0.9324638642877712,
+        "total_sim_bytes": 1095231,
+        "no_update_rate": 0.0045
+      },
+      {
+        "dataset": "uci_har",
+        "track": "track_b",
+        "alpha": 0.1,
+        "ratio": 0.01,
+        "bit_width": 2,
+        "arm_tag": "r01_b2",
+        "final_val_score": 0.9155660644753241,
+        "total_sim_bytes": 1203162,
+        "no_update_rate": 0.00525
+      },
+      {
+        "dataset": "uci_har",
+        "track": "track_b",
+        "alpha": 0.1,
+        "ratio": 0.01,
+        "bit_width": 4,
+        "arm_tag": "r01_b4",
+        "final_val_score": 0.9259251068496676,
+        "total_sim_bytes": 1374251,
+        "no_update_rate": 0.00525
+      },
+      {
+        "dataset": "uci_har",
+        "track": "track_b",
+        "alpha": 0.1,
+        "ratio": 0.02,
+        "bit_width": 1,
+        "arm_tag": "r02_b1",
+        "final_val_score": 0.9361970652891278,
+        "total_sim_bytes": 1762534,
+        "no_update_rate": 0.008
+      },
+      {
+        "dataset": "uci_har",
+        "track": "track_b",
+        "alpha": 0.1,
+        "ratio": 0.02,
+        "bit_width": 2,
+        "arm_tag": "r02_b2",
+        "final_val_score": 0.9375291820358376,
+        "total_sim_bytes": 1959423,
+        "no_update_rate": 0.009
+      },
+      {
+        "dataset": "uci_har",
+        "track": "track_b",
+        "alpha": 0.1,
+        "ratio": 0.02,
+        "bit_width": 4,
+        "arm_tag": "r02_b4",
+        "final_val_score": 0.9344479706254842,
+        "total_sim_bytes": 2306087,
+        "no_update_rate": 0.011
+      },
+      {
+        "dataset": "uci_har",
+        "track": "track_b",
+        "alpha": 0.1,
+        "ratio": 0.03,
+        "bit_width": 1,
+        "arm_tag": "r03_b1",
+        "final_val_score": 0.9348083989957061,
+        "total_sim_bytes": 2366893,
+        "no_update_rate": 0.011
+      },
+      {
+        "dataset": "uci_har",
+        "track": "track_b",
+        "alpha": 0.1,
+        "ratio": 0.03,
+        "bit_width": 2,
+        "arm_tag": "r03_b2",
+        "final_val_score": 0.928429604165959,
+        "total_sim_bytes": 2654126,
+        "no_update_rate": 0.0125
+      },
+      {
+        "dataset": "uci_har",
+        "track": "track_b",
+        "alpha": 0.1,
+        "ratio": 0.03,
+        "bit_width": 4,
+        "arm_tag": "r03_b4",
+        "final_val_score": 0.9305239873604483,
+        "total_sim_bytes": 3167893,
+        "no_update_rate": 0.0165
+      },
+      {
+        "dataset": "uci_har",
+        "track": "track_b",
+        "alpha": 0.1,
+        "ratio": 0.05,
+        "bit_width": 1,
+        "arm_tag": "r05_b1",
+        "final_val_score": 0.9356195033393663,
+        "total_sim_bytes": 3447613,
+        "no_update_rate": 0.01725
+      },
+      {
+        "dataset": "uci_har",
+        "track": "track_b",
+        "alpha": 0.1,
+        "ratio": 0.05,
+        "bit_width": 2,
+        "arm_tag": "r05_b2",
+        "final_val_score": 0.9354562871006781,
+        "total_sim_bytes": 3900024,
+        "no_update_rate": 0.0195
+      },
+      {
+        "dataset": "uci_har",
+        "track": "track_b",
+        "alpha": 0.1,
+        "ratio": 0.05,
+        "bit_width": 4,
+        "arm_tag": "r05_b4",
+        "final_val_score": 0.9374944158545933,
+        "total_sim_bytes": 4746651,
+        "no_update_rate": 0.02375
+      }
+    ],
+    "wisdm|track_b": [
+      {
+        "dataset": "wisdm",
+        "track": "track_b",
+        "alpha": 0.1,
+        "ratio": 0.01,
+        "bit_width": 1,
+        "arm_tag": "r01_b1",
+        "final_val_score": 0.4225018878430185,
+        "total_sim_bytes": 713302,
+        "no_update_rate": 0.01775
+      },
+      {
+        "dataset": "wisdm",
+        "track": "track_b",
+        "alpha": 0.1,
+        "ratio": 0.01,
+        "bit_width": 2,
+        "arm_tag": "r01_b2",
+        "final_val_score": 0.42312230557320296,
+        "total_sim_bytes": 782366,
+        "no_update_rate": 0.0185
+      },
+      {
+        "dataset": "wisdm",
+        "track": "track_b",
+        "alpha": 0.1,
+        "ratio": 0.01,
+        "bit_width": 4,
+        "arm_tag": "r01_b4",
+        "final_val_score": 0.41475530350130685,
+        "total_sim_bytes": 873681,
+        "no_update_rate": 0.0195
+      },
+      {
+        "dataset": "wisdm",
+        "track": "track_b",
+        "alpha": 0.1,
+        "ratio": 0.02,
+        "bit_width": 1,
+        "arm_tag": "r02_b1",
+        "final_val_score": 0.4455828729087068,
+        "total_sim_bytes": 1093758,
+        "no_update_rate": 0.0225
+      },
+      {
+        "dataset": "wisdm",
+        "track": "track_b",
+        "alpha": 0.1,
+        "ratio": 0.02,
+        "bit_width": 2,
+        "arm_tag": "r02_b2",
+        "final_val_score": 0.44335745367534063,
+        "total_sim_bytes": 1212425,
+        "no_update_rate": 0.02475
+      },
+      {
+        "dataset": "wisdm",
+        "track": "track_b",
+        "alpha": 0.1,
+        "ratio": 0.02,
+        "bit_width": 4,
+        "arm_tag": "r02_b4",
+        "final_val_score": 0.44597380526698793,
+        "total_sim_bytes": 1402719,
+        "no_update_rate": 0.027
+      },
+      {
+        "dataset": "wisdm",
+        "track": "track_b",
+        "alpha": 0.1,
+        "ratio": 0.03,
+        "bit_width": 1,
+        "arm_tag": "r03_b1",
+        "final_val_score": 0.4509276775548728,
+        "total_sim_bytes": 1434075,
+        "no_update_rate": 0.027
+      },
+      {
+        "dataset": "wisdm",
+        "track": "track_b",
+        "alpha": 0.1,
+        "ratio": 0.03,
+        "bit_width": 2,
+        "arm_tag": "r03_b2",
+        "final_val_score": 0.4436277354526915,
+        "total_sim_bytes": 1600079,
+        "no_update_rate": 0.03
+      },
+      {
+        "dataset": "wisdm",
+        "track": "track_b",
+        "alpha": 0.1,
+        "ratio": 0.03,
+        "bit_width": 4,
+        "arm_tag": "r03_b4",
+        "final_val_score": 0.4514375501043433,
+        "total_sim_bytes": 1884418,
+        "no_update_rate": 0.033
+      },
+      {
+        "dataset": "wisdm",
+        "track": "track_b",
+        "alpha": 0.1,
+        "ratio": 0.05,
+        "bit_width": 1,
+        "arm_tag": "r05_b1",
+        "final_val_score": 0.4495850662047879,
+        "total_sim_bytes": 2040684,
+        "no_update_rate": 0.0335
+      },
+      {
+        "dataset": "wisdm",
+        "track": "track_b",
+        "alpha": 0.1,
+        "ratio": 0.05,
+        "bit_width": 2,
+        "arm_tag": "r05_b2",
+        "final_val_score": 0.4521905156175924,
+        "total_sim_bytes": 2299336,
+        "no_update_rate": 0.03675
+      },
+      {
+        "dataset": "wisdm",
+        "track": "track_b",
+        "alpha": 0.1,
+        "ratio": 0.05,
+        "bit_width": 4,
+        "arm_tag": "r05_b4",
+        "final_val_score": 0.45770142519666407,
+        "total_sim_bytes": 2748273,
+        "no_update_rate": 0.04575
+      }
+    ],
+    "edge_iiot|track_b": [
+      {
+        "dataset": "edge_iiot",
+        "track": "track_b",
+        "alpha": 0.1,
+        "ratio": 0.01,
+        "bit_width": 1,
+        "arm_tag": "r01_b1",
+        "final_val_score": 0.3686145645516765,
+        "total_sim_bytes": 910495,
+        "no_update_rate": 0.00275
+      },
+      {
+        "dataset": "edge_iiot",
+        "track": "track_b",
+        "alpha": 0.1,
+        "ratio": 0.01,
+        "bit_width": 2,
+        "arm_tag": "r01_b2",
+        "final_val_score": 0.3535455441356965,
+        "total_sim_bytes": 1000138,
+        "no_update_rate": 0.00375
+      },
+      {
+        "dataset": "edge_iiot",
+        "track": "track_b",
+        "alpha": 0.1,
+        "ratio": 0.01,
+        "bit_width": 4,
+        "arm_tag": "r01_b4",
+        "final_val_score": 0.34856496833410144,
+        "total_sim_bytes": 1131982,
+        "no_update_rate": 0.00475
+      },
+      {
+        "dataset": "edge_iiot",
+        "track": "track_b",
+        "alpha": 0.1,
+        "ratio": 0.02,
+        "bit_width": 1,
+        "arm_tag": "r02_b1",
+        "final_val_score": 0.37384472980915884,
+        "total_sim_bytes": 1441050,
+        "no_update_rate": 0.006
+      },
+      {
+        "dataset": "edge_iiot",
+        "track": "track_b",
+        "alpha": 0.1,
+        "ratio": 0.02,
+        "bit_width": 2,
+        "arm_tag": "r02_b2",
+        "final_val_score": 0.3738785959271719,
+        "total_sim_bytes": 1602569,
+        "no_update_rate": 0.00725
+      },
+      {
+        "dataset": "edge_iiot",
+        "track": "track_b",
+        "alpha": 0.1,
+        "ratio": 0.02,
+        "bit_width": 4,
+        "arm_tag": "r02_b4",
+        "final_val_score": 0.3526009837316355,
+        "total_sim_bytes": 1877129,
+        "no_update_rate": 0.0085
+      },
+      {
+        "dataset": "edge_iiot",
+        "track": "track_b",
+        "alpha": 0.1,
+        "ratio": 0.03,
+        "bit_width": 1,
+        "arm_tag": "r03_b1",
+        "final_val_score": 0.368099321271361,
+        "total_sim_bytes": 1924233,
+        "no_update_rate": 0.0085
+      },
+      {
+        "dataset": "edge_iiot",
+        "track": "track_b",
+        "alpha": 0.1,
+        "ratio": 0.03,
+        "bit_width": 2,
+        "arm_tag": "r03_b2",
+        "final_val_score": 0.3792022120392926,
+        "total_sim_bytes": 2156560,
+        "no_update_rate": 0.0105
+      },
+      {
+        "dataset": "edge_iiot",
+        "track": "track_b",
+        "alpha": 0.1,
+        "ratio": 0.03,
+        "bit_width": 4,
+        "arm_tag": "r03_b4",
+        "final_val_score": 0.36677099803110874,
+        "total_sim_bytes": 2569726,
+        "no_update_rate": 0.0125
+      },
+      {
+        "dataset": "edge_iiot",
+        "track": "track_b",
+        "alpha": 0.1,
+        "ratio": 0.05,
+        "bit_width": 1,
+        "arm_tag": "r05_b1",
+        "final_val_score": 0.37932312684621117,
+        "total_sim_bytes": 2791662,
+        "no_update_rate": 0.01325
+      },
+      {
+        "dataset": "edge_iiot",
+        "track": "track_b",
+        "alpha": 0.1,
+        "ratio": 0.05,
+        "bit_width": 2,
+        "arm_tag": "r05_b2",
+        "final_val_score": 0.3815930306883114,
+        "total_sim_bytes": 3158676,
+        "no_update_rate": 0.01675
+      },
+      {
+        "dataset": "edge_iiot",
+        "track": "track_b",
+        "alpha": 0.1,
+        "ratio": 0.05,
+        "bit_width": 4,
+        "arm_tag": "r05_b4",
+        "final_val_score": 0.3720412137276967,
+        "total_sim_bytes": 3841360,
+        "no_update_rate": 0.01925
+      }
+    ]
+  }
+}

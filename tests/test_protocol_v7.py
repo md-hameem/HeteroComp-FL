@@ -346,6 +346,30 @@ class TestProtocolV7(unittest.TestCase):
             self.assertIn("Minimax Regret Summary", md)
             self.assertIn("Bootstrap 95% CI", md)
 
+    def test_committed_prep_val_frozen_artifacts_valid(self) -> None:
+        frozen_stc_path = ROOT_DIR / "experiments" / "stc_best_val_frozen.json"
+        anchors_path = ROOT_DIR / "experiments" / "p2_val_anchors.json"
+        cent_path = ROOT_DIR / "experiments" / "p2_centralized_val_ref.json"
+        self.assertTrue(frozen_stc_path.is_file())
+        self.assertTrue(anchors_path.is_file())
+        self.assertTrue(cent_path.is_file())
+
+        stc_payload = load_frozen_stc_best_val(frozen_stc_path, ["uci_har", "wisdm", "edge_iiot"])
+        self.assertTrue(stc_payload["validation_only"])
+        self.assertEqual(stc_payload["outer_split_seed"], 13)
+        self.assertEqual(len(stc_payload["selected"]), 6)
+
+        anchors_payload = json.loads(anchors_path.read_text(encoding="utf-8"))
+        self.assertEqual(anchors_payload["schema_version"], "p2_val_anchors_v1")
+        self.assertTrue(anchors_payload["validation_only"])
+        self.assertEqual(len(anchors_payload["anchors"]), 12)
+        for entry in anchors_payload["anchors"].values():
+            self.assertEqual(len(entry["by_seed"]), 5)
+
+        cent_payload = json.loads(cent_path.read_text(encoding="utf-8"))
+        self.assertEqual(len(cent_payload), 6)
+        self.assertTrue(all(row["status"] == "ok" for row in cent_payload))
+
 
 if __name__ == "__main__":
     unittest.main()

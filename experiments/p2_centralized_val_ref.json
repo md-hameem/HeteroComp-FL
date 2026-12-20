@@ -1,0 +1,80 @@
+[
+  {
+    "dataset": "uci_har",
+    "status": "ok",
+    "model": "UCIHarMLP",
+    "params": 19238,
+    "optimizer": "sgd(lr=0.02)",
+    "train_samples": 7234,
+    "val_samples": 1298,
+    "final_train_score": 0.9944705557091512,
+    "best_val_score": 0.963020030816641,
+    "final_val_score": 0.9537750385208013,
+    "metric": "accuracy"
+  },
+  {
+    "dataset": "uci_har",
+    "status": "ok",
+    "model": "UCIHarMLP",
+    "params": 19238,
+    "optimizer": "adam(lr=0.001)",
+    "train_samples": 7234,
+    "val_samples": 1298,
+    "final_train_score": 0.9975117500691181,
+    "best_val_score": 0.9676425269645609,
+    "final_val_score": 0.9506933744221879,
+    "metric": "accuracy"
+  },
+  {
+    "dataset": "wisdm",
+    "status": "ok",
+    "model": "DSCNN1D",
+    "params": 11218,
+    "optimizer": "sgd(lr=0.02)",
+    "train_samples": 21187,
+    "val_samples": 4766,
+    "final_train_score": 0.8327276159909378,
+    "best_val_score": 0.6179185900125892,
+    "final_val_score": 0.6141418380193034,
+    "metric": "accuracy"
+  },
+  {
+    "dataset": "wisdm",
+    "status": "ok",
+    "model": "DSCNN1D",
+    "params": 11218,
+    "optimizer": "adam(lr=0.001)",
+    "train_samples": 21187,
+    "val_samples": 4766,
+    "final_train_score": 0.8323500259593146,
+    "best_val_score": 0.6156105749055812,
+    "final_val_score": 0.612043642467478,
+    "metric": "accuracy"
+  },
+  {
+    "dataset": "edge_iiot",
+    "status": "ok",
+    "model": "EdgeIIoTMLP",
+    "params": 15247,
+    "optimizer": "sgd(lr=0.05)",
+    "train_samples": 200005,
+    "val_samples": 39998,
+    "final_train_score": 0.5278539453079647,
+    "best_val_score": 0.48115595434609326,
+    "final_val_score": 0.43515252868908383,
+    "metric": "macro_f1"
+  },
+  {
+    "dataset": "edge_iiot",
+    "status": "ok",
+    "model": "EdgeIIoTMLP",
+    "params": 15247,
+    "optimizer": "adam(lr=0.001)",
+    "train_samples": 200005,
+    "val_samples": 39998,
+    "final_train_score": 0.5875290674811489,
+    "best_val_score": 0.5507120404951784,
+    "final_val_score": 0.5250712103640088,
+    "metric": "macro_f1"
+  }
+]
