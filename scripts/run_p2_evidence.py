@@ -416,6 +416,9 @@ def _job_cfg(
 def _load_optional_target(run_root: Path, job: P2Job) -> float | None:
     anchor_file = run_root / "p2_val_anchors.json"
     if not anchor_file.is_file():
+        repo_anchor = ROOT_DIR / "experiments" / "p2_val_anchors.json"
+        anchor_file = repo_anchor if repo_anchor.is_file() else anchor_file
+    if not anchor_file.is_file():
         return None
     data = json.loads(anchor_file.read_text(encoding="utf-8"))
     key = _anchor_stratum_key(job.track, job.alpha, job.dataset)

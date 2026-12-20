@@ -181,7 +181,12 @@ def build_p2_report(
     """Aggregate completed runs for ``block`` into tables, Minimax Regret, and paired CIs."""
     validate_p2_config(cfg)
     run_root = Path(cfg["paths"]["run_root"])
-    a_file = Path(anchors_path) if anchors_path is not None else run_root / "p2_val_anchors.json"
+    if anchors_path is not None:
+        a_file = Path(anchors_path)
+    else:
+        run_anchors = run_root / "p2_val_anchors.json"
+        repo_anchors = ROOT_DIR / "experiments" / "p2_val_anchors.json"
+        a_file = run_anchors if run_anchors.is_file() else repo_anchors
     anchors: dict[str, Any] = {}
     if a_file.is_file():
         anchors = json.loads(a_file.read_text(encoding="utf-8")).get("anchors", {})

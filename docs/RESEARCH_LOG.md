@@ -201,3 +201,52 @@ Executed via [`notebooks/archive/bakeoff_v2_executed.ipynb`](../notebooks/archiv
   - **vs. `stc_capped_gr_02` (`2%` 1b):** **PASSED `2/3` datasets** (`20/36` strata: `uci_har` `10/12`, `wisdm` `8/12`, `edge_iiot` `2/12` at equal `2%` common budget). On `edge_iiot` `Track B` (`alpha = 0.1`), `heterocomp` achieved higher final Validation EMA across **`6/6` CSI cells** (`+0.18` to `+1.37 pp`, mean **`+0.76 pp`**), exploiting multi-bit `sp_2b`/`sp_4b` arms (`~41%` active arms vs. `stc_capped_gr_02` `2%`-1b ceiling) after `~1,408 KB`.
 - **Conditional D3.2 Gate (`wisdm` `Track B`, `DSCNN1D`):** **SKIPPED (`skip_d3_2_keep_sparse_bits_1_2_4`, `triggered = False`)** — pooled `conv_selection_ratio = 0.5959 >= 0.50` and pooled `sparse_zero_conv_update_rate = 0.000126 << 0.25` across `23,868` sparse updates.
 - **Algorithm & Wire Format Permanently Frozen:** `lambda_rd = 32.0` ($\lambda_{\text{bpp}} = 1.0$ bit/param), `residual_staleness_decay = 0.9`, sparse bits `{1, 2, 4}`, Golomb-Rice + bitmask lossless wire codec, Dual-Init 2-bit quantizer, and `0.85`/`0.90` CSI backoff grid. Next phase: 5-seed Test-evaluated paper sweep (`Phase 2`).
+
+
+---
+
+## Phase 16: Protocol v7 `prep_val` Freeze (`132/132` Runs, Validation-Only, Pre-Test Oracle & Anchors Locked)
+
+- **Run Metadata:** `132/132` Validation-only runs (`60` `fedavg_ref` anchors + `72` `stc_best_val` grid runs) completed in `3h 06m` on Kaggle `GPU T4 x2` (`skip_test_eval = True`, `outer_split_seed = 13`, `enforce_energy_cap = True`, `200` rounds, `100kbps_tight`, `sigma = 0.20`, `backoff = 0.90`, Protocol SHA-256 `d0663caeb4aee9a23982cb3d7ec6705d1b1023ed4f60bb03eea9378e827f7f3d`).
+- **Committed Frozen Artifacts:**
+  - [`experiments/stc_best_val_frozen.json`](../experiments/stc_best_val_frozen.json) (`stc_best_val_frozen_v1`)
+  - [`experiments/p2_val_anchors.json`](../experiments/p2_val_anchors.json) (`p2_val_anchors_v1`)
+  - [`experiments/p2_centralized_val_ref.json`](../experiments/p2_centralized_val_ref.json)
+- **Centralized Non-FL Validation Ceilings (`seed = 13`, `experiments/p2_centralized_val_ref.json`):**
+
+| Dataset | Model (`params`) | Optimizer | Best Val | Final Val | Metric |
+|---|---|---|---:|---:|---|
+| `uci_har` | `UCIHarMLP` (`19,238`) | `sgd(lr=0.02)` | `0.9630` | `0.9538` | `accuracy` |
+| `uci_har` | `UCIHarMLP` (`19,238`) | `adam(lr=0.001)` | `0.9676` | `0.9507` | `accuracy` |
+| `wisdm` | `DSCNN1D` (`11,218`) | `sgd(lr=0.02)` | `0.6179` | `0.6141` | `accuracy` |
+| `wisdm` | `DSCNN1D` (`11,218`) | `adam(lr=0.001)` | `0.6156` | `0.6120` | `accuracy` |
+| `edge_iiot` | `EdgeIIoTMLP` (`15,247`) | `sgd(lr=0.05)` | `0.4812` | `0.4352` | `macro_f1` |
+| `edge_iiot` | `EdgeIIoTMLP` (`15,247`) | `adam(lr=0.001)` | `0.5507` | `0.5251` | `macro_f1` |
+
+- **12-Stratum 5-Seed `fedavg_ref` Validation Anchors (`experiments/p2_val_anchors.json`, `n = 5` seeds each):**
+
+| Stratum | Mean `a_ref_val` | Mean `tau` |
+|---|---:|---:|
+| `track_a\|alpha=natural\|uci_har` | `0.9565` | `0.9462` |
+| `track_a\|alpha=natural\|wisdm` | `0.5860` | `0.5754` |
+| `track_a\|alpha=natural\|edge_iiot` | `0.4276` | `0.4076` |
+| `track_b\|alpha=0.1\|uci_har` | `0.9395` | `0.9288` |
+| `track_b\|alpha=0.1\|wisdm` | `0.4822` | `0.4716` |
+| `track_b\|alpha=0.1\|edge_iiot` | `0.3655` | `0.3455` |
+| `track_b\|alpha=0.5\|uci_har` | `0.9575` | `0.9468` |
+| `track_b\|alpha=0.5\|wisdm` | `0.5769` | `0.5664` |
+| `track_b\|alpha=0.5\|edge_iiot` | `0.3902` | `0.3701` |
+| `rc_non_iid\|alpha=0.1\|uci_har` | `0.9402` | `0.9298` |
+| `rc_non_iid\|alpha=0.1\|wisdm` | `0.5037` | `0.4932` |
+| `rc_non_iid\|alpha=0.1\|edge_iiot` | `0.3664` | `0.3464` |
+
+- **Pre-Test Frozen `stc_best_val` Oracle Selections (`5` distinct arms across `6` strata, `experiments/stc_best_val_frozen.json`):**
+
+| Dataset | Track | Selected Arm | Ratio | Bits | Final Val EMA | Total Bytes | No-Update Rate |
+|---|---|---|---:|---:|---:|---:|---:|
+| `uci_har` | `track_a` | `r02_b2` | `0.02` | `2` | `0.9601` | `681,546` | `0.79%` |
+| `uci_har` | `track_b` | `r02_b2` | `0.02` | `2` | `0.9375` | `1,959,423` | `0.90%` |
+| `wisdm` | `track_a` | `r05_b1` | `0.05` | `1` | `0.5653` | `1,223,467` | `3.00%` |
+| `wisdm` | `track_b` | `r05_b4` | `0.05` | `4` | `0.4577` | `2,748,273` | `4.58%` |
+| `edge_iiot` | `track_a` | `r02_b4` | `0.02` | `4` | `0.4201` | `463,772` | `1.10%` |
+| `edge_iiot` | `track_b` | `r05_b2` | `0.05` | `2` | `0.3816` | `3,158,676` | `1.68%` |
