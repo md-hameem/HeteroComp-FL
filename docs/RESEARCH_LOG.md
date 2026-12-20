@@ -250,3 +250,33 @@ Executed via [`notebooks/archive/bakeoff_v2_executed.ipynb`](../notebooks/archiv
 | `wisdm` | `track_b` | `r05_b4` | `0.05` | `4` | `0.4577` | `2,748,273` | `4.58%` |
 | `edge_iiot` | `track_a` | `r02_b4` | `0.02` | `4` | `0.4201` | `463,772` | `1.10%` |
 | `edge_iiot` | `track_b` | `r05_b2` | `0.05` | `2` | `0.3816` | `3,158,676` | `1.68%` |
+
+
+---
+
+## Phase 17: Protocol v7 `P2` `BLOCK = "main"` Results (`240/240` Runs, 5-Seed Test Evaluation)
+
+- **Run Metadata:** `240/240` runs completed cleanly in `5h 08m 55s` on Kaggle `GPU T4 x2` (`8` methods × `3` datasets × `2` tracks [`track_a`, `track_b alpha=0.1`] × `5` seeds `[13, 29, 47, 71, 101]`, `100kbps_tight`, `200` rounds, `outer_split_seed = 13`, `enforce_energy_cap = True`, `csi = gaussian_log_normal(sigma=0.20, backoff=0.90)`).
+- **Archived Reports:**
+  - [`experiments/P2_MAIN_REPORT.md`](../experiments/P2_MAIN_REPORT.md)
+  - [`experiments/p2_main_report.json`](../experiments/p2_main_report.json)
+- **Pairwise Matched-Byte Validation EMA Comparisons Across All `30` Cells (`min(bytes_heterocomp, bytes_baseline)`):**
+
+| Baseline Comparator | Wins (`30` cells) | Mean Diff (`pp`) | Bootstrap 95% CI (`pp`) | Paired `t` `p`-value |
+|---|---:|---:|---|---:|
+| `stc_best_val` (frozen Val oracle) | **`23/30`** | **`+2.25`** | `[+1.36, +3.21]` | `5.26e-5` |
+| `stc_capped_gr` (`5%`, 1-bit) | **`25/30`** | **`+2.17`** | `[+1.46, +2.90]` | `2.42e-6` |
+| `topk2_capped_gr_05` (`5%`, 2-bit) | **`26/30`** | **`+2.48`** | `[+1.73, +3.25]` | `8.36e-7` |
+| `dense_sign_ef` (dense 1-bit) | **`30/30`** | **`+7.42`** | `[+5.92, +9.04]` | `4.40e-10` |
+| `anycost_rate_map` (offline ladder) | **`30/30`** | **`+11.84`** | `[+9.54, +14.17]` | `8.20e-11` |
+| `fedsparq` (threshold + FP16) | **`30/30`** | **`+30.12`** | `[+25.41, +34.97]` | `4.50e-13` |
+| `stc_capped_gr_02` (`2%`, 1-bit) | `12/30` | `-0.33` | `[-0.72, +0.07]` | `0.118` |
+
+- **Note on Common-Budget Accounting:** Under the stricter 8-way global minimum budget reported in [`experiments/P2_MAIN_REPORT.md`](../experiments/P2_MAIN_REPORT.md), `heterocomp` also beats `stc_best_val` (`23/30`, `+1.84 pp`, `p = 9.89e-4`), `stc_capped_gr` (`24/30`, `+1.95 pp`, `p = 7.02e-6`), `topk2_capped_gr_05` (`26/30`, `+2.29 pp`, `p = 3.44e-6`), `dense_sign_ef` (`30/30`, `+7.48 pp`), `anycost_rate_map` (`30/30`, `+11.96 pp`), and `fedsparq` (`30/30`, `+29.95 pp`).
+- **Minimax Regret at Common Byte Budget (`30` cells, `regret = max_static - method`):**
+  - `heterocomp`: mean **`+0.0052`**, max **`+0.0280`** (vs. `stc_best_val` mean `+0.0236` / max `+0.0845`, `stc_capped_gr` `+0.0248` / `+0.0607`, `topk2_capped_gr_05` `+0.0281` / `+0.0579`, `dense_sign_ef` `+0.0800` / `+0.2110`, `anycost_rate_map` `+0.1249` / `+0.2284`, `fedsparq` `+0.3047` / `+0.6193`; `stc_capped_gr_02` mean `+0.0019`, max `+0.0172`).
+- **Honest `stc_capped_gr_02` (`2%` 1-bit) & Final Test Trade-Off:**
+  - Overall matched-byte difference vs. `stc_capped_gr_02` is statistically indistinguishable (`-0.33 pp`, `p = 0.118`).
+  - On non-IID `edge_iiot` `Track B`, `heterocomp` reaches **`+1.25 pp`** higher Final Test Macro-F1 (`0.3839` vs. `0.3714`) and **`-47.0%`** median `bytes_to_target` (`457.0` vs. `862.8 KB`).
+  - On energy-binding `wisdm`, `heterocomp` cuts on-air deadline losses by **`5.2x–6.5x`** (`0.13%` vs. `0.85%` on `Track A`, `0.17%` vs. `0.88%` on `Track B`) and cuts wasted on-air cutoff payload by **`-75.0%` to `-79.5%`** (`0.8` vs. `3.9 KB` on `Track A`, `1.7` vs. `6.8 KB` on `Track B`).
+  - On Final Test score at round 200 (unmatched total bytes), `heterocomp` trails `stc_best_val` by `-1.19 pp` pooled (`p = 0.0009`), driven by `wisdm` where `stc_best_val` transmits `1.8x–2.4x` more total bytes (`1189.0` vs. `648.5 KB` `Track A`, `2693.5` vs. `1116.0 KB` `Track B`).
