@@ -272,7 +272,7 @@ Executed via [`notebooks/archive/bakeoff_v2_executed.ipynb`](../notebooks/archiv
 | `fedsparq` (threshold + FP16) | **`30/30`** | **`+30.12`** | `[+25.41, +34.97]` | `4.50e-13` |
 | `stc_capped_gr_02` (`2%`, 1-bit) | `12/30` | `-0.33` | `[-0.72, +0.07]` | `0.118` |
 
-- **Note on Common-Budget Accounting:** Under the stricter 8-way global minimum budget reported in [`experiments/P2_MAIN_REPORT.md`](../experiments/P2_MAIN_REPORT.md), `heterocomp` also beats `stc_best_val` (`23/30`, `+1.84 pp`, `p = 9.89e-4`), `stc_capped_gr` (`24/30`, `+1.95 pp`, `p = 7.02e-6`), `topk2_capped_gr_05` (`26/30`, `+2.29 pp`, `p = 3.44e-6`), `dense_sign_ef` (`30/30`, `+7.48 pp`), `anycost_rate_map` (`30/30`, `+11.96 pp`), and `fedsparq` (`30/30`, `+29.95 pp`).
+- **Note on Common-Budget Accounting:** The evaluator uses a **per-cell common-byte budget**, taking `min(total_sim_bytes)` across methods present for each seed/cell ([`scripts/eval_p2_report.py`](../scripts/eval_p2_report.py)). The archived report presents minimax regret at `Common Bytes` ([`experiments/P2_MAIN_REPORT.md`](../experiments/P2_MAIN_REPORT.md)); it does not report pairwise win counts or significance tests for this comparison.
 - **Minimax Regret at Common Byte Budget (`30` cells, `regret = max_static - method`):**
   - `heterocomp`: mean **`+0.0052`**, max **`+0.0280`** (vs. `stc_best_val` mean `+0.0236` / max `+0.0845`, `stc_capped_gr` `+0.0248` / `+0.0607`, `topk2_capped_gr_05` `+0.0281` / `+0.0579`, `dense_sign_ef` `+0.0800` / `+0.2110`, `anycost_rate_map` `+0.1249` / `+0.2284`, `fedsparq` `+0.3047` / `+0.6193`; `stc_capped_gr_02` mean `+0.0019`, max `+0.0172`).
 - **Honest `stc_capped_gr_02` (`2%` 1-bit) & Final Test Trade-Off:**
