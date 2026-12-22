@@ -1,5 +1,7 @@
 # Notebooks
 
+- [`kaggle_p2_evidence.ipynb`](kaggle_p2_evidence.ipynb): Official Protocol v7 P2 dual-T4 runner (`configs/p2_evidence.yaml`, supports `BLOCK` in `{"prep_val", "main", "radios", "alpha05", "rc_non_iid", "ablations", "int8_dl"}`, auto-loads committed frozen anchors and `stc_best_val_frozen.json`).
+- [`kaggle_pilot_v6.ipynb`](kaggle_pilot_v6.ipynb): Pre-registered 144-job Pilot v6 Validation sweep (`configs/pilot_v6.yaml`).
 - [`kaggle_bakeoff_v2.ipynb`](kaggle_bakeoff_v2.ipynb): Validation-only Bake-Off v2 (`sp_1b`, `k_cap(b)`, `0.85` CSI backoff; `stc_capped_gr` vs. `topk2_capped_gr` vs. `unified_rd_v2`, `100kbps_tight`, zero Test-split access).
 - [`kaggle_bakeoff_v1.ipynb`](kaggle_bakeoff_v1.ipynb): Pre-Step-D3 `Edge-IIoTset` `F5` serialization leak audit + 8-compressor Golomb-Rice Validation bake-off.
 - [`kaggle_pilot_v5.ipynb`](kaggle_pilot_v5.ipynb): Fast 1-seed Kill-Gate Pilot v5 (`configs/pilot_v5.yaml`, tight deadlines across Track A & Track B).

@@ -1,3 +1,5 @@
+> **Historical Archive:** Captures pre-Protocol v7 state; superseded by [docs/PROTOCOL_V7.md](../PROTOCOL_V7.md) and [experiments/P2_MASTER_SUMMARY.md](../../experiments/P2_MASTER_SUMMARY.md) (765/765 runs complete).
+
 # HeteroComp-FL — Network Architecture, Minimum Testbed, and Pre-Hardware Engineering Plan
 
 **Status:** Approved plan and implementation record — decisions recorded in [`NOTE.md`](NOTE.md); code/config/protocol fixes landed on branch `bi-network-architecture`; **P0 complete**<br>

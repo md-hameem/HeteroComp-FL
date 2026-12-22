@@ -1,3 +1,5 @@
+> **Historical Archive:** Captures pre-Protocol v7 state; superseded by [docs/PROTOCOL_V7.md](../docs/PROTOCOL_V7.md) and [experiments/P2_MASTER_SUMMARY.md](P2_MASTER_SUMMARY.md) (765/765 runs complete).
+
 # HeteroComp-FL Pre-Registered Pilot v6 Report (`200` rounds, Validation-only)
 
 - **Status:** `complete` (empirical gate blocked: `False`)

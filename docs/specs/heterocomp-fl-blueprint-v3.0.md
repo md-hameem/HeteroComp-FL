@@ -1,3 +1,5 @@
+> **Historical Archive:** Captures pre-Protocol v7 state; superseded by [docs/PROTOCOL_V7.md](../PROTOCOL_V7.md) and [experiments/P2_MASTER_SUMMARY.md](../../experiments/P2_MASTER_SUMMARY.md) (765/765 runs complete).
+
 # HeteroComp-FL: Master Research & Publication Blueprint (Final Spec v3.0 — Audit-Hardened)
 
 **Working Title:** HeteroComp-FL: Deadline- and Energy-Aware Joint Sparsification and Quantization for Non-IID Federated IoT\

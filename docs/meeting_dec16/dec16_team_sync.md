@@ -1,3 +1,5 @@
+> **Historical Archive:** Captures pre-Protocol v7 state; superseded by [docs/PROTOCOL_V7.md](../PROTOCOL_V7.md) and [experiments/P2_MASTER_SUMMARY.md](../../experiments/P2_MASTER_SUMMARY.md) (765/765 runs complete).
+
 # HeteroComp-FL — Dec 16 Team Sync & Architecture Sign-Off
 
 > **Protocol Note:** All bake-off numbers below (`bakeoff_v1`, `bakeoff_v2`) are **strictly Validation-split only (`seed=13`, `120` rounds, `100kbps_tight`, zero Test-split access)** and were reconciled with **PR #1 ([`audit_brief/AUDIT.md`](audit_brief/AUDIT.md) & [`DEC16_BRIEFING.md`](audit_brief/DEC16_BRIEFING.md))** and **PR #2 (`431c7b2`, measurement integrity fixes)**. Source reports: [`BAKEOFF_V1_REPORT.md`](../../experiments/BAKEOFF_V1_REPORT.md), [`BAKEOFF_V2_REPORT.md`](../../experiments/BAKEOFF_V2_REPORT.md), [`edge_leak_audit.json`](../../experiments/edge_leak_audit.json).

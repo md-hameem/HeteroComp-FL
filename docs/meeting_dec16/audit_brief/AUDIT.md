@@ -1,3 +1,5 @@
+> **Historical Archive:** Captures pre-Protocol v7 state; superseded by [docs/PROTOCOL_V7.md](../../PROTOCOL_V7.md) and [experiments/P2_MASTER_SUMMARY.md](../../../experiments/P2_MASTER_SUMMARY.md) (765/765 runs complete).
+
 # HeteroComp-FL — Independent End-to-End Audit
 
 **Prepared:** 15 Dec 2026  

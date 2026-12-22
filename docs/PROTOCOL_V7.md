@@ -1,8 +1,15 @@
-# HeteroComp-FL Protocol v7 Amendment (Pre-P2 Lock)
+# HeteroComp-FL Protocol v7 Amendment
 
-- **Effective Date:** 2026-12-19  
-- **Branch / Config:** `configs/p2_evidence.yaml` (`p2_evidence_config_v1`)  
+- **Status:** **EXECUTED & ARCHIVED (`765/765` runs complete; `0` failures)**
+- **Effective Date:** 2026-12-19 (archived 2026-12-22)
+- **Branch / Config:** [`configs/p2_evidence.yaml`](../configs/p2_evidence.yaml) (`p2_evidence_config_v1`)
+- **Frozen `prep_val` Protocol SHA-256:** `d0663caeb4aee9a23982cb3d7ec6705d1b1023ed4f60bb03eea9378e827f7f3d`
 - **Target Venue:** *IEEE Internet of Things Journal* (Single-Blind, 8-page limit, \$0 Traditional APC)
+- **Frozen References & Final Master Report:**
+  - [`experiments/stc_best_val_frozen.json`](../experiments/stc_best_val_frozen.json)
+  - [`experiments/p2_val_anchors.json`](../experiments/p2_val_anchors.json)
+  - [`experiments/p2_centralized_val_ref.json`](../experiments/p2_centralized_val_ref.json)
+  - [`experiments/P2_MASTER_SUMMARY.md`](../experiments/P2_MASTER_SUMMARY.md)
 
 Protocol v7 locks all statistical, wire-format, energy-cap, and non-IID evaluation rules **before** unblinding the Test split for the 5-seed **P2 Evidence Campaign**.
 
@@ -80,6 +87,6 @@ $$\text{regret}(m, r) = \max_{s \in \mathcal{S}} \text{score}(s, r) - \text{scor
   - `alpha05`: `8` × `3` × `1` × `5` = **120 Test runs**
   - `rc_non_iid`: `4` × `3` × `1` × `5` = **60 Test runs**
   - `radios`: `5` × `3` × `2` radios × `5` = **150 Test runs**
-  - `ablations`: `5` variants × `3` × `3` seeds = **45 Test runs**
-  - `int8_dl`: `2` methods × `3` × `3` seeds = **18 Test runs**
-  - **Grand Total:** **765 runs** (`132` Val-only + `633` Test runs).
+  - `ablations`: `5` variants (`greedy_mse_lam0`, `rd_lam10`, `rd_lam32_nodecay`, `rd_lam32_noguard`, `rd_lam32_noef`) × `3` datasets × `3` seeds (`[13, 29, 47]`) = **45 Test runs** ([`P2_ABLATIONS_REPORT.md`](../experiments/P2_ABLATIONS_REPORT.md))
+  - `int8_dl`: `2` methods × `3` × `3` seeds (`[13, 29, 47]`) = **18 Test runs** ([`P2_INT8_DL_REPORT.md`](../experiments/P2_INT8_DL_REPORT.md))
+  - **Grand Total:** **765 runs** (`132` Val-only + `633` Test runs — all archived in [`experiments/P2_MASTER_SUMMARY.md`](../experiments/P2_MASTER_SUMMARY.md)).

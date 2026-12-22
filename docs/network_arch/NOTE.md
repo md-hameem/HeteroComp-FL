@@ -1,3 +1,5 @@
+> **Historical Archive:** Captures pre-Protocol v7 state; superseded by [docs/PROTOCOL_V7.md](../PROTOCOL_V7.md) and [experiments/P2_MASTER_SUMMARY.md](../../experiments/P2_MASTER_SUMMARY.md) (765/765 runs complete).
+
 # Approved Decision Note — Network Architecture and Implementation Record
 
 **Status:** PR #3 decisions implemented; updated on **`ha-compact-models-reset`** (Stage 1A/1B complete, **`lambda_rd = 32.0`**, **3-of-3 compact ESP32-S3-feasible models**) — **next stage: P0.5 Pilot v6 (`144` jobs)** (blocked locally by absent raw datasets, ready on Kaggle)  

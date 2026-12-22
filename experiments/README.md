@@ -28,6 +28,19 @@ wait
 ```
 Completed runs with a valid `summary.json` are skipped automatically on restart (`auto_resume: true`), and `TimeBudgetGuard` stops launching new jobs at `11.5h` so `/kaggle/working/runs` is preserved cleanly. See [`docs/KAGGLE_GUIDE.md`](../docs/KAGGLE_GUIDE.md).
 
+## Protocol v7 P2 Evidence Archive (`765 / 765` Runs Complete)
+
+- **Unified Master Summary:** [`P2_MASTER_SUMMARY.md`](P2_MASTER_SUMMARY.md) & [`p2_master_summary.json`](p2_master_summary.json) (built by [`scripts/build_p2_master_summary.py`](../scripts/build_p2_master_summary.py))
+- **Pre-Test Frozen `prep_val` Artifacts (`132` Val-only runs):** [`stc_best_val_frozen.json`](stc_best_val_frozen.json), [`p2_val_anchors.json`](p2_val_anchors.json), [`p2_centralized_val_ref.json`](p2_centralized_val_ref.json)
+- **Block Reports (`633` Test runs):**
+  - `main` (`240`): [`P2_MAIN_REPORT.md`](P2_MAIN_REPORT.md) / [`p2_main_report.json`](p2_main_report.json)
+  - `radios` (`150`): [`P2_RADIOS_REPORT.md`](P2_RADIOS_REPORT.md) / [`p2_radios_report.json`](p2_radios_report.json)
+  - `alpha05` (`120`): [`P2_ALPHA05_REPORT.md`](P2_ALPHA05_REPORT.md) / [`p2_alpha05_report.json`](p2_alpha05_report.json)
+  - `rc_non_iid` (`60`): [`P2_RC_NON_IID_REPORT.md`](P2_RC_NON_IID_REPORT.md) / [`p2_rc_non_iid_report.json`](p2_rc_non_iid_report.json)
+  - `ablations` (`45`): [`P2_ABLATIONS_REPORT.md`](P2_ABLATIONS_REPORT.md) / [`p2_ablations_report.json`](p2_ablations_report.json)
+  - `int8_dl` (`18`): [`P2_INT8_DL_REPORT.md`](P2_INT8_DL_REPORT.md) / [`p2_int8_dl_report.json`](p2_int8_dl_report.json)
+- **Preflight Audit:** [`PROTOCOL_V7_PREFLIGHT_AUDIT.md`](PROTOCOL_V7_PREFLIGHT_AUDIT.md)
+
 ## Pilot & Step D Results Archive
 - **Validation Bake-Off v2 (`seed=13`, `120` rounds, `100kbps_tight`, Validation-only):** [`BAKEOFF_V2_REPORT.md`](BAKEOFF_V2_REPORT.md) & [`notebooks/archive/bakeoff_v2_executed.ipynb`](../notebooks/archive/bakeoff_v2_executed.ipynb) — `35` runs testing `UnifiedRDv2` (`sp_1b`, `k_cap(b)`, `0.85` CSI backoff) vs. `stc_capped_gr` and `topk2_capped_gr`: **`0.00%` misses across `35/35` runs**, `stc_capped_gr` failed both `WISDM-W` regimes (`4/6`) and violated `delta_min` (`4/6`), while `unified_rd_v2_lam10` reached `6/6` and beat `topk2_capped_gr` on `6/6` (`-8.8%` to `-82.7%` `b2t`, `-33.3%` to `-70.7%` Total KB, `-18.3%` to `-36.7%` mean TX energy).
 - **Validation Bake-Off v1 (`seed=13`, `120` rounds, `100kbps_tight`, Validation-only, Commits `83bf58c`/`ff08dd0`):** [`BAKEOFF_V1_REPORT.md`](BAKEOFF_V1_REPORT.md), [`edge_leak_audit.json`](edge_leak_audit.json), & [`notebooks/archive/bakeoff_v1_executed.ipynb`](../notebooks/archive/bakeoff_v1_executed.ipynb) — verified `F5` `Edge-IIoTset` leak fix (`333,473` dupes removed, `7 -> 0` mixed zero cols, `dns.qry.name.len` `0.9999 -> 0.7233`, `PASS`), `stc_golomb_ef` winning `bytes_to_target` (`6/6`), `topk2_capped_gr` hitting `0.00%` misses (`6/6`), and `Energy-Bind = 0.0%` (`F3`).

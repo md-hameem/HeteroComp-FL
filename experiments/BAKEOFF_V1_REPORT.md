@@ -1,3 +1,5 @@
+> **Historical Archive:** Captures pre-Protocol v7 state; superseded by [docs/PROTOCOL_V7.md](../docs/PROTOCOL_V7.md) and [experiments/P2_MASTER_SUMMARY.md](P2_MASTER_SUMMARY.md) (765/765 runs complete).
+
 # HeteroComp-FL Pre-Step-D3 Serialization Leak Audit & Validation Bake-Off (`seed=13`, Validation Split ONLY)
 
 > **Strict Protocol:** No Test-split metrics were evaluated or used anywhere in this report.
