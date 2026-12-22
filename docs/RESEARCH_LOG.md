@@ -280,3 +280,36 @@ Executed via [`notebooks/archive/bakeoff_v2_executed.ipynb`](../notebooks/archiv
   - On non-IID `edge_iiot` `Track B`, `heterocomp` reaches **`+1.25 pp`** higher Final Test Macro-F1 (`0.3839` vs. `0.3714`) and **`-47.0%`** median `bytes_to_target` (`457.0` vs. `862.8 KB`).
   - On energy-binding `wisdm`, `heterocomp` cuts on-air deadline losses by **`5.2x–6.5x`** (`0.13%` vs. `0.85%` on `Track A`, `0.17%` vs. `0.88%` on `Track B`) and cuts wasted on-air cutoff payload by **`-75.0%` to `-79.5%`** (`0.8` vs. `3.9 KB` on `Track A`, `1.7` vs. `6.8 KB` on `Track B`).
   - On Final Test score at round 200 (unmatched total bytes), `heterocomp` trails `stc_best_val` by `-1.19 pp` pooled (`p = 0.0009`), driven by `wisdm` where `stc_best_val` transmits `1.8x–2.4x` more total bytes (`1189.0` vs. `648.5 KB` `Track A`, `2693.5` vs. `1116.0 KB` `Track B`).
+
+
+---
+
+## Phase 18: Protocol v7 `P2` Complete (`633 / 633` Test Runs + `132 / 132` `prep_val` = `765` Total Runs)
+
+- **Archived Block Reports (`experiments/`):**
+  - `main` (`240` runs): [`P2_MAIN_REPORT.md`](../experiments/P2_MAIN_REPORT.md), [`p2_main_report.json`](../experiments/p2_main_report.json)
+  - `radios` (`150` runs): [`P2_RADIOS_REPORT.md`](../experiments/P2_RADIOS_REPORT.md), [`p2_radios_report.json`](../experiments/p2_radios_report.json)
+  - `alpha05` (`120` runs): [`P2_ALPHA05_REPORT.md`](../experiments/P2_ALPHA05_REPORT.md), [`p2_alpha05_report.json`](../experiments/p2_alpha05_report.json)
+  - `rc_non_iid` (`60` runs): [`P2_RC_NON_IID_REPORT.md`](../experiments/P2_RC_NON_IID_REPORT.md), [`p2_rc_non_iid_report.json`](../experiments/p2_rc_non_iid_report.json)
+  - `ablations` (`45` runs): [`P2_ABLATIONS_REPORT.md`](../experiments/P2_ABLATIONS_REPORT.md), [`p2_ablations_report.json`](../experiments/p2_ablations_report.json)
+  - `int8_dl` (`18` runs): [`P2_INT8_DL_REPORT.md`](../experiments/P2_INT8_DL_REPORT.md), [`p2_int8_dl_report.json`](../experiments/p2_int8_dl_report.json)
+  - **Unified Master Summary:** [`P2_MASTER_SUMMARY.md`](../experiments/P2_MASTER_SUMMARY.md), [`p2_master_summary.json`](../experiments/p2_master_summary.json) (generated deterministically by [`scripts/build_p2_master_summary.py`](../scripts/build_p2_master_summary.py))
+
+- **Grand 90-Cell Cross-Regime Summary (`570` Runs, Pairwise Matched-Byte Val EMA):**
+  - vs. `stc_best_val`: **`72/90`**, **`+2.82 pp`**, bootstrap 95% CI `[+2.23, +3.41] pp`, `p = 1.58e-14`
+  - vs. `topk2_capped_gr_05`: **`79/90`**, **`+2.57 pp`**, CI `[+2.15, +2.99] pp`, `p = 8.12e-20`
+  - vs. `stc_capped_gr` (`45` cells): **`36/45`**, **`+1.97 pp`**, CI `[+1.41, +2.55] pp`, `p = 2.75e-8`
+  - vs. `dense_sign_ef` (`75` cells): **`74/75`**, **`+8.16 pp`**, CI `[+7.04, +9.34] pp`, `p = 5.28e-22`
+  - vs. `anycost_rate_map` (`45` cells): **`45/45`**, **`+10.65 pp`**, CI `[+8.84, +12.47] pp`, `p = 7.73e-15`
+  - vs. `fedsparq` (`45` cells): **`45/45`**, **`+30.17 pp`**, CI `[+26.56, +33.95] pp`, `p = 9.08e-20`
+  - vs. `stc_capped_gr_02`: `34/90`, `-0.55 pp` (`p = 1.89e-4`) matched-byte Val; **`55/90`**, **`+0.17 pp`** (`p = 0.196`) Final Test
+- **Pooled 4-Way Minimax Regret (`90` cells):** `heterocomp` **`+0.0076`** mean / **`+0.0376`** max (vs. `stc_best_val` `+0.0275` / `+0.0886`, `topk2_capped_gr_05` `+0.0291` / `+0.0703`, `stc_capped_gr_02` `+0.0021` / `+0.0281`).
+- **Online Precision Escalation (`heterocomp` Active `2b+4b` %):** `Track A`: `6.64%` -> `alpha=0.5`: `20.43%` -> `rc_non_iid`: `21.16%` -> `alpha=0.1`: `23.85%` -> `250kbps_loose`: `24.14%` -> `50kbps_extreme`: `25.14%`.
+- **Energy-Binding `wisdm` Reliability & On-Air Waste:** Across all `6` regimes, `heterocomp` cuts `Lost %` down to `0.03%–0.39%` (vs. `0.28%–1.88%` `stc_capped_gr_02`, `0.40%–2.51%` `stc_best_val`, `0.43%–2.62%` `topk2_capped_gr_05`) and cuts `Wasted KB` to `0.4–3.9 KB` (vs. `2.8–14.6 KB` `stc_capped_gr_02`, `4.9–27.2 KB` `stc_best_val`).
+- **Paired Component Ablations (`9` Pairs, `track_b alpha=0.1`, Seeds `[13, 29, 47]`):**
+  - `rd_lam32_noef`: `Full - Variant = +1.04 pp` (`p = 0.413`), and removing EF collapses `1-bit` usage from **`75.2% [58.0–86.8%]` -> `2.5% [0.0–7.7%]`** (`1749.5` vs `1474.1 KB`).
+  - `greedy_mse_lam0`: `7.14x` higher uplink traffic (`10525.0` vs `1474.1 KB`, `1-bit` `1.0%`).
+  - `rd_lam10`: `3.25x` higher uplink traffic (`4790.8` vs `1474.1 KB`, `1-bit` `18.3%`).
+  - `rd_lam32_nodecay`: `Full - Variant = +0.73 pp` (`p = 0.239`), `0.83%` abstention.
+  - `rd_lam32_noguard`: `Full - Variant = -0.05 pp` (`p = 0.828`), `0.23%` abstention.
+- **Bidirectional `int8_dl` (`9` Pairs):** INT8-DL vs. FP32-DL Final Test **`-0.01 pp` (`p = 0.9478`)**, total `Up+Down` compression **`2.97x–3.03x` (mean `3.00x`)**, matched uplink vs. `stc_best_val_int8dl` **`6/9` wins (`+2.62 pp`, `p = 0.0436`)**, matched `Up+Down` **`6/9` wins (`+0.68 pp`, `p = 0.2657`)**.
