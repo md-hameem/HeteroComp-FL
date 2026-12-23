@@ -12,7 +12,7 @@
 Mohammad Hamim ([`0000-0002-2503-4202`](https://orcid.org/0000-0002-2503-4202)), Nurul Hakim Asif ([`0009-0000-8415-0716`](https://orcid.org/0009-0000-8415-0716)), Bishal Poudel ([`0009-0008-5169-9604`](https://orcid.org/0009-0008-5169-9604)), Vaskar Biswas ([`0009-0007-7881-5663`](https://orcid.org/0009-0007-7881-5663))  
 *Target Venue: IEEE Internet of Things Journal (Single-Blind, Traditional \$0 APC Route, $\le 8$ Pages, \$175/page > 8 pp)*
 
-[Protocol v7](docs/PROTOCOL_V7.md) • [P2 Master Summary](experiments/P2_MASTER_SUMMARY.md) • [Handbook](PROJECT_HANDBOOK.md) • [Overview](#overview) • [Installation](#installation) • [Datasets](#datasets) • [Reproducibility](#reproducibility--artifact-mapping) • [Research Log](docs/RESEARCH_LOG.md) • [Citation](#citation)
+[Protocol v7](docs/PROTOCOL_V7.md) • [P2 Master Summary](experiments/P2_MASTER_SUMMARY.md) • [C11 Core](csrc/README.md) • [ESP32-S3 Firmware](firmware/esp32s3/README.md) • [Handbook](PROJECT_HANDBOOK.md) • [Overview](#overview) • [Installation](#installation) • [Datasets](#datasets) • [Reproducibility](#reproducibility--artifact-mapping) • [Research Log](docs/RESEARCH_LOG.md) • [Citation](#citation)
 
 </div>
 
@@ -21,8 +21,9 @@ Mohammad Hamim ([`0000-0002-2503-4202`](https://orcid.org/0000-0002-2503-4202)),
 ## Project Status
 
 - **Completed Campaign:** **Protocol v7 P2 Evidence Sweep — 100% Complete (`765/765` runs = `132` Validation-only `prep_val` + `633` Test runs across `main`, `radios`, `alpha05`, `rc_non_iid`, `ablations`, `int8_dl`, `0` failures).**
-- **Code Verification:** `87/87` `pytest` passing, `mypy src` clean (`31` files), `ruff check src tests scripts` clean.
-- **Next Active Stage:** Stage P1→P3 portable C11 core + physical `ESP32-S3-DevKitC-1 N8R8` firmware validation & *IEEE IoT-J* manuscript assembly.
+- **Stage P1 (C11 Host Core) Verified:** `15/15` codec/wire vectors bit-exact, `4/4` malformed frames rejected, `UCIHarMLP` / `EdgeIIoTMLP` single-step parity within `rtol=1e-5, atol=1e-6`, peak Internal SRAM `134,672` B (`73.1%` of `180 KiB` budget) and PSRAM `3,833,904` B; zero `malloc` in `csrc/src/`. See [`csrc/README.md`](csrc/README.md).
+- **Stage P3 (ESP32-S3 Firmware & HIL) Code + Host Loopback Verified:** `firmware/esp32s3/` and `scripts/esp32_hil_server.py` pass `93/93` `pytest` and exercise ACK/NACK, replay idempotency, and bad-CRC rejection over TCP `127.0.0.1` (`experiments/esp32s3_hil_log.json`, explicitly `client_kind: "host_loopback_c11_core"`, `physical_hardware_verified: false`). Physical build/flash/benchmark on `ESP32-S3-DevKitC-1 N8R8` with ESP-IDF v5.x remains **pending**. See [`firmware/esp32s3/README.md`](firmware/esp32s3/README.md).
+- **Code Verification:** `93/93` `pytest` passing, `mypy src` clean (`31` files), `ruff check src tests scripts` clean.
 
 ### Key Verified Results (Protocol v7, `633` Test Runs — [`experiments/P2_MASTER_SUMMARY.md`](experiments/P2_MASTER_SUMMARY.md))
 
@@ -69,6 +70,8 @@ flowchart LR
 
 ```text
 HeteroComp-FL/
+├── csrc/                         # Stage P1 zero-malloc C11 core (include/, src/, tests/, README.md)
+├── firmware/esp32s3/             # Stage P3 ESP-IDF v5.x firmware + host loopback TCP client
 ├── configs/
 │   ├── base.yaml                 # Base configuration (default enforce_energy_cap=false, outer_split_seed=null)
 │   ├── kaggle.yaml               # Kaggle T4 x2 paths, 4-worker cap, & 11.5h session guard
@@ -84,11 +87,11 @@ HeteroComp-FL/
 │   ├── LITERATURE_EVIDENCE_REVIEW.md # 122-paper corpus audit, SOTA matrix, & locked gaps
 │   ├── PROTOCOL_V7.md            # Executed Protocol v7 amendment & P2 run specification
 │   ├── REPRODUCIBILITY.md        # IEEE Artifact Evaluation & protocol guarantees
-│   ├── RESEARCH_LOG.md           # Full chronological research log (Phases 1–18)
+│   ├── RESEARCH_LOG.md           # Full chronological research log (Phases 1–19)
 │   ├── TEAM_WORKFLOW.md          # 4-author track division, IEEE IoT-J rules & gates
 │   ├── meeting_dec16/            # Dec 16 team sync slides (HTML/MD) & SVG/PNG diagrams
 │   └── specs/                    # Full Spec v3.0 mathematical & experimental blueprint
-├── experiments/                  # P2 633-run reports, frozen prep_val JSONs, Pilot v1–v6, bake-offs
+├── experiments/                  # P2 633-run reports, frozen prep_val JSONs, Pilot v1–v6, bake-offs, esp32s3_hil_log.json
 ├── notebooks/
 │   ├── kaggle_p2_evidence.ipynb  # Protocol v7 P2 dual-T4 runner (prep_val + 6 Test blocks)
 │   ├── kaggle_bakeoff_v2.ipynb   # Path A vs B validation bake-off (sp_1b, k_cap, 0.85 backoff)
@@ -114,6 +117,8 @@ HeteroComp-FL/
 │   ├── run_data_diagnostic.py    # WISDM-P/W 4-variant & Edge-IIoTset F1 diagnostic script
 │   ├── run_step0.py              # Step 0 model-budget & dataset pre-flight verifier
 │   ├── profile_sbc.py            # Physical edge SBC latency benchmark harness
+│   ├── export_golden_vectors.py  # Deterministic Stage P1 golden vector/fixture exporter (--check)
+│   ├── esp32_hil_server.py       # Stage P3 host HIL TCP server (HCP3, ACK/NACK/replay/CRC)
 │   └── dev.ps1                   # Windows PowerShell helper
 ├── src/heterocomp/
 │   ├── config.py                 # YAML loader + env overrides + Spec v3.0 validator
@@ -126,7 +131,7 @@ HeteroComp-FL/
 │   ├── data/                     # Leakage-free subject/chunk splitters & Dirichlet skew
 │   ├── models/                   # <=25k-parameter 1D-CNN & MLP architectures
 │   └── eval/                     # EMA target tracking, right-censoring, figure helpers
-├── tests/                        # Unit & Spec v3.0 contract verification suite
+├── tests/                        # Unit/contract suite + golden/ fixtures & C11/ESP32 HIL tests
 ├── CITATION.cff                  # GitHub machine-readable citation metadata (4 co-authors)
 ├── LICENSE                       # MIT License
 ├── PROJECT_HANDBOOK.md           # All-in-one co-author onboarding & status handbook
@@ -161,13 +166,16 @@ pip install -e . --no-deps
 
 ### Verification Suite
 
-Run linting, static type checks, and all unit/contract tests:
+Run linting, static type checks, deterministic golden-vector export check, and all unit/contract/host-HIL tests:
 
 ```bash
 ruff check src tests scripts
 mypy src
+python scripts/export_golden_vectors.py --check
 pytest -q
 ```
+
+`pytest -q` includes the Stage P1 C11 golden-parity host harness (`tests/test_c11_parity.py`, auto-compiles `csrc/src/*.c` with strict flags) and the Stage P3 host-loopback TCP HIL tests (`tests/test_esp32_tcp_protocol.py`, auto-compiles the host client against the same C11 core).
 
 ### Cloud Execution on Kaggle (`GPU T4 x2`)
 
@@ -181,7 +189,7 @@ Full multi-seed simulation sweeps are configured to run on Kaggle's free **GPU T
    python scripts/run_step0.py --config configs/kaggle.yaml
    CUDA_VISIBLE_DEVICES=0 python scripts/run_kaggle_sweep.py --config configs/kaggle.yaml --shard-index 0 --num-shards 2 --dry-run
    ```
-4. Follow the full quota, sharding, and cross-session archiving workflow in [`docs/KAGGLE_GUIDE.md`](docs/KAGGLE_GUIDE.md). Note that physical `F10` hardware profiling targets **1× `ESP32-S3-DevKitC-1 N8R8`** on `EdgeMLP` / `Edge-IIoTset` only (partial 1-of-3 scope), with optional Pi Zero 2 W Python parity via `scripts/profile_sbc.py`.
+4. Follow the full quota, sharding, and cross-session archiving workflow in [`docs/KAGGLE_GUIDE.md`](docs/KAGGLE_GUIDE.md). Note that physical `F10` hardware profiling targets **1× `ESP32-S3-DevKitC-1 N8R8`** profiling `UnifiedRDController` + shared Linear+ReLU MLP kernels on **2-of-3 MLP (`EdgeIIoTMLP` + `UCIHarMLP`)** and **3-of-3 compact `< 3.0 J` models**, with optional Pi Zero 2 W Python parity via `scripts/profile_sbc.py`. Stage P3 firmware behavior has been verified only on host C11 loopback so far; physical build/flash remains pending ESP-IDF v5.x and board access.
 
 ---
 
@@ -206,11 +214,13 @@ Per our [Reproducibility & Artifact Checklist](docs/REPRODUCIBILITY.md), every r
 
 | Paper Artifact | Description | Verification / Command | Status |
 | :--- | :--- | :--- | :---: |
-| **Contract & Budget Checks** | Golomb-Rice wire coding, `F5` Edge-IIoT leak guard, split RNG CRN, `outer_split_seed`, `rc_non_iid`, `downlink_int8`, P2 guards | `pytest -q` | Verified (**`87 passed`**) |
+| **Contract & Budget Checks** | Golomb-Rice wire coding, `F5` Edge-IIoT leak guard, split RNG CRN, `outer_split_seed`, `rc_non_iid`, `downlink_int8`, P2 guards, C11/ESP32-HIL host tests | `pytest -q` | Verified (**`93 passed`**) |
 | **Protocol v7 `prep_val` Freeze** | `132/132` Val-only runs (`60` anchors + `72` `stc_best_val` grid), SHA-256 `d0663cae...` | `python scripts/run_p2_evidence.py --block prep_val` | Done ([`stc_best_val_frozen.json`](experiments/stc_best_val_frozen.json)) |
 | **Protocol v7 P2 Evidence (`633` Test Runs)** | `main` (`240`), `radios` (`150`), `alpha05` (`120`), `rc_non_iid` (`60`), `ablations` (`45`), `int8_dl` (`18`) | `python scripts/build_p2_master_summary.py --run-root <dir>` | Done ([`P2_MASTER_SUMMARY.md`](experiments/P2_MASTER_SUMMARY.md)) |
+| **Stage P1 Host C11 Core** | Zero-`malloc` C11 codec/controller/MLP/wire core; `15/15` codec/wire bit-exact, `4/4` malformed rejected, `2/2` MLP parity within `rtol=1e-5, atol=1e-6`; peak SRAM `134,672` B / `180 KiB`, PSRAM `3,833,904` B | `python scripts/export_golden_vectors.py --check`; `pytest tests/test_c11_parity.py -q` | Verified (host GCC 13.2.0; [`csrc/README.md`](csrc/README.md)) |
+| **Stage P3 ESP32-S3 Firmware & HIL** | ESP-IDF v5.x firmware + `HCP3` TCP HIL server: ACK/NACK injection, idempotent replay, bad-CRC rejection, EF residual checks; 20-round host-loopback log (`99` simulator clients) | `pytest tests/test_esp32_tcp_protocol.py -q`; server command in [`firmware/esp32s3/README.md`](firmware/esp32s3/README.md) | Code + host loopback verified (`physical_hardware_verified: false`); **physical flash pending** |
 | **Validation Bake-Offs `v1` & `v2`** | `F5` leak fix (`PASS`), `65 + 35` Validation-only runs (`0.00%` misses `35/35`, `stc_capped_gr` fails `WISDM-W`, `unified_rd_v2_lam10` `-37.8%` mean `b2t`) | [`experiments/BAKEOFF_V2_REPORT.md`](experiments/BAKEOFF_V2_REPORT.md), [`BAKEOFF_V1_REPORT.md`](experiments/BAKEOFF_V1_REPORT.md) | Archived (`Validation Only`) |
-| **Physical Edge Benchmark (`F10`)** | **1× `ESP32-S3-DevKitC-1 N8R8`** (`UnifiedRDController` + shared Linear+ReLU MLP kernels on **2-of-3 MLP (`EdgeIIoTMLP` + `UCIHarMLP`)** & **3-of-3 compact `< 3.0 J` models**); optional Pi Zero 2 W Python parity | `python scripts/profile_sbc.py --dim 15247 --iters 50` | Host CPU verified; **Next Active Stage (P1→P3)** |
+| **Physical Edge Benchmark (`F10`)** | **1× `ESP32-S3-DevKitC-1 N8R8`** (`UnifiedRDController` + shared Linear+ReLU MLP kernels on **2-of-3 MLP (`EdgeIIoTMLP` + `UCIHarMLP`)** & **3-of-3 compact `< 3.0 J` models**); optional Pi Zero 2 W Python parity | `python scripts/profile_sbc.py --dim 15247 --iters 50` | Host CPU + host loopback verified; **physical ESP32-S3 build/flash pending** |
 
 ### Protocol v7 P2 Reproducibility Commands
 
@@ -220,6 +230,25 @@ python scripts/run_p2_evidence.py --config configs/p2_evidence.yaml --block main
 python scripts/eval_p2_report.py --config configs/p2_evidence.yaml --block main --run-root <runs_p2_evidence>
 python scripts/build_p2_master_summary.py --config configs/p2_evidence.yaml --run-root <runs_p2_evidence>
 ```
+
+### Stage P1 C11 Parity & Stage P3 Firmware / HIL Commands
+
+```bash
+# Stage P1: regenerate/check deterministic golden vectors & fixtures, then run host parity
+python scripts/export_golden_vectors.py --check
+python -m pytest tests/test_c11_parity.py -q
+
+# Stage P3: host TCP HIL loopback (20 rounds, 99 simulator clients, injected NACKs, replay, bad CRC)
+python scripts/esp32_hil_server.py --host 0.0.0.0 --port 9000 --hil-rounds 20 --dataset uci_har \
+  --inject-nack-rounds 5,12 --replay-rounds 9 --sim-clients 99 \
+  --save-log experiments/esp32s3_hil_log.json
+python -m pytest tests/test_esp32_tcp_protocol.py -q
+
+# Stage P3 physical target (requires ESP-IDF v5.x + ESP32-S3-DevKitC-1 N8R8; NOT yet run here)
+# idf.py set-target esp32s3 && idf.py menuconfig && idf.py build && idf.py -p COMx flash monitor
+```
+
+See [`csrc/README.md`](csrc/README.md) and [`firmware/esp32s3/README.md`](firmware/esp32s3/README.md) for build flags, arena budgets, `HCP3` framing, and hardware-toolchain steps.
 
 ---
 

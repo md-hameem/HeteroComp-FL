@@ -1,0 +1,2797 @@
+{
+  "schema": "esp32s3_hil_log_v1",
+  "stage": "P3",
+  "generated_utc": "2026-12-23T18:03:26.764626+00:00",
+  "client_kind": "host_loopback_c11_core",
+  "physical_hardware_verified": false,
+  "server": {
+    "host": "127.0.0.1",
+    "port": 7977,
+    "listen_host": "127.0.0.1"
+  },
+  "dataset": "uci_har",
+  "model": {
+    "name": "UCIHarMLP",
+    "d": 19238,
+    "tensor_sizes": [
+      17952,
+      32,
+      1024,
+      32,
+      192,
+      6
+    ],
+    "local_bit_budget": 64000,
+    "simulated_bit_budget": 1500
+  },
+  "hil_rounds": 20,
+  "completed_rounds": 20,
+  "downlink_format": "fp32",
+  "inject_nack_rounds": [
+    5,
+    12
+  ],
+  "replay_rounds": [
+    9
+  ],
+  "simulated_clients": {
+    "ids": [
+      1,
+      99
+    ],
+    "count": 99,
+    "controller": "UnifiedRDController",
+    "synthetic_gradients": true
+  },
+  "protocol": {
+    "outer_envelope": {
+      "magic": "0x48435033",
+      "magic_ascii": "HCP3",
+      "header_bytes": 24,
+      "layout": ">I(magic) B(kind) B(model_format) H(flags) I(round_id) I(replay_counter) I(payload_len) I(crc32)",
+      "crc32": "IEEE 802.3 zlib.crc32 over payload (matches C hc_crc32)",
+      "kind_model": 1,
+      "kind_wire": 2,
+      "model_format_fp32": 1,
+      "model_format_int8": 2,
+      "tcp_length_prefix": "4-byte big-endian payload length"
+    },
+    "wire_payload": {
+      "decoder": "heterocomp.compression.wire_bits.decode_payload",
+      "fields_checked": [
+        "protocol_version",
+        "reserved_zero",
+        "message_type",
+        "arm_code",
+        "round_id",
+        "client_id",
+        "sample_count",
+        "d",
+        "k",
+        "bit_width",
+        "wire_bits",
+        "golomb_rice_or_bitmask_indices",
+        "quantized_values",
+        "zero_padding"
+      ]
+    },
+    "nack_injection": {
+      "reject_code": "INVALID_FIELD",
+      "reject_code_int": 7,
+      "applies_to_client_id": 0
+    },
+    "ef_residual": {
+      "gamma": 0.9,
+      "rule": "ACCEPT + update -> e = r_vec - u; NACK/timeout/REJECT/NO_UPDATE -> e = 0.9 * e_prev; identical replay -> no EF change and no duplicate commit"
+    }
+  },
+  "protocol_checks": {
+    "envelope_magic_checked": true,
+    "envelope_crc32_checked": true,
+    "wire_decoder_exact": true,
+    "ef_gamma": 0.9,
+    "duplicate_commit_prevented": true,
+    "bad_crc_rejected": true,
+    "injected_nack_rounds_observed": [
+      5,
+      12
+    ],
+    "replay_rounds_observed": [
+      9
+    ],
+    "all_requested_nack_rounds_observed": true,
+    "all_requested_replay_rounds_observed": true,
+    "replay_same_response_verified": true
+  },
+  "ef_residual_verification": {
+    "gamma": 0.9,
+    "physical_client": {
+      "commit_rounds": [
+        1,
+        2,
+        4,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20
+      ],
+      "decay_rounds": [
+        3,
+        5,
+        12
+      ],
+      "replay_rounds": [
+        9
+      ],
+      "bad_crc_rounds": [
+        3
+      ],
+      "commit_count": 17,
+      "decay_count": 3,
+      "replay_noop_count": 1,
+      "duplicate_commit_prevented": true,
+      "expected_nack_decay_factor": 0.9,
+      "events": [
+        {
+          "round": 1,
+          "action": "commit",
+          "gamma": 0.9,
+          "expected_ef_transition": "e = r_vec - decoded_update",
+          "detail": ""
+        },
+        {
+          "round": 2,
+          "action": "commit",
+          "gamma": 0.9,
+          "expected_ef_transition": "e = r_vec - decoded_update",
+          "detail": ""
+        },
+        {
+          "round": 3,
+          "action": "decay",
+          "gamma": 0.9,
+          "expected_ef_transition": "e = gamma * e_prev",
+          "reason": "bad_crc_reject"
+        },
+        {
+          "round": 4,
+          "action": "commit",
+          "gamma": 0.9,
+          "expected_ef_transition": "e = r_vec - decoded_update",
+          "detail": ""
+        },
+        {
+          "round": 5,
+          "action": "decay",
+          "gamma": 0.9,
+          "expected_ef_transition": "e = gamma * e_prev",
+          "reason": "injected_nack"
+        },
+        {
+          "round": 6,
+          "action": "commit",
+          "gamma": 0.9,
+          "expected_ef_transition": "e = r_vec - decoded_update",
+          "detail": ""
+        },
+        {
+          "round": 7,
+          "action": "commit",
+          "gamma": 0.9,
+          "expected_ef_transition": "e = r_vec - decoded_update",
+          "detail": ""
+        },
+        {
+          "round": 8,
+          "action": "commit",
+          "gamma": 0.9,
+          "expected_ef_transition": "e = r_vec - decoded_update",
+          "detail": ""
+        },
+        {
+          "round": 9,
+          "action": "commit",
+          "gamma": 0.9,
+          "expected_ef_transition": "e = r_vec - decoded_update",
+          "detail": ""
+        },
+        {
+          "round": 9,
+          "action": "noop_replay",
+          "identical": true,
+          "update_applied": false,
+          "duplicate_commit_prevented": true,
+          "gamma": 1.0,
+          "expected_ef_transition": "no EF state change on idempotent replay"
+        },
+        {
+          "round": 10,
+          "action": "commit",
+          "gamma": 0.9,
+          "expected_ef_transition": "e = r_vec - decoded_update",
+          "detail": ""
+        },
+        {
+          "round": 11,
+          "action": "commit",
+          "gamma": 0.9,
+          "expected_ef_transition": "e = r_vec - decoded_update",
+          "detail": ""
+        },
+        {
+          "round": 12,
+          "action": "decay",
+          "gamma": 0.9,
+          "expected_ef_transition": "e = gamma * e_prev",
+          "reason": "injected_nack"
+        },
+        {
+          "round": 13,
+          "action": "commit",
+          "gamma": 0.9,
+          "expected_ef_transition": "e = r_vec - decoded_update",
+          "detail": ""
+        },
+        {
+          "round": 14,
+          "action": "commit",
+          "gamma": 0.9,
+          "expected_ef_transition": "e = r_vec - decoded_update",
+          "detail": ""
+        },
+        {
+          "round": 15,
+          "action": "commit",
+          "gamma": 0.9,
+          "expected_ef_transition": "e = r_vec - decoded_update",
+          "detail": ""
+        },
+        {
+          "round": 16,
+          "action": "commit",
+          "gamma": 0.9,
+          "expected_ef_transition": "e = r_vec - decoded_update",
+          "detail": ""
+        },
+        {
+          "round": 17,
+          "action": "commit",
+          "gamma": 0.9,
+          "expected_ef_transition": "e = r_vec - decoded_update",
+          "detail": ""
+        },
+        {
+          "round": 18,
+          "action": "commit",
+          "gamma": 0.9,
+          "expected_ef_transition": "e = r_vec - decoded_update",
+          "detail": ""
+        },
+        {
+          "round": 19,
+          "action": "commit",
+          "gamma": 0.9,
+          "expected_ef_transition": "e = r_vec - decoded_update",
+          "detail": ""
+        },
+        {
+          "round": 20,
+          "action": "commit",
+          "gamma": 0.9,
+          "expected_ef_transition": "e = r_vec - decoded_update",
+          "detail": ""
+        }
+      ]
+    },
+    "simulated_clients": {
+      "commit_events": 531,
+      "decay_events": 1449,
+      "max_decay_ratio_error": 6.215501539008628e-07,
+      "gamma_decay_verified": true
+    }
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "downlink": {
+        "format": "fp32",
+        "payload_bytes": 76952,
+        "envelope_bytes": 76976
+      },
+      "physical_client": {
+        "client_id": 0,
+        "envelope": {
+          "crc_ok": true,
+          "magic": "0x48435033",
+          "kind": "wire",
+          "kind_code": 2,
+          "model_format": 0,
+          "flags": 0,
+          "round_id": 1,
+          "replay_counter": 1,
+          "payload_len": 604,
+          "crc32": 3546087927
+        },
+        "decoded": {
+          "message_type": "UPDATE",
+          "message_type_code": 1,
+          "arm": "sp_4b",
+          "arm_id": 5,
+          "k": 385,
+          "b": 4,
+          "bit_width": 4,
+          "index_mode": 1,
+          "index_mode_name": "golomb_rice",
+          "wire_bits": 4826,
+          "wire_bytes": 604,
+          "round_id": 1,
+          "client_id": 0,
+          "sample_count": 32,
+          "d": 19238,
+          "guard_triggered": false,
+          "scale_a": 0.001524701714515686,
+          "scale_b": null,
+          "alpha_guard": null,
+          "selected_count": 385,
+          "values_l2_norm": 0.002425479986573745,
+          "reason": null,
+          "reject_reason": null
+        },
+        "error": null,
+        "response": {
+          "ack": "ACCEPT",
+          "message_type": "ACCEPT",
+          "reason": null,
+          "response_bytes": 48,
+          "crc32": 1845889388
+        },
+        "accepted": true,
+        "update_applied": true,
+        "injected_nack": false,
+        "ef_action": "commit",
+        "bad_crc": false,
+        "replayed": false,
+        "replay_identical": false,
+        "duplicate_commit_prevented": true,
+        "wire_bytes": 604
+      },
+      "aggregate": {
+        "active_updates_total": 86,
+        "global_weight_l2_norm": 4.003760814666748,
+        "global_weight_sha256": "81446867406c1f9df1669a4f778e11bd1ec947579e4bd89227605ddda92e122e",
+        "physical_commit_events_total": 1,
+        "physical_commit_events_after_replay_safe": true
+      },
+      "simulated_clients": {
+        "count": 99,
+        "accepted_updates": 85,
+        "no_updates": 14,
+        "rejected": 0,
+        "wire_bytes": 16589,
+        "wire_bits": 126924,
+        "commit_events": 85,
+        "decay_events": 14,
+        "max_decay_ratio_error": 0.0,
+        "arm_counts": {
+          "sp_1b": 85
+        },
+        "reason_counts": {
+          "contraction_infeasible": 14
+        },
+        "sample_updates": [
+          {
+            "client_id": 1,
+            "message_type": "ACCEPT",
+            "accepted": true,
+            "update_applied": true,
+            "arm": "sp_1b",
+            "k": 105,
+            "b": 1,
+            "wire_bits": 1495,
+            "wire_bytes": 187
+          },
+          {
+            "client_id": 2,
+            "message_type": "ACCEPT",
+            "accepted": true,
+            "update_applied": true,
+            "arm": "sp_1b",
+            "k": 104,
+            "b": 1,
+            "wire_bits": 1493,
+            "wire_bytes": 187
+          },
+          {
+            "client_id": 3,
+            "message_type": "ACCEPT",
+            "accepted": true,
+            "update_applied": true,
+            "arm": "sp_1b",
+            "k": 104,
+            "b": 1,
+            "wire_bits": 1498,
+            "wire_bytes": 188
+          }
+        ]
+      }
+    },
+    {
+      "round": 2,
+      "downlink": {
+        "format": "fp32",
+        "payload_bytes": 76952,
+        "envelope_bytes": 76976
+      },
+      "physical_client": {
+        "client_id": 0,
+        "envelope": {
+          "crc_ok": true,
+          "magic": "0x48435033",
+          "kind": "wire",
+          "kind_code": 2,
+          "model_format": 0,
+          "flags": 0,
+          "round_id": 2,
+          "replay_counter": 2,
+          "payload_len": 511,
+          "crc32": 370194514
+        },
+        "decoded": {
+          "message_type": "UPDATE",
+          "message_type_code": 1,
+          "arm": "sp_2b",
+          "arm_id": 4,
+          "k": 385,
+          "b": 2,
+          "bit_width": 2,
+          "index_mode": 1,
+          "index_mode_name": "golomb_rice",
+          "wire_bits": 4088,
+          "wire_bytes": 511,
+          "round_id": 2,
+          "client_id": 0,
+          "sample_count": 32,
+          "d": 19238,
+          "guard_triggered": false,
+          "scale_a": 5.365993638406508e-05,
+          "scale_b": 0.0012384825386106968,
+          "alpha_guard": null,
+          "selected_count": 385,
+          "values_l2_norm": 0.002960297742771816,
+          "reason": null,
+          "reject_reason": null
+        },
+        "error": null,
+        "response": {
+          "ack": "ACCEPT",
+          "message_type": "ACCEPT",
+          "reason": null,
+          "response_bytes": 48,
+          "crc32": 879179276
+        },
+        "accepted": true,
+        "update_applied": true,
+        "injected_nack": false,
+        "ef_action": "commit",
+        "bad_crc": false,
+        "replayed": false,
+        "replay_identical": false,
+        "duplicate_commit_prevented": true,
+        "wire_bytes": 511
+      },
+      "aggregate": {
+        "active_updates_total": 46,
+        "global_weight_l2_norm": 4.004626750946045,
+        "global_weight_sha256": "91e72c151f2990e469a16df1685dda9e90f027359b64f5083b28ef272a3bfada",
+        "physical_commit_events_total": 2,
+        "physical_commit_events_after_replay_safe": true
+      },
+      "simulated_clients": {
+        "count": 99,
+        "accepted_updates": 45,
+        "no_updates": 54,
+        "rejected": 0,
+        "wire_bytes": 11084,
+        "wire_bits": 67295,
+        "commit_events": 45,
+        "decay_events": 54,
+        "max_decay_ratio_error": 4.4389368747399516e-07,
+        "arm_counts": {
+          "sp_1b": 45
+        },
+        "reason_counts": {
+          "contraction_infeasible": 54
+        },
+        "sample_updates": [
+          {
+            "client_id": 1,
+            "message_type": "ACCEPT",
+            "accepted": true,
+            "update_applied": true,
+            "arm": "sp_1b",
+            "k": 105,
+            "b": 1,
+            "wire_bits": 1499,
+            "wire_bytes": 188
+          },
+          {
+            "client_id": 2,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          },
+          {
+            "client_id": 3,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          }
+        ]
+      }
+    },
+    {
+      "round": 3,
+      "downlink": {
+        "format": "fp32",
+        "payload_bytes": 76952,
+        "envelope_bytes": 76976
+      },
+      "physical_client": {
+        "client_id": 0,
+        "envelope": {
+          "crc_ok": false,
+          "error": "CRC-32 mismatch: got 0x03F1E51B, expected 0x60622277",
+          "error_reason": "bad_crc",
+          "round_id": 3,
+          "replay_counter": 3
+        },
+        "decoded": null,
+        "error": "CRC-32 mismatch: got 0x03F1E51B, expected 0x60622277",
+        "response": {
+          "ack": "REJECT",
+          "message_type": "REJECT",
+          "reason": 1,
+          "response_bytes": 48,
+          "crc32": 427633901
+        },
+        "accepted": false,
+        "update_applied": false,
+        "injected_nack": false,
+        "ef_action": "decay",
+        "bad_crc": true,
+        "replayed": false,
+        "replay_identical": false,
+        "duplicate_commit_prevented": true,
+        "wire_bytes": 0
+      },
+      "aggregate": {
+        "active_updates_total": 33,
+        "global_weight_l2_norm": 4.005926132202148,
+        "global_weight_sha256": "b9c14e98ec182fc1cfc60fb571f4f014686885fde6ca4042ca33c95debf4194f",
+        "physical_commit_events_total": 2,
+        "physical_commit_events_after_replay_safe": true
+      },
+      "simulated_clients": {
+        "count": 99,
+        "accepted_updates": 33,
+        "no_updates": 66,
+        "rejected": 0,
+        "wire_bytes": 9392,
+        "wire_bits": 49133,
+        "commit_events": 33,
+        "decay_events": 66,
+        "max_decay_ratio_error": 4.774354992465035e-07,
+        "arm_counts": {
+          "sp_1b": 33
+        },
+        "reason_counts": {
+          "contraction_infeasible": 66
+        },
+        "sample_updates": [
+          {
+            "client_id": 1,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          },
+          {
+            "client_id": 2,
+            "message_type": "ACCEPT",
+            "accepted": true,
+            "update_applied": true,
+            "arm": "sp_1b",
+            "k": 103,
+            "b": 1,
+            "wire_bits": 1451,
+            "wire_bytes": 182
+          },
+          {
+            "client_id": 3,
+            "message_type": "ACCEPT",
+            "accepted": true,
+            "update_applied": true,
+            "arm": "sp_1b",
+            "k": 104,
+            "b": 1,
+            "wire_bits": 1497,
+            "wire_bytes": 188
+          }
+        ]
+      }
+    },
+    {
+      "round": 4,
+      "downlink": {
+        "format": "fp32",
+        "payload_bytes": 76952,
+        "envelope_bytes": 76976
+      },
+      "physical_client": {
+        "client_id": 0,
+        "envelope": {
+          "crc_ok": true,
+          "magic": "0x48435033",
+          "kind": "wire",
+          "kind_code": 2,
+          "model_format": 0,
+          "flags": 0,
+          "round_id": 4,
+          "replay_counter": 4,
+          "payload_len": 602,
+          "crc32": 4281874416
+        },
+        "decoded": {
+          "message_type": "UPDATE",
+          "message_type_code": 1,
+          "arm": "sp_4b",
+          "arm_id": 5,
+          "k": 385,
+          "b": 4,
+          "bit_width": 4,
+          "index_mode": 1,
+          "index_mode_name": "golomb_rice",
+          "wire_bits": 4810,
+          "wire_bytes": 602,
+          "round_id": 4,
+          "client_id": 0,
+          "sample_count": 32,
+          "d": 19238,
+          "guard_triggered": false,
+          "scale_a": 0.0019458846654742956,
+          "scale_b": null,
+          "alpha_guard": null,
+          "selected_count": 385,
+          "values_l2_norm": 0.0028754839379641376,
+          "reason": null,
+          "reject_reason": null
+        },
+        "error": null,
+        "response": {
+          "ack": "ACCEPT",
+          "message_type": "ACCEPT",
+          "reason": null,
+          "response_bytes": 48,
+          "crc32": 2158315724
+        },
+        "accepted": true,
+        "update_applied": true,
+        "injected_nack": false,
+        "ef_action": "commit",
+        "bad_crc": false,
+        "replayed": false,
+        "replay_identical": false,
+        "duplicate_commit_prevented": true,
+        "wire_bytes": 602
+      },
+      "aggregate": {
+        "active_updates_total": 18,
+        "global_weight_l2_norm": 4.007730484008789,
+        "global_weight_sha256": "aaac3de1d5ceb37bc04f4cd0812835c9dfc6f05c4f304b643c30e09cac0b5e87",
+        "physical_commit_events_total": 3,
+        "physical_commit_events_after_replay_safe": true
+      },
+      "simulated_clients": {
+        "count": 99,
+        "accepted_updates": 17,
+        "no_updates": 82,
+        "rejected": 0,
+        "wire_bytes": 7202,
+        "wire_bits": 25403,
+        "commit_events": 17,
+        "decay_events": 82,
+        "max_decay_ratio_error": 5.006219739867035e-07,
+        "arm_counts": {
+          "sp_1b": 17
+        },
+        "reason_counts": {
+          "contraction_infeasible": 82
+        },
+        "sample_updates": [
+          {
+            "client_id": 1,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          },
+          {
+            "client_id": 2,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          },
+          {
+            "client_id": 3,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          }
+        ]
+      }
+    },
+    {
+      "round": 5,
+      "downlink": {
+        "format": "fp32",
+        "payload_bytes": 76952,
+        "envelope_bytes": 76976
+      },
+      "physical_client": {
+        "client_id": 0,
+        "envelope": {
+          "crc_ok": true,
+          "magic": "0x48435033",
+          "kind": "wire",
+          "kind_code": 2,
+          "model_format": 0,
+          "flags": 0,
+          "round_id": 5,
+          "replay_counter": 5,
+          "payload_len": 510,
+          "crc32": 1349448840
+        },
+        "decoded": {
+          "message_type": "UPDATE",
+          "message_type_code": 1,
+          "arm": "sp_2b",
+          "arm_id": 4,
+          "k": 385,
+          "b": 2,
+          "bit_width": 2,
+          "index_mode": 1,
+          "index_mode_name": "golomb_rice",
+          "wire_bits": 4080,
+          "wire_bytes": 510,
+          "round_id": 5,
+          "client_id": 0,
+          "sample_count": 32,
+          "d": 19238,
+          "guard_triggered": false,
+          "scale_a": 6.520963506773114e-05,
+          "scale_b": 0.00172404944896698,
+          "alpha_guard": null,
+          "selected_count": 385,
+          "values_l2_norm": 0.003675528666544772,
+          "reason": null,
+          "reject_reason": null
+        },
+        "error": null,
+        "response": {
+          "ack": "REJECT",
+          "message_type": "REJECT",
+          "reason": 7,
+          "response_bytes": 48,
+          "crc32": 1364181857
+        },
+        "accepted": false,
+        "update_applied": false,
+        "injected_nack": true,
+        "ef_action": "decay",
+        "bad_crc": false,
+        "replayed": false,
+        "replay_identical": false,
+        "duplicate_commit_prevented": true,
+        "wire_bytes": 510
+      },
+      "aggregate": {
+        "active_updates_total": 23,
+        "global_weight_l2_norm": 4.009113788604736,
+        "global_weight_sha256": "388b1444cc7cb537fc92303cfbca0e13ba3e31dbd4424ae895f2dba76c3772ee",
+        "physical_commit_events_total": 3,
+        "physical_commit_events_after_replay_safe": true
+      },
+      "simulated_clients": {
+        "count": 99,
+        "accepted_updates": 23,
+        "no_updates": 76,
+        "rejected": 0,
+        "wire_bytes": 8019,
+        "wire_bits": 34290,
+        "commit_events": 23,
+        "decay_events": 76,
+        "max_decay_ratio_error": 4.6700790101716905e-07,
+        "arm_counts": {
+          "sp_1b": 23
+        },
+        "reason_counts": {
+          "contraction_infeasible": 76
+        },
+        "sample_updates": [
+          {
+            "client_id": 1,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          },
+          {
+            "client_id": 2,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          },
+          {
+            "client_id": 3,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          }
+        ]
+      }
+    },
+    {
+      "round": 6,
+      "downlink": {
+        "format": "fp32",
+        "payload_bytes": 76952,
+        "envelope_bytes": 76976
+      },
+      "physical_client": {
+        "client_id": 0,
+        "envelope": {
+          "crc_ok": true,
+          "magic": "0x48435033",
+          "kind": "wire",
+          "kind_code": 2,
+          "model_format": 0,
+          "flags": 0,
+          "round_id": 6,
+          "replay_counter": 6,
+          "payload_len": 511,
+          "crc32": 3562942532
+        },
+        "decoded": {
+          "message_type": "UPDATE",
+          "message_type_code": 1,
+          "arm": "sp_2b",
+          "arm_id": 4,
+          "k": 385,
+          "b": 2,
+          "bit_width": 2,
+          "index_mode": 1,
+          "index_mode_name": "golomb_rice",
+          "wire_bits": 4084,
+          "wire_bytes": 511,
+          "round_id": 6,
+          "client_id": 0,
+          "sample_count": 32,
+          "d": 19238,
+          "guard_triggered": false,
+          "scale_a": 5.689707541023381e-05,
+          "scale_b": 0.0013590138405561447,
+          "alpha_guard": null,
+          "selected_count": 385,
+          "values_l2_norm": 0.0029361670737158784,
+          "reason": null,
+          "reject_reason": null
+        },
+        "error": null,
+        "response": {
+          "ack": "ACCEPT",
+          "message_type": "ACCEPT",
+          "reason": null,
+          "response_bytes": 48,
+          "crc32": 1513382067
+        },
+        "accepted": true,
+        "update_applied": true,
+        "injected_nack": false,
+        "ef_action": "commit",
+        "bad_crc": false,
+        "replayed": false,
+        "replay_identical": false,
+        "duplicate_commit_prevented": true,
+        "wire_bytes": 511
+      },
+      "aggregate": {
+        "active_updates_total": 31,
+        "global_weight_l2_norm": 4.0092573165893555,
+        "global_weight_sha256": "330dd0c429e91d9a0bfd962415dcb85d7b5031f9a44e08eef87ffe74fd0b44e0",
+        "physical_commit_events_total": 4,
+        "physical_commit_events_after_replay_safe": true
+      },
+      "simulated_clients": {
+        "count": 99,
+        "accepted_updates": 30,
+        "no_updates": 69,
+        "rejected": 0,
+        "wire_bytes": 8992,
+        "wire_bits": 44801,
+        "commit_events": 30,
+        "decay_events": 69,
+        "max_decay_ratio_error": 4.154872992323533e-07,
+        "arm_counts": {
+          "sp_1b": 30
+        },
+        "reason_counts": {
+          "contraction_infeasible": 69
+        },
+        "sample_updates": [
+          {
+            "client_id": 1,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          },
+          {
+            "client_id": 2,
+            "message_type": "ACCEPT",
+            "accepted": true,
+            "update_applied": true,
+            "arm": "sp_1b",
+            "k": 104,
+            "b": 1,
+            "wire_bits": 1494,
+            "wire_bytes": 187
+          },
+          {
+            "client_id": 3,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          }
+        ]
+      }
+    },
+    {
+      "round": 7,
+      "downlink": {
+        "format": "fp32",
+        "payload_bytes": 76952,
+        "envelope_bytes": 76976
+      },
+      "physical_client": {
+        "client_id": 0,
+        "envelope": {
+          "crc_ok": true,
+          "magic": "0x48435033",
+          "kind": "wire",
+          "kind_code": 2,
+          "model_format": 0,
+          "flags": 0,
+          "round_id": 7,
+          "replay_counter": 7,
+          "payload_len": 1732,
+          "crc32": 1365619907
+        },
+        "decoded": {
+          "message_type": "UPDATE",
+          "message_type_code": 1,
+          "arm": "sp_2b",
+          "arm_id": 4,
+          "k": 1924,
+          "b": 2,
+          "bit_width": 2,
+          "index_mode": 1,
+          "index_mode_name": "golomb_rice",
+          "wire_bits": 13850,
+          "wire_bytes": 1732,
+          "round_id": 7,
+          "client_id": 0,
+          "sample_count": 32,
+          "d": 19238,
+          "guard_triggered": false,
+          "scale_a": 2.505972770450171e-05,
+          "scale_b": 0.001411506556905806,
+          "alpha_guard": null,
+          "selected_count": 1924,
+          "values_l2_norm": 0.0026801904744914147,
+          "reason": null,
+          "reject_reason": null
+        },
+        "error": null,
+        "response": {
+          "ack": "ACCEPT",
+          "message_type": "ACCEPT",
+          "reason": null,
+          "response_bytes": 48,
+          "crc32": 3670308780
+        },
+        "accepted": true,
+        "update_applied": true,
+        "injected_nack": false,
+        "ef_action": "commit",
+        "bad_crc": false,
+        "replayed": false,
+        "replay_identical": false,
+        "duplicate_commit_prevented": true,
+        "wire_bytes": 1732
+      },
+      "aggregate": {
+        "active_updates_total": 22,
+        "global_weight_l2_norm": 4.011396884918213,
+        "global_weight_sha256": "b425d19e12480a622c06d7bf19553537c593ec8c4609d4dd80b6b1aed528b755",
+        "physical_commit_events_total": 5,
+        "physical_commit_events_after_replay_safe": true
+      },
+      "simulated_clients": {
+        "count": 99,
+        "accepted_updates": 21,
+        "no_updates": 78,
+        "rejected": 0,
+        "wire_bytes": 7763,
+        "wire_bits": 31440,
+        "commit_events": 21,
+        "decay_events": 78,
+        "max_decay_ratio_error": 4.5770738033024116e-07,
+        "arm_counts": {
+          "sp_1b": 21
+        },
+        "reason_counts": {
+          "contraction_infeasible": 78
+        },
+        "sample_updates": [
+          {
+            "client_id": 1,
+            "message_type": "ACCEPT",
+            "accepted": true,
+            "update_applied": true,
+            "arm": "sp_1b",
+            "k": 105,
+            "b": 1,
+            "wire_bits": 1499,
+            "wire_bytes": 188
+          },
+          {
+            "client_id": 2,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          },
+          {
+            "client_id": 3,
+            "message_type": "ACCEPT",
+            "accepted": true,
+            "update_applied": true,
+            "arm": "sp_1b",
+            "k": 104,
+            "b": 1,
+            "wire_bits": 1498,
+            "wire_bytes": 188
+          }
+        ]
+      }
+    },
+    {
+      "round": 8,
+      "downlink": {
+        "format": "fp32",
+        "payload_bytes": 76952,
+        "envelope_bytes": 76976
+      },
+      "physical_client": {
+        "client_id": 0,
+        "envelope": {
+          "crc_ok": true,
+          "magic": "0x48435033",
+          "kind": "wire",
+          "kind_code": 2,
+          "model_format": 0,
+          "flags": 0,
+          "round_id": 8,
+          "replay_counter": 8,
+          "payload_len": 1729,
+          "crc32": 2049795260
+        },
+        "decoded": {
+          "message_type": "UPDATE",
+          "message_type_code": 1,
+          "arm": "sp_2b",
+          "arm_id": 4,
+          "k": 1924,
+          "b": 2,
+          "bit_width": 2,
+          "index_mode": 1,
+          "index_mode_name": "golomb_rice",
+          "wire_bits": 13826,
+          "wire_bytes": 1729,
+          "round_id": 8,
+          "client_id": 0,
+          "sample_count": 32,
+          "d": 19238,
+          "guard_triggered": false,
+          "scale_a": 2.1874251615372486e-05,
+          "scale_b": 0.0011836724588647485,
+          "alpha_guard": null,
+          "selected_count": 1924,
+          "values_l2_norm": 0.0025540182255156915,
+          "reason": null,
+          "reject_reason": null
+        },
+        "error": null,
+        "response": {
+          "ack": "ACCEPT",
+          "message_type": "ACCEPT",
+          "reason": null,
+          "response_bytes": 48,
+          "crc32": 844149517
+        },
+        "accepted": true,
+        "update_applied": true,
+        "injected_nack": false,
+        "ef_action": "commit",
+        "bad_crc": false,
+        "replayed": false,
+        "replay_identical": false,
+        "duplicate_commit_prevented": true,
+        "wire_bytes": 1729
+      },
+      "aggregate": {
+        "active_updates_total": 25,
+        "global_weight_l2_norm": 4.011253833770752,
+        "global_weight_sha256": "db676ed6864240ef1d461b219babb142164d37e2178c4dadbf57068ee8a79ebd",
+        "physical_commit_events_total": 6,
+        "physical_commit_events_after_replay_safe": true
+      },
+      "simulated_clients": {
+        "count": 99,
+        "accepted_updates": 24,
+        "no_updates": 75,
+        "rejected": 0,
+        "wire_bytes": 8163,
+        "wire_bits": 35827,
+        "commit_events": 24,
+        "decay_events": 75,
+        "max_decay_ratio_error": 6.215501539008628e-07,
+        "arm_counts": {
+          "sp_1b": 24
+        },
+        "reason_counts": {
+          "contraction_infeasible": 75
+        },
+        "sample_updates": [
+          {
+            "client_id": 1,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          },
+          {
+            "client_id": 2,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          },
+          {
+            "client_id": 3,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          }
+        ]
+      }
+    },
+    {
+      "round": 9,
+      "downlink": {
+        "format": "fp32",
+        "payload_bytes": 76952,
+        "envelope_bytes": 76976
+      },
+      "physical_client": {
+        "client_id": 0,
+        "envelope": {
+          "crc_ok": true,
+          "magic": "0x48435033",
+          "kind": "wire",
+          "kind_code": 2,
+          "model_format": 0,
+          "flags": 0,
+          "round_id": 9,
+          "replay_counter": 9,
+          "payload_len": 509,
+          "crc32": 1005863565
+        },
+        "decoded": {
+          "message_type": "UPDATE",
+          "message_type_code": 1,
+          "arm": "sp_2b",
+          "arm_id": 4,
+          "k": 385,
+          "b": 2,
+          "bit_width": 2,
+          "index_mode": 1,
+          "index_mode_name": "golomb_rice",
+          "wire_bits": 4071,
+          "wire_bytes": 509,
+          "round_id": 9,
+          "client_id": 0,
+          "sample_count": 32,
+          "d": 19238,
+          "guard_triggered": false,
+          "scale_a": 4.5797401980962604e-05,
+          "scale_b": 0.0013695607194676995,
+          "alpha_guard": null,
+          "selected_count": 385,
+          "values_l2_norm": 0.0025354086983564,
+          "reason": null,
+          "reject_reason": null
+        },
+        "error": null,
+        "response": {
+          "ack": "ACCEPT",
+          "message_type": "ACCEPT",
+          "reason": null,
+          "response_bytes": 48,
+          "crc32": 2996872210
+        },
+        "accepted": true,
+        "update_applied": true,
+        "injected_nack": false,
+        "ef_action": "commit",
+        "bad_crc": false,
+        "replayed": false,
+        "replay_identical": false,
+        "duplicate_commit_prevented": true,
+        "wire_bytes": 509
+      },
+      "aggregate": {
+        "active_updates_total": 14,
+        "global_weight_l2_norm": 4.013219833374023,
+        "global_weight_sha256": "fd85182cb4e180399457fe3cdd389e930117585b1faab0e1c7b8d2206107e0f2",
+        "physical_commit_events_total": 7,
+        "physical_commit_events_after_replay_safe": true
+      },
+      "replay_check": {
+        "replayed": true,
+        "replay_identical": true,
+        "response": {
+          "ack": "ACCEPT",
+          "message_type": "ACCEPT",
+          "reason": null,
+          "response_bytes": 48,
+          "crc32": 2996872210
+        },
+        "accepted": true,
+        "update_applied": false,
+        "ef_action": "noop_replay",
+        "duplicate_commit_prevented": true,
+        "same_response_as_original": true,
+        "envelope": {
+          "crc_ok": true,
+          "magic": "0x48435033",
+          "kind": "wire",
+          "kind_code": 2,
+          "model_format": 0,
+          "flags": 0,
+          "round_id": 9,
+          "replay_counter": 9,
+          "payload_len": 509,
+          "crc32": 1005863565
+        }
+      },
+      "simulated_clients": {
+        "count": 99,
+        "accepted_updates": 13,
+        "no_updates": 86,
+        "rejected": 0,
+        "wire_bytes": 6648,
+        "wire_bits": 19419,
+        "commit_events": 13,
+        "decay_events": 86,
+        "max_decay_ratio_error": 4.5082567246002014e-07,
+        "arm_counts": {
+          "sp_1b": 13
+        },
+        "reason_counts": {
+          "contraction_infeasible": 86
+        },
+        "sample_updates": [
+          {
+            "client_id": 1,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          },
+          {
+            "client_id": 2,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          },
+          {
+            "client_id": 3,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          }
+        ]
+      }
+    },
+    {
+      "round": 10,
+      "downlink": {
+        "format": "fp32",
+        "payload_bytes": 76952,
+        "envelope_bytes": 76976
+      },
+      "physical_client": {
+        "client_id": 0,
+        "envelope": {
+          "crc_ok": true,
+          "magic": "0x48435033",
+          "kind": "wire",
+          "kind_code": 2,
+          "model_format": 0,
+          "flags": 0,
+          "round_id": 10,
+          "replay_counter": 10,
+          "payload_len": 601,
+          "crc32": 279188761
+        },
+        "decoded": {
+          "message_type": "UPDATE",
+          "message_type_code": 1,
+          "arm": "sp_4b",
+          "arm_id": 5,
+          "k": 385,
+          "b": 4,
+          "bit_width": 4,
+          "index_mode": 1,
+          "index_mode_name": "golomb_rice",
+          "wire_bits": 4804,
+          "wire_bytes": 601,
+          "round_id": 10,
+          "client_id": 0,
+          "sample_count": 32,
+          "d": 19238,
+          "guard_triggered": false,
+          "scale_a": 0.002289083320647478,
+          "scale_b": null,
+          "alpha_guard": null,
+          "selected_count": 385,
+          "values_l2_norm": 0.0035672786886612085,
+          "reason": null,
+          "reject_reason": null
+        },
+        "error": null,
+        "response": {
+          "ack": "ACCEPT",
+          "message_type": "ACCEPT",
+          "reason": null,
+          "response_bytes": 48,
+          "crc32": 3905002354
+        },
+        "accepted": true,
+        "update_applied": true,
+        "injected_nack": false,
+        "ef_action": "commit",
+        "bad_crc": false,
+        "replayed": false,
+        "replay_identical": false,
+        "duplicate_commit_prevented": true,
+        "wire_bytes": 601
+      },
+      "aggregate": {
+        "active_updates_total": 18,
+        "global_weight_l2_norm": 4.01559591293335,
+        "global_weight_sha256": "946768edf398a4441c32c5a2607cbe6e09f6797aede081be268c1ec1764b1828",
+        "physical_commit_events_total": 8,
+        "physical_commit_events_after_replay_safe": true
+      },
+      "simulated_clients": {
+        "count": 99,
+        "accepted_updates": 17,
+        "no_updates": 82,
+        "rejected": 0,
+        "wire_bytes": 7200,
+        "wire_bits": 25405,
+        "commit_events": 17,
+        "decay_events": 82,
+        "max_decay_ratio_error": 5.668685921778049e-07,
+        "arm_counts": {
+          "sp_1b": 17
+        },
+        "reason_counts": {
+          "contraction_infeasible": 82
+        },
+        "sample_updates": [
+          {
+            "client_id": 1,
+            "message_type": "ACCEPT",
+            "accepted": true,
+            "update_applied": true,
+            "arm": "sp_1b",
+            "k": 104,
+            "b": 1,
+            "wire_bits": 1496,
+            "wire_bytes": 187
+          },
+          {
+            "client_id": 2,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          },
+          {
+            "client_id": 3,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          }
+        ]
+      }
+    },
+    {
+      "round": 11,
+      "downlink": {
+        "format": "fp32",
+        "payload_bytes": 76952,
+        "envelope_bytes": 76976
+      },
+      "physical_client": {
+        "client_id": 0,
+        "envelope": {
+          "crc_ok": true,
+          "magic": "0x48435033",
+          "kind": "wire",
+          "kind_code": 2,
+          "model_format": 0,
+          "flags": 0,
+          "round_id": 11,
+          "replay_counter": 11,
+          "payload_len": 510,
+          "crc32": 3675064040
+        },
+        "decoded": {
+          "message_type": "UPDATE",
+          "message_type_code": 1,
+          "arm": "sp_2b",
+          "arm_id": 4,
+          "k": 385,
+          "b": 2,
+          "bit_width": 2,
+          "index_mode": 1,
+          "index_mode_name": "golomb_rice",
+          "wire_bits": 4079,
+          "wire_bytes": 510,
+          "round_id": 11,
+          "client_id": 0,
+          "sample_count": 32,
+          "d": 19238,
+          "guard_triggered": false,
+          "scale_a": 7.095281762303784e-05,
+          "scale_b": 0.0013375799171626568,
+          "alpha_guard": null,
+          "selected_count": 385,
+          "values_l2_norm": 0.003012399264108653,
+          "reason": null,
+          "reject_reason": null
+        },
+        "error": null,
+        "response": {
+          "ack": "ACCEPT",
+          "message_type": "ACCEPT",
+          "reason": null,
+          "response_bytes": 48,
+          "crc32": 1748077677
+        },
+        "accepted": true,
+        "update_applied": true,
+        "injected_nack": false,
+        "ef_action": "commit",
+        "bad_crc": false,
+        "replayed": false,
+        "replay_identical": false,
+        "duplicate_commit_prevented": true,
+        "wire_bytes": 510
+      },
+      "aggregate": {
+        "active_updates_total": 25,
+        "global_weight_l2_norm": 4.016153812408447,
+        "global_weight_sha256": "69d3de1679a836b4aa6488fc3070efc98a0b25dfd2d60a8ca129a14fb45220d0",
+        "physical_commit_events_total": 9,
+        "physical_commit_events_after_replay_safe": true
+      },
+      "simulated_clients": {
+        "count": 99,
+        "accepted_updates": 24,
+        "no_updates": 75,
+        "rejected": 0,
+        "wire_bytes": 8180,
+        "wire_bits": 35948,
+        "commit_events": 24,
+        "decay_events": 75,
+        "max_decay_ratio_error": 4.12532015436895e-07,
+        "arm_counts": {
+          "sp_1b": 24
+        },
+        "reason_counts": {
+          "contraction_infeasible": 75
+        },
+        "sample_updates": [
+          {
+            "client_id": 1,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          },
+          {
+            "client_id": 2,
+            "message_type": "ACCEPT",
+            "accepted": true,
+            "update_applied": true,
+            "arm": "sp_1b",
+            "k": 104,
+            "b": 1,
+            "wire_bits": 1499,
+            "wire_bytes": 188
+          },
+          {
+            "client_id": 3,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          }
+        ]
+      }
+    },
+    {
+      "round": 12,
+      "downlink": {
+        "format": "fp32",
+        "payload_bytes": 76952,
+        "envelope_bytes": 76976
+      },
+      "physical_client": {
+        "client_id": 0,
+        "envelope": {
+          "crc_ok": true,
+          "magic": "0x48435033",
+          "kind": "wire",
+          "kind_code": 2,
+          "model_format": 0,
+          "flags": 0,
+          "round_id": 12,
+          "replay_counter": 12,
+          "payload_len": 1734,
+          "crc32": 3384236965
+        },
+        "decoded": {
+          "message_type": "UPDATE",
+          "message_type_code": 1,
+          "arm": "sp_2b",
+          "arm_id": 4,
+          "k": 1924,
+          "b": 2,
+          "bit_width": 2,
+          "index_mode": 1,
+          "index_mode_name": "golomb_rice",
+          "wire_bits": 13867,
+          "wire_bytes": 1734,
+          "round_id": 12,
+          "client_id": 0,
+          "sample_count": 32,
+          "d": 19238,
+          "guard_triggered": false,
+          "scale_a": 3.212153387721628e-05,
+          "scale_b": 0.001680687884800136,
+          "alpha_guard": null,
+          "selected_count": 1924,
+          "values_l2_norm": 0.0040129253020448116,
+          "reason": null,
+          "reject_reason": null
+        },
+        "error": null,
+        "response": {
+          "ack": "REJECT",
+          "message_type": "REJECT",
+          "reason": 7,
+          "response_bytes": 48,
+          "crc32": 219773184
+        },
+        "accepted": false,
+        "update_applied": false,
+        "injected_nack": true,
+        "ef_action": "decay",
+        "bad_crc": false,
+        "replayed": false,
+        "replay_identical": false,
+        "duplicate_commit_prevented": true,
+        "wire_bytes": 1734
+      },
+      "aggregate": {
+        "active_updates_total": 31,
+        "global_weight_l2_norm": 4.015987396240234,
+        "global_weight_sha256": "63c65536caf2023bbec3c01135844abb56881425a62f48f125910806b5632a15",
+        "physical_commit_events_total": 9,
+        "physical_commit_events_after_replay_safe": true
+      },
+      "simulated_clients": {
+        "count": 99,
+        "accepted_updates": 31,
+        "no_updates": 68,
+        "rejected": 0,
+        "wire_bytes": 9137,
+        "wire_bits": 46333,
+        "commit_events": 31,
+        "decay_events": 68,
+        "max_decay_ratio_error": 5.617843857885774e-07,
+        "arm_counts": {
+          "sp_1b": 31
+        },
+        "reason_counts": {
+          "contraction_infeasible": 68
+        },
+        "sample_updates": [
+          {
+            "client_id": 1,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          },
+          {
+            "client_id": 2,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          },
+          {
+            "client_id": 3,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          }
+        ]
+      }
+    },
+    {
+      "round": 13,
+      "downlink": {
+        "format": "fp32",
+        "payload_bytes": 76952,
+        "envelope_bytes": 76976
+      },
+      "physical_client": {
+        "client_id": 0,
+        "envelope": {
+          "crc_ok": true,
+          "magic": "0x48435033",
+          "kind": "wire",
+          "kind_code": 2,
+          "model_format": 0,
+          "flags": 0,
+          "round_id": 13,
+          "replay_counter": 13,
+          "payload_len": 3243,
+          "crc32": 3593440190
+        },
+        "decoded": {
+          "message_type": "UPDATE",
+          "message_type_code": 1,
+          "arm": "sp_2b",
+          "arm_id": 4,
+          "k": 4810,
+          "b": 2,
+          "bit_width": 2,
+          "index_mode": 1,
+          "index_mode_name": "golomb_rice",
+          "wire_bits": 25944,
+          "wire_bytes": 3243,
+          "round_id": 13,
+          "client_id": 0,
+          "sample_count": 32,
+          "d": 19238,
+          "guard_triggered": false,
+          "scale_a": 2.053510797850322e-05,
+          "scale_b": 0.0008601481094956398,
+          "alpha_guard": null,
+          "selected_count": 4810,
+          "values_l2_norm": 0.0018727515137683195,
+          "reason": null,
+          "reject_reason": null
+        },
+        "error": null,
+        "response": {
+          "ack": "ACCEPT",
+          "message_type": "ACCEPT",
+          "reason": null,
+          "response_bytes": 48,
+          "crc32": 3706974893
+        },
+        "accepted": true,
+        "update_applied": true,
+        "injected_nack": false,
+        "ef_action": "commit",
+        "bad_crc": false,
+        "replayed": false,
+        "replay_identical": false,
+        "duplicate_commit_prevented": true,
+        "wire_bytes": 3243
+      },
+      "aggregate": {
+        "active_updates_total": 20,
+        "global_weight_l2_norm": 4.016733169555664,
+        "global_weight_sha256": "dd63a9245f2102c7ad5402790bdce8af2e299487c94c61e84462c10714d08243",
+        "physical_commit_events_total": 10,
+        "physical_commit_events_after_replay_safe": true
+      },
+      "simulated_clients": {
+        "count": 99,
+        "accepted_updates": 19,
+        "no_updates": 80,
+        "rejected": 0,
+        "wire_bytes": 7483,
+        "wire_bits": 28418,
+        "commit_events": 19,
+        "decay_events": 80,
+        "max_decay_ratio_error": 4.956917957210649e-07,
+        "arm_counts": {
+          "sp_1b": 19
+        },
+        "reason_counts": {
+          "contraction_infeasible": 80
+        },
+        "sample_updates": [
+          {
+            "client_id": 1,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          },
+          {
+            "client_id": 2,
+            "message_type": "ACCEPT",
+            "accepted": true,
+            "update_applied": true,
+            "arm": "sp_1b",
+            "k": 104,
+            "b": 1,
+            "wire_bits": 1499,
+            "wire_bytes": 188
+          },
+          {
+            "client_id": 3,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          }
+        ]
+      }
+    },
+    {
+      "round": 14,
+      "downlink": {
+        "format": "fp32",
+        "payload_bytes": 76952,
+        "envelope_bytes": 76976
+      },
+      "physical_client": {
+        "client_id": 0,
+        "envelope": {
+          "crc_ok": true,
+          "magic": "0x48435033",
+          "kind": "wire",
+          "kind_code": 2,
+          "model_format": 0,
+          "flags": 0,
+          "round_id": 14,
+          "replay_counter": 14,
+          "payload_len": 604,
+          "crc32": 1133493004
+        },
+        "decoded": {
+          "message_type": "UPDATE",
+          "message_type_code": 1,
+          "arm": "sp_4b",
+          "arm_id": 5,
+          "k": 385,
+          "b": 4,
+          "bit_width": 4,
+          "index_mode": 1,
+          "index_mode_name": "golomb_rice",
+          "wire_bits": 4830,
+          "wire_bytes": 604,
+          "round_id": 14,
+          "client_id": 0,
+          "sample_count": 32,
+          "d": 19238,
+          "guard_triggered": false,
+          "scale_a": 0.003258158452808857,
+          "scale_b": null,
+          "alpha_guard": null,
+          "selected_count": 385,
+          "values_l2_norm": 0.005306960292267648,
+          "reason": null,
+          "reject_reason": null
+        },
+        "error": null,
+        "response": {
+          "ack": "ACCEPT",
+          "message_type": "ACCEPT",
+          "reason": null,
+          "response_bytes": 48,
+          "crc32": 2257767885
+        },
+        "accepted": true,
+        "update_applied": true,
+        "injected_nack": false,
+        "ef_action": "commit",
+        "bad_crc": false,
+        "replayed": false,
+        "replay_identical": false,
+        "duplicate_commit_prevented": true,
+        "wire_bytes": 604
+      },
+      "aggregate": {
+        "active_updates_total": 16,
+        "global_weight_l2_norm": 4.0187153816223145,
+        "global_weight_sha256": "c079b50cb5e5e34d0fb84a3105827c37644676f49b10e32ab191e8af8b2450d2",
+        "physical_commit_events_total": 11,
+        "physical_commit_events_after_replay_safe": true
+      },
+      "simulated_clients": {
+        "count": 99,
+        "accepted_updates": 15,
+        "no_updates": 84,
+        "rejected": 0,
+        "wire_bytes": 6924,
+        "wire_bits": 22405,
+        "commit_events": 15,
+        "decay_events": 84,
+        "max_decay_ratio_error": 4.065945888864775e-07,
+        "arm_counts": {
+          "sp_1b": 15
+        },
+        "reason_counts": {
+          "contraction_infeasible": 84
+        },
+        "sample_updates": [
+          {
+            "client_id": 1,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          },
+          {
+            "client_id": 2,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          },
+          {
+            "client_id": 3,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          }
+        ]
+      }
+    },
+    {
+      "round": 15,
+      "downlink": {
+        "format": "fp32",
+        "payload_bytes": 76952,
+        "envelope_bytes": 76976
+      },
+      "physical_client": {
+        "client_id": 0,
+        "envelope": {
+          "crc_ok": true,
+          "magic": "0x48435033",
+          "kind": "wire",
+          "kind_code": 2,
+          "model_format": 0,
+          "flags": 0,
+          "round_id": 15,
+          "replay_counter": 15,
+          "payload_len": 605,
+          "crc32": 3059061341
+        },
+        "decoded": {
+          "message_type": "UPDATE",
+          "message_type_code": 1,
+          "arm": "sp_4b",
+          "arm_id": 5,
+          "k": 385,
+          "b": 4,
+          "bit_width": 4,
+          "index_mode": 1,
+          "index_mode_name": "golomb_rice",
+          "wire_bits": 4837,
+          "wire_bytes": 605,
+          "round_id": 15,
+          "client_id": 0,
+          "sample_count": 32,
+          "d": 19238,
+          "guard_triggered": false,
+          "scale_a": 0.0023504430428147316,
+          "scale_b": null,
+          "alpha_guard": null,
+          "selected_count": 385,
+          "values_l2_norm": 0.0035535358805630197,
+          "reason": null,
+          "reject_reason": null
+        },
+        "error": null,
+        "response": {
+          "ack": "ACCEPT",
+          "message_type": "ACCEPT",
+          "reason": null,
+          "response_bytes": 48,
+          "crc32": 107141842
+        },
+        "accepted": true,
+        "update_applied": true,
+        "injected_nack": false,
+        "ef_action": "commit",
+        "bad_crc": false,
+        "replayed": false,
+        "replay_identical": false,
+        "duplicate_commit_prevented": true,
+        "wire_bytes": 605
+      },
+      "aggregate": {
+        "active_updates_total": 14,
+        "global_weight_l2_norm": 4.0199713706970215,
+        "global_weight_sha256": "ef9256e3433bb068cc9e0990d5962492aa69b2b54ea83a87bf1ea0d81bade41f",
+        "physical_commit_events_total": 12,
+        "physical_commit_events_after_replay_safe": true
+      },
+      "simulated_clients": {
+        "count": 99,
+        "accepted_updates": 13,
+        "no_updates": 86,
+        "rejected": 0,
+        "wire_bytes": 6645,
+        "wire_bits": 19413,
+        "commit_events": 13,
+        "decay_events": 86,
+        "max_decay_ratio_error": 4.084125994063825e-07,
+        "arm_counts": {
+          "sp_1b": 13
+        },
+        "reason_counts": {
+          "contraction_infeasible": 86
+        },
+        "sample_updates": [
+          {
+            "client_id": 1,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          },
+          {
+            "client_id": 2,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          },
+          {
+            "client_id": 3,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          }
+        ]
+      }
+    },
+    {
+      "round": 16,
+      "downlink": {
+        "format": "fp32",
+        "payload_bytes": 76952,
+        "envelope_bytes": 76976
+      },
+      "physical_client": {
+        "client_id": 0,
+        "envelope": {
+          "crc_ok": true,
+          "magic": "0x48435033",
+          "kind": "wire",
+          "kind_code": 2,
+          "model_format": 0,
+          "flags": 0,
+          "round_id": 16,
+          "replay_counter": 16,
+          "payload_len": 513,
+          "crc32": 2985919860
+        },
+        "decoded": {
+          "message_type": "UPDATE",
+          "message_type_code": 1,
+          "arm": "sp_2b",
+          "arm_id": 4,
+          "k": 385,
+          "b": 2,
+          "bit_width": 2,
+          "index_mode": 1,
+          "index_mode_name": "golomb_rice",
+          "wire_bits": 4097,
+          "wire_bytes": 513,
+          "round_id": 16,
+          "client_id": 0,
+          "sample_count": 32,
+          "d": 19238,
+          "guard_triggered": false,
+          "scale_a": 9.443119779461995e-05,
+          "scale_b": 0.0021538743749260902,
+          "alpha_guard": null,
+          "selected_count": 385,
+          "values_l2_norm": 0.004685527928355787,
+          "reason": null,
+          "reject_reason": null
+        },
+        "error": null,
+        "response": {
+          "ack": "ACCEPT",
+          "message_type": "ACCEPT",
+          "reason": null,
+          "response_bytes": 48,
+          "crc32": 2362065614
+        },
+        "accepted": true,
+        "update_applied": true,
+        "injected_nack": false,
+        "ef_action": "commit",
+        "bad_crc": false,
+        "replayed": false,
+        "replay_identical": false,
+        "duplicate_commit_prevented": true,
+        "wire_bytes": 513
+      },
+      "aggregate": {
+        "active_updates_total": 24,
+        "global_weight_l2_norm": 4.021927356719971,
+        "global_weight_sha256": "cebf60b40742fda6afde09b51193424590c0a65f09211e7840d7670b5aa6d7f1",
+        "physical_commit_events_total": 13,
+        "physical_commit_events_after_replay_safe": true
+      },
+      "simulated_clients": {
+        "count": 99,
+        "accepted_updates": 23,
+        "no_updates": 76,
+        "rejected": 0,
+        "wire_bytes": 8035,
+        "wire_bits": 34419,
+        "commit_events": 23,
+        "decay_events": 76,
+        "max_decay_ratio_error": 4.580413844879061e-07,
+        "arm_counts": {
+          "sp_1b": 23
+        },
+        "reason_counts": {
+          "contraction_infeasible": 76
+        },
+        "sample_updates": [
+          {
+            "client_id": 1,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          },
+          {
+            "client_id": 2,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          },
+          {
+            "client_id": 3,
+            "message_type": "ACCEPT",
+            "accepted": true,
+            "update_applied": true,
+            "arm": "sp_1b",
+            "k": 104,
+            "b": 1,
+            "wire_bits": 1497,
+            "wire_bytes": 188
+          }
+        ]
+      }
+    },
+    {
+      "round": 17,
+      "downlink": {
+        "format": "fp32",
+        "payload_bytes": 76952,
+        "envelope_bytes": 76976
+      },
+      "physical_client": {
+        "client_id": 0,
+        "envelope": {
+          "crc_ok": true,
+          "magic": "0x48435033",
+          "kind": "wire",
+          "kind_code": 2,
+          "model_format": 0,
+          "flags": 0,
+          "round_id": 17,
+          "replay_counter": 17,
+          "payload_len": 511,
+          "crc32": 739841357
+        },
+        "decoded": {
+          "message_type": "UPDATE",
+          "message_type_code": 1,
+          "arm": "sp_2b",
+          "arm_id": 4,
+          "k": 385,
+          "b": 2,
+          "bit_width": 2,
+          "index_mode": 1,
+          "index_mode_name": "golomb_rice",
+          "wire_bits": 4085,
+          "wire_bytes": 511,
+          "round_id": 17,
+          "client_id": 0,
+          "sample_count": 32,
+          "d": 19238,
+          "guard_triggered": false,
+          "scale_a": 6.977934390306473e-05,
+          "scale_b": 0.0030758115462958813,
+          "alpha_guard": null,
+          "selected_count": 385,
+          "values_l2_norm": 0.004559179795167852,
+          "reason": null,
+          "reject_reason": null
+        },
+        "error": null,
+        "response": {
+          "ack": "ACCEPT",
+          "message_type": "ACCEPT",
+          "reason": null,
+          "response_bytes": 48,
+          "crc32": 205149649
+        },
+        "accepted": true,
+        "update_applied": true,
+        "injected_nack": false,
+        "ef_action": "commit",
+        "bad_crc": false,
+        "replayed": false,
+        "replay_identical": false,
+        "duplicate_commit_prevented": true,
+        "wire_bytes": 511
+      },
+      "aggregate": {
+        "active_updates_total": 36,
+        "global_weight_l2_norm": 4.021831035614014,
+        "global_weight_sha256": "5ed39e5514075570a9ab72fe173079487253c6181d9bf3da7222ad7c76ed454e",
+        "physical_commit_events_total": 14,
+        "physical_commit_events_after_replay_safe": true
+      },
+      "simulated_clients": {
+        "count": 99,
+        "accepted_updates": 35,
+        "no_updates": 64,
+        "rejected": 0,
+        "wire_bytes": 9693,
+        "wire_bits": 52316,
+        "commit_events": 35,
+        "decay_events": 64,
+        "max_decay_ratio_error": 4.835245496215279e-07,
+        "arm_counts": {
+          "sp_1b": 35
+        },
+        "reason_counts": {
+          "contraction_infeasible": 64
+        },
+        "sample_updates": [
+          {
+            "client_id": 1,
+            "message_type": "ACCEPT",
+            "accepted": true,
+            "update_applied": true,
+            "arm": "sp_1b",
+            "k": 106,
+            "b": 1,
+            "wire_bits": 1497,
+            "wire_bytes": 188
+          },
+          {
+            "client_id": 2,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          },
+          {
+            "client_id": 3,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          }
+        ]
+      }
+    },
+    {
+      "round": 18,
+      "downlink": {
+        "format": "fp32",
+        "payload_bytes": 76952,
+        "envelope_bytes": 76976
+      },
+      "physical_client": {
+        "client_id": 0,
+        "envelope": {
+          "crc_ok": true,
+          "magic": "0x48435033",
+          "kind": "wire",
+          "kind_code": 2,
+          "model_format": 0,
+          "flags": 0,
+          "round_id": 18,
+          "replay_counter": 18,
+          "payload_len": 601,
+          "crc32": 1245390087
+        },
+        "decoded": {
+          "message_type": "UPDATE",
+          "message_type_code": 1,
+          "arm": "sp_4b",
+          "arm_id": 5,
+          "k": 385,
+          "b": 4,
+          "bit_width": 4,
+          "index_mode": 1,
+          "index_mode_name": "golomb_rice",
+          "wire_bits": 4805,
+          "wire_bytes": 601,
+          "round_id": 18,
+          "client_id": 0,
+          "sample_count": 32,
+          "d": 19238,
+          "guard_triggered": false,
+          "scale_a": 0.002289277035742998,
+          "scale_b": null,
+          "alpha_guard": null,
+          "selected_count": 385,
+          "values_l2_norm": 0.0036855488572767763,
+          "reason": null,
+          "reject_reason": null
+        },
+        "error": null,
+        "response": {
+          "ack": "ACCEPT",
+          "message_type": "ACCEPT",
+          "reason": null,
+          "response_bytes": 48,
+          "crc32": 1448831665
+        },
+        "accepted": true,
+        "update_applied": true,
+        "injected_nack": false,
+        "ef_action": "commit",
+        "bad_crc": false,
+        "replayed": false,
+        "replay_identical": false,
+        "duplicate_commit_prevented": true,
+        "wire_bytes": 601
+      },
+      "aggregate": {
+        "active_updates_total": 22,
+        "global_weight_l2_norm": 4.0234575271606445,
+        "global_weight_sha256": "711dc9e8613115057f538a941dc2325d9abccb2065d712f32050d2e2da380910",
+        "physical_commit_events_total": 15,
+        "physical_commit_events_after_replay_safe": true
+      },
+      "simulated_clients": {
+        "count": 99,
+        "accepted_updates": 21,
+        "no_updates": 78,
+        "rejected": 0,
+        "wire_bytes": 7741,
+        "wire_bits": 31254,
+        "commit_events": 21,
+        "decay_events": 78,
+        "max_decay_ratio_error": 4.2927315080376616e-07,
+        "arm_counts": {
+          "sp_1b": 21
+        },
+        "reason_counts": {
+          "contraction_infeasible": 78
+        },
+        "sample_updates": [
+          {
+            "client_id": 1,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          },
+          {
+            "client_id": 2,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          },
+          {
+            "client_id": 3,
+            "message_type": "ACCEPT",
+            "accepted": true,
+            "update_applied": true,
+            "arm": "sp_1b",
+            "k": 103,
+            "b": 1,
+            "wire_bits": 1447,
+            "wire_bytes": 181
+          }
+        ]
+      }
+    },
+    {
+      "round": 19,
+      "downlink": {
+        "format": "fp32",
+        "payload_bytes": 76952,
+        "envelope_bytes": 76976
+      },
+      "physical_client": {
+        "client_id": 0,
+        "envelope": {
+          "crc_ok": true,
+          "magic": "0x48435033",
+          "kind": "wire",
+          "kind_code": 2,
+          "model_format": 0,
+          "flags": 0,
+          "round_id": 19,
+          "replay_counter": 19,
+          "payload_len": 600,
+          "crc32": 2280893845
+        },
+        "decoded": {
+          "message_type": "UPDATE",
+          "message_type_code": 1,
+          "arm": "sp_4b",
+          "arm_id": 5,
+          "k": 385,
+          "b": 4,
+          "bit_width": 4,
+          "index_mode": 1,
+          "index_mode_name": "golomb_rice",
+          "wire_bits": 4800,
+          "wire_bytes": 600,
+          "round_id": 19,
+          "client_id": 0,
+          "sample_count": 32,
+          "d": 19238,
+          "guard_triggered": false,
+          "scale_a": 0.003225322812795639,
+          "scale_b": null,
+          "alpha_guard": null,
+          "selected_count": 385,
+          "values_l2_norm": 0.004197727042686117,
+          "reason": null,
+          "reject_reason": null
+        },
+        "error": null,
+        "response": {
+          "ack": "ACCEPT",
+          "message_type": "ACCEPT",
+          "reason": null,
+          "response_bytes": 48,
+          "crc32": 3601563054
+        },
+        "accepted": true,
+        "update_applied": true,
+        "injected_nack": false,
+        "ef_action": "commit",
+        "bad_crc": false,
+        "replayed": false,
+        "replay_identical": false,
+        "duplicate_commit_prevented": true,
+        "wire_bytes": 600
+      },
+      "aggregate": {
+        "active_updates_total": 18,
+        "global_weight_l2_norm": 4.026190280914307,
+        "global_weight_sha256": "454f5a4c9ac67d2881bea6c0775cfdf46c2c913e1190fcc66ba62891edc57945",
+        "physical_commit_events_total": 16,
+        "physical_commit_events_after_replay_safe": true
+      },
+      "simulated_clients": {
+        "count": 99,
+        "accepted_updates": 17,
+        "no_updates": 82,
+        "rejected": 0,
+        "wire_bytes": 7207,
+        "wire_bits": 25443,
+        "commit_events": 17,
+        "decay_events": 82,
+        "max_decay_ratio_error": 5.550200959936191e-07,
+        "arm_counts": {
+          "sp_1b": 17
+        },
+        "reason_counts": {
+          "contraction_infeasible": 82
+        },
+        "sample_updates": [
+          {
+            "client_id": 1,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          },
+          {
+            "client_id": 2,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          },
+          {
+            "client_id": 3,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          }
+        ]
+      }
+    },
+    {
+      "round": 20,
+      "downlink": {
+        "format": "fp32",
+        "payload_bytes": 76952,
+        "envelope_bytes": 76976
+      },
+      "physical_client": {
+        "client_id": 0,
+        "envelope": {
+          "crc_ok": true,
+          "magic": "0x48435033",
+          "kind": "wire",
+          "kind_code": 2,
+          "model_format": 0,
+          "flags": 0,
+          "round_id": 20,
+          "replay_counter": 20,
+          "payload_len": 603,
+          "crc32": 2762155328
+        },
+        "decoded": {
+          "message_type": "UPDATE",
+          "message_type_code": 1,
+          "arm": "sp_4b",
+          "arm_id": 5,
+          "k": 385,
+          "b": 4,
+          "bit_width": 4,
+          "index_mode": 1,
+          "index_mode_name": "golomb_rice",
+          "wire_bits": 4823,
+          "wire_bytes": 603,
+          "round_id": 20,
+          "client_id": 0,
+          "sample_count": 32,
+          "d": 19238,
+          "guard_triggered": false,
+          "scale_a": 0.0021415436640381813,
+          "scale_b": null,
+          "alpha_guard": null,
+          "selected_count": 385,
+          "values_l2_norm": 0.0036456339994167222,
+          "reason": null,
+          "reject_reason": null
+        },
+        "error": null,
+        "response": {
+          "ack": "ACCEPT",
+          "message_type": "ACCEPT",
+          "reason": null,
+          "response_bytes": 48,
+          "crc32": 3801683057
+        },
+        "accepted": true,
+        "update_applied": true,
+        "injected_nack": false,
+        "ef_action": "commit",
+        "bad_crc": false,
+        "replayed": false,
+        "replay_identical": false,
+        "duplicate_commit_prevented": true,
+        "wire_bytes": 603
+      },
+      "aggregate": {
+        "active_updates_total": 26,
+        "global_weight_l2_norm": 4.027644634246826,
+        "global_weight_sha256": "89823c53bd9dec49c2d586b43491df5683701a27b6ce6bb84e13c1b75f055c8b",
+        "physical_commit_events_total": 17,
+        "physical_commit_events_after_replay_safe": true
+      },
+      "simulated_clients": {
+        "count": 99,
+        "accepted_updates": 25,
+        "no_updates": 74,
+        "rejected": 0,
+        "wire_bytes": 8295,
+        "wire_bits": 37273,
+        "commit_events": 25,
+        "decay_events": 74,
+        "max_decay_ratio_error": 4.0625258701521005e-07,
+        "arm_counts": {
+          "sp_1b": 25
+        },
+        "reason_counts": {
+          "contraction_infeasible": 74
+        },
+        "sample_updates": [
+          {
+            "client_id": 1,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          },
+          {
+            "client_id": 2,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          },
+          {
+            "client_id": 3,
+            "message_type": "NO_UPDATE",
+            "accepted": true,
+            "update_applied": false,
+            "arm": "no_update",
+            "k": 0,
+            "b": 0,
+            "wire_bits": 385,
+            "wire_bytes": 49
+          }
+        ]
+      }
+    }
+  ],
+  "totals": {
+    "physical_accepts": 17,
+    "physical_rejects": 3,
+    "physical_bad_crc_rejections": 1,
+    "physical_wire_bytes": 16833,
+    "simulated_wire_bytes": 170392,
+    "total_uplink_wire_bytes": 187225,
+    "replay_checks": 1,
+    "replay_checks_safe": 1,
+    "duplicate_commit_prevented": true,
+    "elapsed_wall_s": 5.419323921203613,
+    "error": null
+  }
+}

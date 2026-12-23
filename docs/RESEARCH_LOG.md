@@ -313,3 +313,23 @@ Executed via [`notebooks/archive/bakeoff_v2_executed.ipynb`](../notebooks/archiv
   - `rd_lam32_nodecay`: `Full - Variant = +0.73 pp` (`p = 0.239`), `0.83%` abstention.
   - `rd_lam32_noguard`: `Full - Variant = -0.05 pp` (`p = 0.828`), `0.23%` abstention.
 - **Bidirectional `int8_dl` (`9` Pairs):** INT8-DL vs. FP32-DL Final Test **`-0.01 pp` (`p = 0.9478`)**, total `Up+Down` compression **`2.97x–3.03x` (mean `3.00x`)**, matched uplink vs. `stc_best_val_int8dl` **`6/9` wins (`+2.62 pp`, `p = 0.0436`)**, matched `Up+Down` **`6/9` wins (`+0.68 pp`, `p = 0.2657`)**.
+
+
+---
+
+## Phase 19: Stage P1 Host C11 Core & Stage P3 ESP-IDF v5.x Firmware / TCP HIL Loopback
+
+- **Branch / Commits:** `ha-esp32s3-firmware` (`8903f55`, `39f7b08`).
+- **Stage P1 -- Portable Zero-`malloc` C11 Host Core (`csrc/`):**
+  - Build/verification: host GCC 13.2.0, `-std=c11 -O2 -Wall -Wextra -Werror -fno-fast-math -ffp-contract=off`; no `malloc`/`calloc`/`realloc`/`free` symbols in `csrc/src/` (enforced by `tests/test_c11_parity.py`).
+  - Golden parity harness (`csrc/tests/test_golden_parity.c`, `tests/test_c11_parity.py`): **`15/15` codec/wire vectors bit-exact**, **`4/4` malformed frames rejected**, **`2/2` MLP models passed** within `rtol=1e-5, atol=1e-6`, replay/EF checks pass.
+  - Exact MLP single-step max errors:
+    - `UCIHarMLP` (`561->32->32->6`, `19,238` params): loss abs/rel `0` / `0`; grad abs/rel `1.3038516044616699e-08` / `0.0011167107028967212`; `w_next` abs/rel `7.4505805969238281e-09` / `7.9466109113180615e-07`.
+    - `EdgeIIoTMLP` (`46->128->64->15`, `15,247` params): loss abs/rel `2.384185791015625e-07` / `8.8063402126995347e-08`; grad abs/rel `1.1175870895385742e-08` / `0.0044824176447272289`; `w_next` abs/rel `7.4505805969238281e-09` / `6.9135229661471672e-07`.
+  - Arenas: peak Internal SRAM **`134,672` B** (`73.1%`) vs. **`184,320` B (`180 KiB`)** budget; PSRAM **`3,833,904` B** peak/budget.
+  - Golden fixtures: `tests/golden/` checked deterministically via `scripts/export_golden_vectors.py --check`.
+- **Stage P3 -- ESP32-S3-DevKitC-1 N8R8 ESP-IDF v5.x Firmware & TCP HIL (`firmware/esp32s3/`, `scripts/esp32_hil_server.py`):**
+  - Deliverables: ESP-IDF v5.x project (`CMakeLists.txt`, `sdkconfig.defaults`, `main/{app_main,bench_core,bench_runner,wifi_tcp_client,Kconfig.projbuild,CMakeLists}`), host C11 TCP client (`host/loopback_tcp_client.c`) linked directly to `csrc/src/*.c`; `HCP3` 24-byte big-endian envelope (`>IBBHIIII`: magic `0x48435033`, kind, model_format, flags, round_id, replay_counter, payload_len, CRC-32) behind a 4-byte BE TCP length prefix, FP32 / INT8 downlinks (`d + 24` bytes), and exact `wire_bits` uplink frames decoded by `decode_payload`.
+  - Verified host-side (`tests/test_esp32_tcp_protocol.py`; suite **`93/93` passed**, `3` pre-existing warnings): ACK/NACK, EF residual commit/decay (`gamma = 0.9`), identical `(round_id, client_id)` replay idempotency with no duplicate commit, bad-CRC rejection, FP32/INT8 downlinks.
+  - 20-round host-loopback HIL log (`experiments/esp32s3_hil_log.json`, `schema: esp32s3_hil_log_v1`): `dataset: uci_har`, `UCIHarMLP` (`d = 19,238`), `99` simulator clients (`physical_wire_bytes = 16,833`, `simulated_wire_bytes = 170,392`, `total_uplink_wire_bytes = 187,225`); physical client rounds: `17` ACK commits (`1,2,4,6,7,8,9,10,11,13..20`), `3` decay rounds (`3` bad CRC reject, `5` and `12` injected NACK `INVALID_FIELD`), replay round `9` returned the stored response without a duplicate commit, simulated max decay ratio error `6.215501539008628e-07`.
+  - **Honest hardware gate:** log records `client_kind: "host_loopback_c11_core"` and `physical_hardware_verified: false`; it is **not** physical silicon evidence. ESP-IDF v5.x / Xtensa `idf.py set-target esp32s3 && idf.py build`, flash, binary size, static RAM, and on-device Wi-Fi/TCP timing remain **pending** local ESP-IDF v5.x and `ESP32-S3-DevKitC-1 N8R8` board access; local raw UCI-HAR dataset is also absent.

@@ -1,6 +1,6 @@
 # HeteroComp-FL — Project Handbook & Co-Author Onboarding Guide
 
-> **Current Status (2026-12-22):** Protocol v7 **P2 Evidence Sweep is 100% Complete (`765/765` runs = `132` `prep_val` + `633` Test runs; `87/87` `pytest` passing, `31` `mypy`-clean files).** See [`docs/PROTOCOL_V7.md`](docs/PROTOCOL_V7.md) and [`experiments/P2_MASTER_SUMMARY.md`](experiments/P2_MASTER_SUMMARY.md). Next active stage: portable C11 core + physical `ESP32-S3-DevKitC-1 N8R8` firmware validation (`P1 -> P3`) and *IEEE IoT-J* manuscript assembly.
+> **Current Status (2026-12-24):** Protocol v7 **P2 Evidence Sweep is 100% Complete (`765/765` runs = `132` `prep_val` + `633` Test runs; `93/93` `pytest` passing, `31` `mypy`-clean files).** **Stage P1** zero-`malloc` C11 host core is verified (`15/15` bit-exact codec/wire, `4/4` malformed rejected, `2/2` MLP parity within `rtol=1e-5, atol=1e-6`, peak SRAM `134,672` B / PSRAM `3,833,904` B). **Stage P3** ESP-IDF v5.x firmware and `HCP3` TCP HIL server are implemented and verified over `127.0.0.1` host loopback (`physical_hardware_verified: false`); physical `ESP32-S3-DevKitC-1 N8R8` build/flash/benchmark remains **pending ESP-IDF v5.x + board access**. See [`docs/PROTOCOL_V7.md`](docs/PROTOCOL_V7.md), [`experiments/P2_MASTER_SUMMARY.md`](experiments/P2_MASTER_SUMMARY.md), [`csrc/README.md`](csrc/README.md), and [`firmware/esp32s3/README.md`](firmware/esp32s3/README.md).
 
 > **Purpose of This Document:** Standalone all-in-one reference for the **HeteroComp-FL** team (**Mohammad Hamim, Nurul Hakim Asif, Bishal Poudel, Vaskar Biswas**). Reading this single file gives every co-author the complete research context, architecture, historical progression, and onboarding checklist.
 
@@ -44,7 +44,7 @@ We audited a **122-PDF literature corpus** (`12` full-text inspected 2024–2026
 
 ### Locked Gaps (Do Not Drift)
 - **Primary Gap (`G001` — Locked & Audit-Hardened):** No single-tier digital FL method lets resource-constrained IoT clients select **both** Top-$k$ sparsity $k_i$ and coordinate bit-width $b_i \in \{1, 2, 4\}$ **online on-device** under a lossless **Golomb-Rice + bitmask** wire codec to minimize distortion + wire cost subject to **hard wireless uplink deadlines ($T_{\max}$ with imperfect-CSI backoff)**, paired with runtime-verified contractive error feedback ($\delta_{\min} = 0.05$) and staleness decay under severe non-IID IoT skew (`F3` confirmed round energy is non-binding at `Energy-Bind = 0.0%`, so TX energy is logged strictly as a measured outcome).
-- **Secondary Evaluation Gap (`G003` — Locked):** Prior adaptive wireless FL papers (`AnycostFL`, `STC`, `SQFL`, `JointSQ`, `ANC`, `FL-CATE`, `FedSparQ`, `FedAdaptQ`) evaluate predominantly on IID splits, small client counts, fixed bit-widths, or unrealistic byte proxies rather than leak-free multi-domain non-IID IoT sensor/IDS workloads (`UCI-HAR`, `WISDM-W`, `Edge-IIoTset`) under unified deadline-constrained wireless uplinks and physical **`ESP32-S3-DevKitC-1 N8R8` (`Edge-IIoTset`, partial 1-of-3 dataset scope)** hardware profiling (`F10`).
+- **Secondary Evaluation Gap (`G003` — Locked):** Prior adaptive wireless FL papers (`AnycostFL`, `STC`, `SQFL`, `JointSQ`, `ANC`, `FL-CATE`, `FedSparQ`, `FedAdaptQ`) evaluate predominantly on IID splits, small client counts, fixed bit-widths, or unrealistic byte proxies rather than leak-free multi-domain non-IID IoT sensor/IDS workloads (`UCI-HAR`, `WISDM-W`, `Edge-IIoTset`) under unified deadline-constrained wireless uplinks and physical **`ESP32-S3-DevKitC-1 N8R8`** hardware profiling (`F10`: `UnifiedRDController` + shared Linear+ReLU MLP kernels on **2-of-3 MLP (`EdgeIIoTMLP` + `UCIHarMLP`)** and **3-of-3 compact `< 3.0 J` models**).
 - **Rejected Gap (`G004` — Do Not Revive):** Server-side scalar $\sum p_i \gamma_i^t$ aggregation distortion compensation is already resolved via contractive error feedback (`Fed-EF`/`EF21-P`) + unbiased active-set aggregation.
 
 ### Differentiation Against Closest 2024–2026 & Canonical Baselines
@@ -135,6 +135,8 @@ Alongside the `11` registered baselines in `src/heterocomp/baselines/registry.py
 | **Phase 13: Validation `bakeoff_v2`** | — | Upgraded `UnifiedRDv2` (`sp_1b`, `k_cap(b)`, `0.85` CSI backoff) and ran `35` Validation-only runs ([`BAKEOFF_V2_REPORT.md`](experiments/BAKEOFF_V2_REPORT.md)): **`0.00%` misses (`35/35`)**, `stc_capped_gr` failed `WISDM-W` (`4/6`) & violated $\delta_{\min}$ (`4/6`), while `unified_rd_v2_lam10` reached `6/6` and beat `topk2_capped_gr` on `6/6` (`-37.8%` mean `b2t`, `-48.9%` mean Total KB, `-27.8%` mean energy). |
 | **Phase 14: Stage 1A/1B Compact Reset & `Pilot v6` Lock** | `51fd0b7` (`#4`) | Replaced oversized CNNs with 3-of-3 Tier-1 `< 3.0 J` compact models (`UCIHarMLP 19,238`, `DSCNN1D+GN+stats 11,218`, `EdgeIIoTMLP 15,247`), verified canonical **`lambda_rd = 32.0`** ($\lambda_{\text{bpp}} = 1.0$) in Stage 1B ([`PRECHECK_STAGE1B_REPORT.md`](experiments/PRECHECK_STAGE1B_REPORT.md); `5/6` reached, `5/6` wins vs `stc_capped_gr` & `topk2_capped_gr_05`, `0.0%` `DSCNN1D` conv starvation), and locked the `144`-job [`configs/pilot_v6.yaml`](configs/pilot_v6.yaml). |
 | **Phase 15: P0.5 `Pilot v6` COMPLETE (PASSED)** | `ha-pilot-v6-results` | **`144/144` Validation-only runs** completed on Kaggle `GPU T4 x2` ([`PILOT_V6_REPORT.md`](experiments/PILOT_V6_REPORT.md); SHA-256 `cd9530f9...`). **Kill Gate PASSED `3/3`** vs. `stc_capped_gr` (`30/36` strata, **`18/18` Track B**, `+2.21 pp` overall / `+3.76 pp` Track B, `-41.3%` mean `b2t`); beat `topk2_capped_gr_05` **`3/3`** (`31/36`, `+2.59 pp`, `-48.4%` `b2t`) and `stc_capped_gr_02` **`2/3`** (`20/36`, `+0.76 pp` final EMA on `edge_iiot` Track B across `6/6` CSI cells). **D3.2 Gate SKIPPED** (`conv_selection_ratio = 0.5959 >= 0.50`, `zero_conv_rate = 0.000126`). **Algorithm & wire format permanently frozen.** |
+| **Phases 16–18: Protocol v7 P2 Sweep COMPLETE** | `57c6892`, `6696367`, `8b8bd3f` | **`132/132` Validation-only `prep_val` freeze** (`60` anchors + `72` `stc_best_val` grid; SHA-256 `d0663cae...`) plus **`633/633` Test runs** across `main` (`240`), `radios` (`150`), `alpha05` (`120`), `rc_non_iid` (`60`), `ablations` (`45`), `int8_dl` (`18`) = **`765/765`** total, `0` failures ([`P2_MASTER_SUMMARY.md`](experiments/P2_MASTER_SUMMARY.md)). Grand 90-cell matched-byte Val EMA: `72/90` vs `stc_best_val` (`+2.82 pp`), `79/90` vs `topk2_capped_gr_05`, `45/45` vs `anycost_rate_map` and `fedsparq`, `74/75` vs `dense_sign_ef`; bidirectional `int8_dl` mean `3.00x` `Up+Down` compression with `-0.01 pp` Test diff. |
+| **Phase 19: Stage P1 C11 Core & Stage P3 ESP32-S3 Firmware/HIL** | `8903f55`, `39f7b08` | Stage P1 zero-`malloc` C11 core verified on host GCC 13.2.0 (`-std=c11 -O2 -Wall -Wextra -Werror -fno-fast-math -ffp-contract=off`): `15/15` bit-exact codec/wire, `4/4` malformed rejected, `2/2` MLP parity (`rtol=1e-5, atol=1e-6`), peak Internal SRAM `134,672` B / `180 KiB` budget, PSRAM `3,833,904` B ([`csrc/README.md`](csrc/README.md)). Stage P3 added ESP-IDF v5.x firmware + `host/loopback_tcp_client.c`, `scripts/esp32_hil_server.py`, `tests/test_esp32_tcp_protocol.py`, and 20-round host-loopback log (`physical_hardware_verified: false`; NACKs rounds 5/12, replay round 9, bad-CRC round 3) ([`firmware/esp32s3/README.md`](firmware/esp32s3/README.md)). Physical Xtensa build/flash remains pending. |
 
 ### Verified Validation-Only `bakeoff_v1` & `bakeoff_v2` Findings (`100kbps_tight`, `120` Rounds, `seed=13`, Zero Test Access)
 - **`stc_capped_gr` Failed Under Tight Deadlines (`bakeoff_v2`):** Budget-capped static 1-bit ternary failed both `WISDM-W` regimes (`4/6` reached: `0.6103` NR Track A, `0.4992` NR Track B), violated $\delta_{\min} = 0.05$ on **`4/6` regimes** (`0.0165–0.0486`), and failed the `±15%` CSI check (`0.8907` NR).
@@ -154,24 +156,29 @@ HeteroComp-FL/
 ├── README.md                       # Public overview, datasets, architecture, citation
 ├── CITATION.cff / pyproject.toml   # 4-author metadata, deps, pytest/ruff/mypy config
 ├── CODEOWNERS / CONTRIBUTING.md    # 4-author PR review ownership & rules
+├── csrc/                           # Stage P1 zero-malloc C11 core (`include/`, `src/`, `tests/`, `README.md`)
+├── firmware/esp32s3/               # Stage P3 ESP-IDF v5.x firmware + `host/loopback_tcp_client.c` (`README.md`)
 ├── configs/
 │   ├── base.yaml                   # Spec v3.0+ single source of truth
+│   ├── p2_evidence.yaml            # Locked Protocol v7 P2 config (outer_split_seed=13, enforce_energy_cap=true)
 │   ├── kaggle.yaml                 # Kaggle paths, 4-worker cap, 11.5h budget guard
 │   ├── pilot_v6.yaml               # Frozen 144-job, 200r Pilot v6 config (lambda_rd=32.0)
-│   ├── pilot_v5.yaml               # 1-seed, 150r Pilot v5 override
+│   ├── pilot_v5.yaml               # Archived 1-seed, 150r Pilot v5 override
 │   ├── step0_sanity.yaml           # 50r dataset/model pre-flight override
 │   └── ablations/                  # 4 Spec v3.0 ablation YAMLs (incl. greedy_mse)
 ├── data/                           # Data guide (raw datasets gitignored)
 ├── docs/
 │   ├── LITERATURE_EVIDENCE_REVIEW.md
-│   ├── RESEARCH_LOG.md             # Full chronological phases 1–15
+│   ├── PROTOCOL_V7.md              # Executed Protocol v7 amendment & P2 run specification
+│   ├── RESEARCH_LOG.md             # Full chronological phases 1–19
 │   ├── TEAM_WORKFLOW.md            # 4-author ownership matrix & IEEE IoT-J rules
 │   ├── REPRODUCIBILITY.md          # Determinism, censoring & hardware checks
 │   ├── KAGGLE_GUIDE.md             # Dual-T4 sharding & resume guide
 │   ├── meeting_dec16/              # Dec 16 team sync slides + hardened SVG/PNG diagrams
 │   └── figures/ & specs/           # Tracked PNG figures & Spec v3.0 blueprint
-├── experiments/                    # `PILOT_V6_REPORT.md`, `pilot_v6_report.json`, `BAKEOFF_V1/V2_REPORT.md`, `edge_leak_audit.json`, Pilot v1–v4 CSVs
+├── experiments/                    # P2 reports, Pilot v1–v6, bakeoffs, `esp32s3_hil_log.json`
 ├── notebooks/
+│   ├── kaggle_p2_evidence.ipynb    # Protocol v7 P2 dual-T4 runner (prep_val + 6 Test blocks)
 │   ├── kaggle_pilot_v6.ipynb       # P0.5 144-job Pilot v6 sweep notebook
 │   ├── kaggle_bakeoff_v1.ipynb     # Leak-audit & Golomb-Rice bakeoff v1 notebook
 │   ├── kaggle_bakeoff_v2.ipynb     # Path A vs B validation bakeoff v2 notebook
@@ -180,9 +187,9 @@ HeteroComp-FL/
 │   ├── kaggle_runner.ipynb         # Multi-seed sweep template
 │   └── archive/                    # Executed notebooks (`bakeoff_v1_executed.ipynb`, `bakeoff_v2_executed.ipynb`, etc.)
 ├── paper/                          # IEEEtran manuscript skeleton (`main.tex`, `.bib`)
-├── scripts/                        # `run_pilot_v6.py`, `run_precheck.py`, `run_validation_bakeoff.py`, `run_bakeoff_v2.py`, `profile_sbc.py`, etc.
+├── scripts/                        # `run_p2_evidence.py`, `export_golden_vectors.py`, `esp32_hil_server.py`, `profile_sbc.py`, etc.
 ├── src/heterocomp/                 # Core package (`systems`, `fl`, `compression`, `baselines`, `data`, `models`, `eval`, `runtime`)
-└── tests/                          # Unit & contract suite (`79` tests)
+└── tests/                          # Unit/contract suite + `golden/` fixtures (`93` tests incl. C11 & ESP32-HIL host tests)
 ```
 
 ### Local Verification Commands
@@ -197,6 +204,7 @@ pip install -e . --no-deps
 
 ruff check src tests scripts
 mypy src
+python scripts/export_golden_vectors.py --check
 pytest -q
 python scripts/profile_sbc.py --dim 24534 --b-max 40000 --iters 50
 ```
@@ -209,21 +217,20 @@ python scripts/profile_sbc.py --dim 24534 --b-max 40000 --iters 50
 
 ---
 
-## 7. Exact Pause Point & Step-by-Step Roadmap ("Where We Stopped & What We Do Next")
+## 7. Current State & Remaining Work ("Where We Are & What Remains")
 
-- **CURRENT STATUS (`P0.5 Pilot v6` COMPLETE [PASSED] → Ready for Phase 2 Multi-Seed Sweeps):** All `144/144` P0.5 Pilot v6 Validation runs passed ([`experiments/PILOT_V6_REPORT.md`](experiments/PILOT_V6_REPORT.md)), the Primary Kill Gate passed `3/3`, Conditional D3.2 was skipped (`conv_selection_ratio = 0.5959`), and the algorithm & Golomb-Rice wire format are permanently frozen.
+- **CURRENT STATUS (`Protocol v7 P2` COMPLETE, `Stage P1` Verified, `Stage P3` Code + Host Loopback Verified; Physical `F10` Flash Pending):** All **`765/765`** Protocol v7 P2 runs (`132` Validation-only `prep_val` + `633` Test runs) completed with `0` failures ([`experiments/P2_MASTER_SUMMARY.md`](experiments/P2_MASTER_SUMMARY.md)). The frozen algorithm (`lambda_rd = 32.0`, `{sp_1b, sp_2b, sp_4b}`, `residual_staleness_decay = 0.9`) and Golomb-Rice wire format from Pilot v6 are unchanged. Stage P1 zero-`malloc` C11 host core passes golden parity (`15/15` bit-exact, `4/4` malformed rejected, peak SRAM `134,672` B / `180 KiB`) ([`csrc/README.md`](csrc/README.md)); Stage P3 ESP-IDF v5.x firmware + `HCP3` TCP HIL server pass `93/93` `pytest` and host-loopback protocol checks (`physical_hardware_verified: false`) ([`firmware/esp32s3/README.md`](firmware/esp32s3/README.md)). Physical `ESP32-S3-DevKitC-1 N8R8` build/flash/benchmark remains **pending ESP-IDF v5.x + board access**.
 
 ### Phase 1 — P0.5 Pilot v6 Validation Gate & Algorithm Freeze *(COMPLETE — PASSED)*
 1. **Compact 3-of-3 Models & Pre-Flight (`#4`):** Locked `{sp_1b, sp_2b, sp_4b}` sparse menu, deterministic tie-breaking, Proposition 1 exact spike preservation, `deadlines.enforce_energy_cap: false`, and compact Tier-1 `< 3.0 J` models (`UCIHarMLP 19,238`, `DSCNN1D+GN+Stats 11,218`, `EdgeIIoTMLP 15,247`).
 2. **P0.5 `Pilot v6` (`144/144` Passed, Protocol SHA-256 `cd9530f9...`):** Passed Primary Kill Gate `3/3` vs `stc_capped_gr` (`30/36` strata, `18/18` Track B, `+2.21 pp` overall / `+3.76 pp` Track B, `-41.3%` `b2t`), beat `topk2_capped_gr_05` `3/3` (`31/36`), beat `stc_capped_gr_02` `2/3` (`20/36`), and skipped D3.2 (`conv_selection_ratio = 0.5959`). **`lambda_rd = 32.0`, `residual_staleness_decay = 0.9`, and `{sp_1b, sp_2b, sp_4b}` are permanently frozen.**
 
-### Phase 2 — Full 5-Seed Paper Sweeps (`Track A`, `Track B`, `rc-non-iid` & Core Ablations) *(Active Next Step)*
-Run across frozen seeds `[13, 29, 47, 71, 101]` on Kaggle `GPU T4 x2`:
-- **Track A (`natural`) & Track B (`N = 100, K = 20`, $\alpha \in \{0.1, 0.5\}$):** Clean `UCI-HAR`, `WISDM-W`, leak-free `Edge-IIoTset` across tight deadlines with `0.85` CSI backoff.
-- **Compact 8-Page Ablation & Swap Budget:** `4` core ablations (`lambda_rd=0`, no Dual-Init 2b, no `sp_1b`, no staleness decay) + **`rc-non-iid` swap control** + forced dropout stress tests (`10%`/`30%`).
+### Phase 2 — Full 5-Seed Paper Sweeps (`Track A`, `Track B`, `rc-non-iid` & Core Ablations) *(COMPLETE — `765/765`)*
+- **Protocol v7 P2 Evidence:** `132/132` Validation-only `prep_val` freeze (`SHA-256 d0663cae...`) + `633/633` Test runs across `main` (`240`), `radios` (`150`), `alpha05` (`120`), `rc_non_iid` (`60`), `ablations` (`45`), `int8_dl` (`18`) = `765/765`, `0` failures ([`experiments/P2_MASTER_SUMMARY.md`](experiments/P2_MASTER_SUMMARY.md)). Frozen seeds `[13, 29, 47, 71, 101]`, `outer_split_seed = 13`, `csi_backoff_factor = 0.90`, `deadlines.enforce_energy_cap: true`.
 
-### Phase 3 — Physical `ESP32-S3` Edge Profiling (`F10`) & Hardened Theory
-- **Edge Hardware Benchmark (`F10`, Updated from 1-of-3 to 2-of-3 MLP / 3-of-3 Compact):** Primary physical target is **1× `ESP32-S3-DevKitC-1 N8R8`** profiling `UnifiedRDController` + shared Linear+ReLU MLP training kernels on **2-of-3 MLP datasets (`EdgeIIoTMLP 15,247` + `UCIHarMLP 19,238`)**, with compact `DSCNN1D` (`11,218` params, `0.581` MFLOPs) making **3-of-3 compact models feasible (`< 3.0 J` on Tier-1 ESP32-S3)**. A borrowed Raspberry Pi Zero 2 W is optional for separately labeled Python parity (`scripts/profile_sbc.py`) only.
+### Phase 3 — Portable C11 Core, `ESP32-S3` Firmware & Physical `F10` Profiling
+- **Stage P1 Zero-`malloc` C11 Core *(Verified on host)*:** `csrc/` implements the frozen codec/controller/MLP/wire core with caller-supplied static arenas (`180 KiB` Internal SRAM budget, peak `134,672` B; `3,833,904` B PSRAM); golden parity `15/15` bit-exact, `4/4` malformed rejected, `2/2` MLP single-step within `rtol=1e-5, atol=1e-6` ([`csrc/README.md`](csrc/README.md)).
+- **Stage P3 ESP-IDF v5.x Firmware & HIL *(Code + host loopback verified; physical flash pending)*:** `firmware/esp32s3/` links `csrc/src/*.c` directly with `HCP3` framing, Wi-Fi/TCP transport, FP32/INT8 downlinks, `ACCEPT`/`REJECT`/`NO_UPDATE`, idempotent replay, and `0.9` EF decay; `scripts/esp32_hil_server.py` + `tests/test_esp32_tcp_protocol.py` verify `127.0.0.1` host loopback (`93/93` `pytest`; [`experiments/esp32s3_hil_log.json`](experiments/esp32s3_hil_log.json), `client_kind: "host_loopback_c11_core"`, `physical_hardware_verified: false`). **Pending:** ESP-IDF v5.x `idf.py set-target esp32s3 && idf.py build`, flash, binary size/static RAM, and on-device timing on **1× `ESP32-S3-DevKitC-1 N8R8`** (2-of-3 MLP `EdgeIIoTMLP` + `UCIHarMLP`, 3-of-3 compact `< 3.0 J` models) ([`firmware/esp32s3/README.md`](firmware/esp32s3/README.md)). A borrowed Raspberry Pi Zero 2 W is optional for separately labeled Python parity (`scripts/profile_sbc.py`) only.
 - **Hardened Theory:** Present **Proposition 1** (Dual-Init 2-bit self-calibration & contraction) and cite **`Fed-EF`** directly for partial-participation non-convex convergence (dropping the old full-participation Theorem 1).
 
 ### Phase 4 — 8-Page IEEE IoT-J Manuscript & Submission
@@ -235,9 +242,9 @@ Run across frozen seeds `[13, 29, 47, 71, 101]` on Kaggle `GPU T4 x2`:
 
 ## 8. Co-Author Onboarding Checklist
 
-Before we start Step D3 edits, every co-author should complete these quick actions:
+Before starting manuscript edits or physical-board runs, every co-author should complete these quick actions:
 1. **Clone & Run Checks Locally:** Clone `https://github.com/md-hameem/HeteroComp-FL`, install `requirements-dev.txt`, and verify `ruff check src tests scripts`, `mypy src`, and `pytest -q` pass locally.
 2. **Read Core Anchors:** Read this `PROJECT_HANDBOOK.md`, skim [`docs/TEAM_WORKFLOW.md`](docs/TEAM_WORKFLOW.md) and [`configs/base.yaml`](configs/base.yaml), and inspect [`docs/LITERATURE_EVIDENCE_REVIEW.md`](docs/LITERATURE_EVIDENCE_REVIEW.md) Sections 4C & 5.
 3. **Profile Details, Schools & ORCIDs (`DONE — 4/4 Verified`):** Exact author order (`1. Mohammad Hamim`, `2. Nurul Hakim Asif`, `3. Bishal Poudel`, `4. Vaskar Biswas`), BIT school affiliations (`School of Computer Science and Technology` for Hamim, Asif, Biswas; `School of Cyberspace Science and Technology` for Poudel), emails, and all 4 ORCID iDs are updated in [`paper/main.tex`](paper/main.tex) and [`CITATION.cff`](CITATION.cff).
 4. **GitHub Access (`CODEOWNERS`):** Confirm all 4 handles (`@md-hameem`, `@Aatist`, `@theanxiuser`, `@Vaskar71`) have repo collaborator permissions.
-5. **Review Step D3 Design:** Check Section 7 Phase 1 above and [`docs/RESEARCH_LOG.md`](docs/RESEARCH_LOG.md) Section 6 so the whole team agrees on Step D3 before launching 5-seed sweeps.
+5. **Review Current Evidence & Open Gates:** Check Section 5 Phases 16–19, [`csrc/README.md`](csrc/README.md), [`firmware/esp32s3/README.md`](firmware/esp32s3/README.md), and [`docs/RESEARCH_LOG.md`](docs/RESEARCH_LOG.md) Phase 19; confirm the remaining physical `ESP32-S3-DevKitC-1 N8R8` ESP-IDF v5.x build/flash gate and *IEEE IoT-J* 8-page manuscript tasks before opening/merging PRs.

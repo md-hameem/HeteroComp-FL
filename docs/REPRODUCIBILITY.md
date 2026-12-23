@@ -6,7 +6,7 @@ This document summarizes the experimental guarantees enforced by `HeteroComp-FL`
 - **FL Simulation Framework:** Native PyTorch (`framework: native-pytorch`; `flwr` removed)
 - **Tensor Precision:** `torch.float32` (`project.deterministic: true`)
 - **Fixed Seeds:** `[13, 29, 47, 71, 101]` across all main comparisons (`seed=13` for Validation-only bake-offs)
-- **Config Validation & Pre-Registered Freeze (`F6`):** `src/heterocomp/config.py` validates `spec_version == "v3.0"`, $\le 25,000$ compact ESP32-S3-feasible model parameters (`19,238` `UCIHarMLP` / `11,218` `DSCNN1D+GN+Stats` / `15,247` `EdgeIIoTMLP`, measured fwd+bwd FLOPs `0.079 / 0.581 / 0.078` MFLOPs/sample), `tier_mixture` sum $= 1.0$, `delta_min` $\in (0, 1)$, boolean `deadlines.enforce_energy_cap`, and separate `sim_*` / `host_*` logging (verified by **`87 passed`** in `pytest -q`). All compression hyperparameters (`lambda_rd = 32.0`, menu `{sp_1b, sp_2b, sp_4b}`, `csi_backoff_factor=0.90` in Protocol v7) are frozen via **Validation-only SHA-256 config hash** (`d0663caeb4aee9a23982cb3d7ec6705d1b1023ed4f60bb03eea9378e827f7f3d`) before any Test-split sweep runs ([`docs/PROTOCOL_V7.md`](PROTOCOL_V7.md)).
+- **Config Validation & Pre-Registered Freeze (`F6`):** `src/heterocomp/config.py` validates `spec_version == "v3.0"`, $\le 25,000$ compact ESP32-S3-feasible model parameters (`19,238` `UCIHarMLP` / `11,218` `DSCNN1D+GN+Stats` / `15,247` `EdgeIIoTMLP`, measured fwd+bwd FLOPs `0.079 / 0.581 / 0.078` MFLOPs/sample), `tier_mixture` sum $= 1.0$, `delta_min` $\in (0, 1)$, boolean `deadlines.enforce_energy_cap`, and separate `sim_*` / `host_*` logging (verified by **`93 passed`** in `pytest -q`, including Stage P1 C11 parity and Stage P3 host-loopback HIL tests). All compression hyperparameters (`lambda_rd = 32.0`, menu `{sp_1b, sp_2b, sp_4b}`, `csi_backoff_factor=0.90` in Protocol v7) are frozen via **Validation-only SHA-256 config hash** (`d0663caeb4aee9a23982cb3d7ec6705d1b1023ed4f60bb03eea9378e827f7f3d`) before any Test-split sweep runs ([`docs/PROTOCOL_V7.md`](PROTOCOL_V7.md)).
 
 ## 2. Telemetry Separation (`sim_*` vs. `host_*`)
 Simulated IoT hardware/network costs and host PyTorch runtime overheads are never conflated:
@@ -16,7 +16,7 @@ Simulated IoT hardware/network costs and host PyTorch runtime overheads are neve
 
 ## 3. Hardware Tiers, CSI Backoff & Wire Codec
 All clients train identical $\le 25\text{k}$-parameter models (`local_steps_S = 15`, `batch_size = 32`) across a fixed mixture:
-- **60% Tier 1 (ESP32-S3-DevKitC-1 N8R8, 8 MB PSRAM):** 50 MFLOP/s, 0.5 W active power, `T_max = 1.5s` (`100kbps_tight`) / `0.8s` (`500kbps_tight`), `515.12 KB` SRAM peak excl. activations. Primary physical `F10` target profiles `UnifiedRDController` + **`EdgeMLP` on `Edge-IIoTset` only** (*explicitly partial 1-of-3 dataset scope*); CNN compute/energy remain simulated.
+- **60% Tier 1 (ESP32-S3-DevKitC-1 N8R8, 8 MB PSRAM):** 50 MFLOP/s, 0.5 W active power, `T_max = 1.5s` (`100kbps_tight`) / `0.8s` (`500kbps_tight`), `515.12 KB` SRAM peak excl. activations. Primary physical `F10` target profiles `UnifiedRDController` + shared Linear+ReLU MLP kernels on **2-of-3 MLP (`EdgeIIoTMLP` + `UCIHarMLP`)** and **3-of-3 compact `< 3.0 J` models** (`DSCNN1D` compute/energy remain simulated).
 - **30% Tier 2 (Raspberry Pi Zero 2 W, 512 MB RAM):** 1.5 GFLOP/s, 1.2 W active power, `T_max = 2.0s` / `1.0s`; simulated in FL sweeps, with borrowed hardware **optional** for separately labeled Python parity (`scripts/profile_sbc.py`) only.
 - **10% Tier 3 (Jetson-Class Gateway, 8 GB RAM):** 10 GFLOP/s, 8.0 W active power, `T_max = 2.0s` / `1.0s`.
 
@@ -27,12 +27,15 @@ Radio links model log-normal shadowing + Rayleigh/Rician fading updated every 10
 - **Contraction Telemetry:** Client logs (`client_metrics.jsonl`) record `(k_i, b_i)`, `reason_code`, `min_realized_delta` (runtime check enforcing $\delta_{\min} = 0.05$ with no active residual norm cap), and `alpha_guard` when triggered.
 - **Right-Censoring:** Seeds failing to reach $\tau_{d,\alpha}$ within max rounds are **never** dropped or extrapolated; they report `bytes_to_target` censored-LB Median [IQR].
 
-## 5. Physical Edge Verification (`F10`)
-Per Decision #2 ([`docs/network_arch/NOTE.md`](network_arch/NOTE.md)), the primary physical `F10` target is **1× `ESP32-S3-DevKitC-1 N8R8`** profiling `UnifiedRDController` + **`EdgeMLP` on `Edge-IIoTset` only** (*explicitly partial 1-of-3 dataset scope*). A borrowed Raspberry Pi Zero 2 W is optional for separately labeled Python parity via:
+## 5. Physical Edge Verification (`F10`) & Stage P1/P3 Host Evidence
+
+Per Decision #2 ([`docs/network_arch/NOTE.md`](network_arch/NOTE.md)) and the compact-model reset, the primary physical `F10` target is **1× `ESP32-S3-DevKitC-1 N8R8`** profiling `UnifiedRDController` + shared Linear+ReLU MLP kernels on **2-of-3 MLP (`EdgeIIoTMLP` + `UCIHarMLP`)** and **3-of-3 compact `< 3.0 J` models** (`DSCNN1D`). A borrowed Raspberry Pi Zero 2 W is optional for separately labeled Python parity via:
+
 ```bash
 python scripts/profile_sbc.py --dim 15247 --b-max 40000 --iters 50
 ```
-Host single-process verification measured `0.380 ms` on a trained `CNN1DTwoBlock` gradient (`0.548 ms` `b-max 40000` / `0.723 ms` `b-max 800000` Gaussian worst case); real `ESP32-S3` `Edge-IIoTset` measurements (`F10`) run in Gate 2 before manuscript freeze.
+
+Host single-process verification measured `0.380 ms` on a trained `CNN1DTwoBlock` gradient (`0.548 ms` `b-max 40000` / `0.723 ms` `b-max 800000` Gaussian worst case). **Verified host evidence:** Stage P1 zero-`malloc` C11 golden parity (GCC 13.2.0, `-std=c11 -O2 -Wall -Wextra -Werror -fno-fast-math -ffp-contract=off`: `15/15` bit-exact codec/wire, `4/4` malformed frames rejected, `2/2` MLP single-step parity within `rtol=1e-5, atol=1e-6`, peak Internal SRAM `134,672` B / `180 KiB` budget, PSRAM `3,833,904` B; [`csrc/README.md`](../csrc/README.md)) and Stage P3 `HCP3` TCP HIL over host loopback (`99` simulator clients, injected NACK rounds `5,12`, replay round `9`, bad-CRC round `3`; [`experiments/esp32s3_hil_log.json`](../experiments/esp32s3_hil_log.json), explicitly `client_kind: "host_loopback_c11_core"`, `physical_hardware_verified: false`). **Pending:** ESP-IDF v5.x Xtensa build/flash and real `ESP32-S3-DevKitC-1 N8R8` measurements (`idf.py set-target esp32s3 && idf.py build && idf.py -p COMx flash monitor`; [`firmware/esp32s3/README.md`](../firmware/esp32s3/README.md)).
 
 ## 6. Baseline Parity & Falsification Audit (`G001`)
 Per [`docs/LITERATURE_EVIDENCE_REVIEW.md`](LITERATURE_EVIDENCE_REVIEW.md) (including Section 7 External Audit Addendum):
@@ -40,3 +43,30 @@ Per [`docs/LITERATURE_EVIDENCE_REVIEW.md`](LITERATURE_EVIDENCE_REVIEW.md) (inclu
 
 ## 7. Cloud Execution Environment (Kaggle `GPU T4 x2`)
 Simulation sweeps executed on Kaggle inherit all Spec v3.0 invariants via [`configs/kaggle.yaml`](../configs/kaggle.yaml) (overriding only directory paths and runtime worker/session caps: `max_workers: 4`, `session_budget_hours: 11.5`, `auto_resume: true`). Dual-GPU sharding (`shard_jobs`) and `TimeBudgetGuard` ensure deterministic, non-overlapping coverage across `CUDA_VISIBLE_DEVICES=0` and `1` without modifying seeds or hyperparameters. See [`docs/KAGGLE_GUIDE.md`](KAGGLE_GUIDE.md) and our chronological experiment logs in [`docs/RESEARCH_LOG.md`](RESEARCH_LOG.md).
+
+## 8. Stage P1 C11 Core & Stage P3 ESP32-S3 Firmware / HIL Commands
+
+```bash
+# Stage P1: deterministic golden vectors/fixtures and host C11 golden parity
+python scripts/export_golden_vectors.py --check
+python -m pytest tests/test_c11_parity.py -q
+
+# Stage P1 direct GCC harness (strict non-contracted IEEE-754 flags)
+gcc -std=c11 -O2 -Wall -Wextra -Werror -fno-fast-math -ffp-contract=off \
+  -Icsrc/include csrc/src/hc_arena.c csrc/src/hc_codec.c csrc/src/hc_wire.c \
+  csrc/src/hc_controller.c csrc/src/hc_mlp.c csrc/tests/test_golden_parity.c \
+  -o hc_parity.exe -lm
+./hc_parity.exe tests/golden
+
+# Stage P3: host TCP HIL loopback (20 rounds, 99 simulator clients, NACKs rounds 5,12,
+# replay round 9, bad-CRC round 3; log explicitly marks host_loopback_c11_core / false)
+python scripts/esp32_hil_server.py --host 0.0.0.0 --port 9000 --hil-rounds 20 \
+  --dataset uci_har --inject-nack-rounds 5,12 --replay-rounds 9 --sim-clients 99 \
+  --save-log experiments/esp32s3_hil_log.json
+python -m pytest tests/test_esp32_tcp_protocol.py -q
+
+# Stage P3 physical target (NOT yet run here: requires ESP-IDF v5.x + ESP32-S3-DevKitC-1 N8R8)
+# idf.py set-target esp32s3 && idf.py build && idf.py -p COMx flash monitor
+```
+
+Stage P1 details (arena budget `180 KiB` Internal SRAM, peak `134,672` B; PSRAM `3,833,904` B; `15/15` bit-exact, `4/4` malformed rejected, `2/2` MLP parity within `rtol=1e-5, atol=1e-6`) are documented in [`csrc/README.md`](../csrc/README.md); Stage P3 `HCP3` framing, build/flash steps, and honest hardware scope (`physical_hardware_verified: false` for the host loopback log) are in [`firmware/esp32s3/README.md`](../firmware/esp32s3/README.md).

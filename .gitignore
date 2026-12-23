@@ -56,3 +56,23 @@ Thumbs.db
 .idea/
 *.swp
 *.swo
+
+# Stage P1 C11 Host Core Artifacts
+csrc/build/
+csrc/**/*.exe
+csrc/**/*.o
+*.exe
+*.o
+*.obj
+
+# Stage P3 ESP-IDF v5.x Firmware Artifacts
+firmware/esp32s3/build/
+firmware/esp32s3/sdkconfig
+firmware/esp32s3/sdkconfig.old
+firmware/esp32s3/managed_components/
+firmware/esp32s3/dependencies.lock
+
+# Downloads & Scratch Evidence Directories
+*.tar.gz
+runs_p2_evidence/
+tmp_*/
