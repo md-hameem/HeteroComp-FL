@@ -1,0 +1,135 @@
+{
+  "edge_iiot_mlp": {
+    "arch": "EdgeIIoTMLP",
+    "dims": [
+      46,
+      128,
+      64,
+      15
+    ],
+    "parameter_count": 15247,
+    "parameters": [
+      {
+        "name": "net.0.weight",
+        "numel": 5888,
+        "offset": 0,
+        "shape": [
+          128,
+          46
+        ]
+      },
+      {
+        "name": "net.0.bias",
+        "numel": 128,
+        "offset": 5888,
+        "shape": [
+          128
+        ]
+      },
+      {
+        "name": "net.2.weight",
+        "numel": 8192,
+        "offset": 6016,
+        "shape": [
+          64,
+          128
+        ]
+      },
+      {
+        "name": "net.2.bias",
+        "numel": 64,
+        "offset": 14208,
+        "shape": [
+          64
+        ]
+      },
+      {
+        "name": "net.4.weight",
+        "numel": 960,
+        "offset": 14272,
+        "shape": [
+          15,
+          64
+        ]
+      },
+      {
+        "name": "net.4.bias",
+        "numel": 15,
+        "offset": 15232,
+        "shape": [
+          15
+        ]
+      }
+    ]
+  },
+  "schema": "heterocomp_model_manifests_v1",
+  "uci_har_mlp": {
+    "arch": "UCIHarMLP",
+    "dims": [
+      561,
+      32,
+      32,
+      6
+    ],
+    "parameter_count": 19238,
+    "parameters": [
+      {
+        "name": "net.0.weight",
+        "numel": 17952,
+        "offset": 0,
+        "shape": [
+          32,
+          561
+        ]
+      },
+      {
+        "name": "net.0.bias",
+        "numel": 32,
+        "offset": 17952,
+        "shape": [
+          32
+        ]
+      },
+      {
+        "name": "net.2.weight",
+        "numel": 1024,
+        "offset": 17984,
+        "shape": [
+          32,
+          32
+        ]
+      },
+      {
+        "name": "net.2.bias",
+        "numel": 32,
+        "offset": 19008,
+        "shape": [
+          32
+        ]
+      },
+      {
+        "name": "net.4.weight",
+        "numel": 192,
+        "offset": 19040,
+        "shape": [
+          6,
+          32
+        ]
+      },
+      {
+        "name": "net.4.bias",
+        "numel": 6,
+        "offset": 19232,
+        "shape": [
+          6
+        ]
+      }
+    ]
+  },
+  "wisdm_dscnn1d_codec_only": {
+    "arch": "DSCNN1D",
+    "codec_only": true,
+    "note": "Shape manifest only; CNN training is outside Stage P1.",
+    "parameter_count": 11218
+  }
+}

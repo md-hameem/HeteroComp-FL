@@ -12,3 +12,6 @@ Makefile text eol=lf
 
 # Windows PowerShell scripts keep CRLF if needed by older Windows PowerShell tools
 *.ps1 text eol=crlf
+
+# Golden fixtures are raw little-endian float/int arrays; never normalize bytes
+*.bin binary
