@@ -1,3 +1,5 @@
+> **Historical Archive:** Captures pre-Protocol v7 state; superseded by [docs/PROTOCOL_V7.md](../docs/PROTOCOL_V7.md) and [experiments/P2_MASTER_SUMMARY.md](P2_MASTER_SUMMARY.md) (765/765 runs complete).
+
 # Step D Track A 5-Seed & Ablation Report (`500kbps` & `100kbps`, Commit `b9c8de2`)
 
 **Source Artifacts:** [`notebooks/archive/step_d_track_a_executed.ipynb`](../notebooks/archive/step_d_track_a_executed.ipynb), [`experiments/step_d_track_a_summary.csv`](step_d_track_a_summary.csv) (`330` main runs across `5` seeds × `11` methods × `3` datasets × `2` radios), and [`experiments/step_d_track_a_ablations.csv`](step_d_track_a_ablations.csv) (`120` ablation runs across `5` seeds × `4` ablation configs × `3` datasets × `2` radios).

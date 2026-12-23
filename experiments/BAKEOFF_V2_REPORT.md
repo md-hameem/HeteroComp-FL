@@ -1,3 +1,5 @@
+> **Historical Archive:** Captures pre-Protocol v7 state; superseded by [docs/PROTOCOL_V7.md](../docs/PROTOCOL_V7.md) and [experiments/P2_MASTER_SUMMARY.md](P2_MASTER_SUMMARY.md) (765/765 runs complete).
+
 # HeteroComp-FL Validation Bake-Off v2 (`stc_capped_gr` vs `topk2_capped_gr` vs `unified_rd_v2`, `seed=13`)
 
 > **Strict Protocol:** Validation split ONLY (`skip_test_eval=True`). Uses exact frozen zero-miss `fedavg_ref` $\tau_{d,\alpha}$ targets anchored in `experiments/BAKEOFF_V1_REPORT.md`.

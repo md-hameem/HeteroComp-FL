@@ -1,6 +1,8 @@
 # HeteroComp-FL — Project Handbook & Co-Author Onboarding Guide
 
-> **Purpose of This Document:** Standalone all-in-one reference for the **HeteroComp-FL** team (**Mohammad Hamim, Nurul Hakim Asif, Bishal Poudel, Vaskar Biswas**). Reading this single file gives every co-author the complete research context, post-audit hardened architecture, verified Validation bake-off numbers through **`bakeoff_v2`**, our exact pause point before **Pilot v6**, and the gated roadmap from **Preflight Sign-Off → 5-Seed Sweeps → ESP32-S3 `Edge-IIoTset` (`F10`) Profiling → IEEE IoT-J Submission**.
+> **Current Status (2026-12-22):** Protocol v7 **P2 Evidence Sweep is 100% Complete (`765/765` runs = `132` `prep_val` + `633` Test runs; `87/87` `pytest` passing, `31` `mypy`-clean files).** See [`docs/PROTOCOL_V7.md`](docs/PROTOCOL_V7.md) and [`experiments/P2_MASTER_SUMMARY.md`](experiments/P2_MASTER_SUMMARY.md). Next active stage: portable C11 core + physical `ESP32-S3-DevKitC-1 N8R8` firmware validation (`P1 -> P3`) and *IEEE IoT-J* manuscript assembly.
+
+> **Purpose of This Document:** Standalone all-in-one reference for the **HeteroComp-FL** team (**Mohammad Hamim, Nurul Hakim Asif, Bishal Poudel, Vaskar Biswas**). Reading this single file gives every co-author the complete research context, architecture, historical progression, and onboarding checklist.
 
 ---
 

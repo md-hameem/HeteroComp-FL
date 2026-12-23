@@ -1,3 +1,5 @@
+> **Historical Archive:** Captures pre-Protocol v7 state; superseded by [docs/PROTOCOL_V7.md](../docs/PROTOCOL_V7.md) and [experiments/P2_MASTER_SUMMARY.md](P2_MASTER_SUMMARY.md) (765/765 runs complete).
+
 # Stage 1B Compact-Model Precheck Report (`seed=13`, Validation-Only, `100kbps_tight`, `200r`, `sigma=0.20, beta=0.85`)
 
 ## 1. Compact-Model `fedavg_ref` Anchors (`uci_har lr=0.02`, `wisdm lr=0.02`, `edge_iiot lr=0.05`)

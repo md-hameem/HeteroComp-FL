@@ -6,15 +6,33 @@
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg?logo=python&logoColor=white)](https://www.python.org/)
 [![PyTorch 2.2+](https://img.shields.io/badge/PyTorch-2.2%2B-EE4C2C.svg?logo=pytorch&logoColor=white)](https://pytorch.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Spec v3.0+ Hardened](https://img.shields.io/badge/Spec-v3.0%2B%20Hardened-blueviolet.svg)](configs/base.yaml)
+[![Spec v3.0+ Hardened](https://img.shields.io/badge/Spec-Protocol%20v7%20Complete%20(765%2F765)-brightgreen.svg)](docs/PROTOCOL_V7.md)
 
 **Official reference implementation and reproducibility package for *HeteroComp-FL***  
-Mohammad Hamim, Nurul Hakim Asif, Bishal Poudel, Vaskar Biswas  
+Mohammad Hamim ([`0000-0002-2503-4202`](https://orcid.org/0000-0002-2503-4202)), Nurul Hakim Asif ([`0009-0000-8415-0716`](https://orcid.org/0009-0000-8415-0716)), Bishal Poudel ([`0009-0008-5169-9604`](https://orcid.org/0009-0008-5169-9604)), Vaskar Biswas ([`0009-0007-7881-5663`](https://orcid.org/0009-0007-7881-5663))  
 *Target Venue: IEEE Internet of Things Journal (Single-Blind, Traditional \$0 APC Route, $\le 8$ Pages, \$175/page > 8 pp)*
 
-[Handbook](PROJECT_HANDBOOK.md) • [Overview](#overview) • [System Architecture](#system-architecture) • [Installation](#installation) • [Datasets](#datasets) • [Reproducibility](#reproducibility--artifact-mapping) • [Research Log](docs/RESEARCH_LOG.md) • [Citation](#citation)
+[Protocol v7](docs/PROTOCOL_V7.md) • [P2 Master Summary](experiments/P2_MASTER_SUMMARY.md) • [Handbook](PROJECT_HANDBOOK.md) • [Overview](#overview) • [Installation](#installation) • [Datasets](#datasets) • [Reproducibility](#reproducibility--artifact-mapping) • [Research Log](docs/RESEARCH_LOG.md) • [Citation](#citation)
 
 </div>
+
+---
+
+## Project Status
+
+- **Completed Campaign:** **Protocol v7 P2 Evidence Sweep — 100% Complete (`765/765` runs = `132` Validation-only `prep_val` + `633` Test runs across `main`, `radios`, `alpha05`, `rc_non_iid`, `ablations`, `int8_dl`, `0` failures).**
+- **Code Verification:** `87/87` `pytest` passing, `mypy src` clean (`31` files), `ruff check src tests scripts` clean.
+- **Next Active Stage:** Stage P1→P3 portable C11 core + physical `ESP32-S3-DevKitC-1 N8R8` firmware validation & *IEEE IoT-J* manuscript assembly.
+
+### Key Verified Results (Protocol v7, `633` Test Runs — [`experiments/P2_MASTER_SUMMARY.md`](experiments/P2_MASTER_SUMMARY.md))
+
+| Highlight Metric | Result | Comparison / Detail |
+| :--- | :--- | :--- |
+| **Grand 90-Cell Matched-Byte Val EMA** (`570` runs) | **`72/90`** wins vs. `stc_best_val` (**`+2.82 pp`**, `p = 1.58e-14`) | `topk2_capped_gr_05`: **`79/90`** (`+2.57 pp`, `p = 8.12e-20`); `dense_sign_ef`: **`74/75`** (`+8.16 pp`); `anycost_rate_map`: **`45/45`** (`+10.65 pp`); `fedsparq`: **`45/45`** (`+30.17 pp`); `stc_capped_gr_02`: `34/90` (`-0.55 pp` Val; **`55/90`**, `+0.17 pp`, `p = 0.196` Final Test) |
+| **Pooled 4-Way Minimax Regret** (`90` cells) | `heterocomp`: **`+0.0076`** mean / **`+0.0376`** max | vs. `stc_best_val`: `+0.0275` / `+0.0886`; `topk2_capped_gr_05`: `+0.0291` / `+0.0703`; `stc_capped_gr_02`: `+0.0021` / `+0.0281` |
+| **Monotonic Online Precision Escalation** (`2b+4b` %) | **`6.64%` → `25.14%`** | `Track A`: `6.64%` → `alpha=0.5`: `20.43%` → `rc_non_iid`: `21.16%` → `alpha=0.1`: `23.85%` → `250kbps_loose`: `24.14%` → `50kbps_extreme`: `25.14%` |
+| **No-EF Ablation (`rd_lam32_noef`, `9` pairs)** | `1-bit` collapses **`75.2%` → `2.5%`** | Removing error feedback destroys `1-bit` viability (`[58.0–86.8%]` → `[0.0–7.7%]`); `greedy_mse_lam0` sends **`7.14×`** bytes; `rd_lam10` sends **`3.25×`** bytes |
+| **Bidirectional `int8_dl` (`9` pairs)** | **`3.00×`** total `Up+Down` compression | `-0.01 pp` Test diff vs. FP32-DL (`p = 0.9478`); `6/9` matched uplink (`+2.62 pp`, `p = 0.0436`) and `6/9` matched `Up+Down` (`+0.68 pp`, `p = 0.2657`) wins vs. `stc_best_val_int8dl` |
 
 ---
 
@@ -52,8 +70,9 @@ flowchart LR
 ```text
 HeteroComp-FL/
 ├── configs/
-│   ├── base.yaml                 # Frozen Spec v3.0+ configuration (single source of truth)
+│   ├── base.yaml                 # Base configuration (default enforce_energy_cap=false, outer_split_seed=null)
 │   ├── kaggle.yaml               # Kaggle T4 x2 paths, 4-worker cap, & 11.5h session guard
+│   ├── p2_evidence.yaml          # Locked Protocol v7 P2 config (outer_split_seed=13, enforce_energy_cap=true)
 │   ├── pilot_v6.yaml             # Locked 144-job, 200-round Validation Pilot v6 (lambda_rd=32.0)
 │   ├── pilot_v5.yaml             # Archived 1-seed, 150-round Pilot v5 override
 │   ├── step0_sanity.yaml         # 50-round 1-seed pre-flight sanity check override
@@ -63,15 +82,17 @@ HeteroComp-FL/
 │   ├── figures/                  # Tracked Step D Track A 5-seed PNG plots (15 figures)
 │   ├── KAGGLE_GUIDE.md           # Step-by-step Kaggle T4 x2 sharding & auto-resume guide
 │   ├── LITERATURE_EVIDENCE_REVIEW.md # 122-paper corpus audit, SOTA matrix, & locked gaps
+│   ├── PROTOCOL_V7.md            # Executed Protocol v7 amendment & P2 run specification
 │   ├── REPRODUCIBILITY.md        # IEEE Artifact Evaluation & protocol guarantees
-│   ├── RESEARCH_LOG.md           # Full chronological research log, findings, & diagnostics
+│   ├── RESEARCH_LOG.md           # Full chronological research log (Phases 1–18)
 │   ├── TEAM_WORKFLOW.md          # 4-author track division, IEEE IoT-J rules & gates
 │   ├── meeting_dec16/            # Dec 16 team sync slides (HTML/MD) & SVG/PNG diagrams
 │   └── specs/                    # Full Spec v3.0 mathematical & experimental blueprint
-├── experiments/                  # Bake-off v1/v2 & leak audit JSON, Pilot v1–v4, archived Track A
+├── experiments/                  # P2 633-run reports, frozen prep_val JSONs, Pilot v1–v6, bake-offs
 ├── notebooks/
-│   ├── kaggle_bakeoff_v1.ipynb   # F5 leak audit + 8-compressor Golomb-Rice bake-off
+│   ├── kaggle_p2_evidence.ipynb  # Protocol v7 P2 dual-T4 runner (prep_val + 6 Test blocks)
 │   ├── kaggle_bakeoff_v2.ipynb   # Path A vs B validation bake-off (sp_1b, k_cap, 0.85 backoff)
+│   ├── kaggle_bakeoff_v1.ipynb   # F5 leak audit + 8-compressor Golomb-Rice bake-off
 │   ├── kaggle_runner.ipynb       # Official Kaggle GPU T4 x2 full sweep notebook
 │   ├── kaggle_pilot_v6.ipynb     # Pre-registered 144-job Pilot v6 Validation sweep notebook
 │   ├── kaggle_pilot_v5.ipynb     # 1-seed Kill-Gate Pilot v5 notebook (Stages A, B, C)
@@ -83,6 +104,10 @@ HeteroComp-FL/
 │   ├── run_kaggle_sweep.py       # Dual-T4 sharded sweep runner with auto-resume
 │   ├── run_validation_bakeoff.py # Validation-only bakeoff_v1 & F5 leak audit runner
 │   ├── run_bakeoff_v2.py         # Validation-only bakeoff_v2 runner
+│   ├── run_p2_evidence.py        # Protocol v7 P2 block runner with frozen stc_best_val guard
+│   ├── select_stc_best_val.py    # Pre-Test 12-arm Validation-only stc_best_val selector
+│   ├── eval_p2_report.py         # Per-block P2 evaluator (Minimax Regret, Waste, Paired CIs)
+│   ├── build_p2_master_summary.py # Deterministic 633-run P2 master summary aggregator
 │   ├── run_pilot_v6.py           # Pre-registered 144-job Pilot v6 runner & Kill/D3.2 report
 │   ├── run_precheck.py           # Stage 1B compact-model & lambda_rd validation calibration
 │   ├── run_pilot_v5.py           # Validation-only lambda_rd + Pilot v5 Stages A/B/C runner
@@ -181,10 +206,20 @@ Per our [Reproducibility & Artifact Checklist](docs/REPRODUCIBILITY.md), every r
 
 | Paper Artifact | Description | Verification / Command | Status |
 | :--- | :--- | :--- | :---: |
-| **Contract & Budget Checks** | Golomb-Rice wire coding, `F5` Edge-IIoT leak guard, split RNG CRN, `protocol_sha256`, RD menu, `enforce_energy_cap` | `pytest -q` | Verified (`73 passed`) |
-| **Validation Bake-Offs `v1` & `v2`** | `F5` leak fix (`PASS`), `65 + 35` Validation-only runs (`0.00%` misses `35/35`, `stc_capped_gr` fails `WISDM-W`, `unified_rd_v2_lam10` `-37.8%` mean `b2t`) | [`experiments/BAKEOFF_V2_REPORT.md`](experiments/BAKEOFF_V2_REPORT.md), [`BAKEOFF_V1_REPORT.md`](experiments/BAKEOFF_V1_REPORT.md) | Done (`Validation Only`, `seed=13`) |
-| **Physical Edge Benchmark (`F10`)** | **1× `ESP32-S3-DevKitC-1 N8R8`** (`UnifiedRDController` + shared Linear+ReLU MLP kernels on **2-of-3 MLP (`EdgeIIoTMLP` + `UCIHarMLP`)** & **3-of-3 compact `< 3.0 J` models**); optional Pi Zero 2 W Python parity | `python scripts/profile_sbc.py --dim 15247 --iters 50` | Host CPU verified; ESP32-S3 testbed queued |
-| **Dec 16 Sync & Roadmap** | Post-audit architecture & gated publication plan | [`docs/meeting_dec16/dec16_team_sync.md`](docs/meeting_dec16/dec16_team_sync.md) | Ready for Dec 16 sign-off |
+| **Contract & Budget Checks** | Golomb-Rice wire coding, `F5` Edge-IIoT leak guard, split RNG CRN, `outer_split_seed`, `rc_non_iid`, `downlink_int8`, P2 guards | `pytest -q` | Verified (**`87 passed`**) |
+| **Protocol v7 `prep_val` Freeze** | `132/132` Val-only runs (`60` anchors + `72` `stc_best_val` grid), SHA-256 `d0663cae...` | `python scripts/run_p2_evidence.py --block prep_val` | Done ([`stc_best_val_frozen.json`](experiments/stc_best_val_frozen.json)) |
+| **Protocol v7 P2 Evidence (`633` Test Runs)** | `main` (`240`), `radios` (`150`), `alpha05` (`120`), `rc_non_iid` (`60`), `ablations` (`45`), `int8_dl` (`18`) | `python scripts/build_p2_master_summary.py --run-root <dir>` | Done ([`P2_MASTER_SUMMARY.md`](experiments/P2_MASTER_SUMMARY.md)) |
+| **Validation Bake-Offs `v1` & `v2`** | `F5` leak fix (`PASS`), `65 + 35` Validation-only runs (`0.00%` misses `35/35`, `stc_capped_gr` fails `WISDM-W`, `unified_rd_v2_lam10` `-37.8%` mean `b2t`) | [`experiments/BAKEOFF_V2_REPORT.md`](experiments/BAKEOFF_V2_REPORT.md), [`BAKEOFF_V1_REPORT.md`](experiments/BAKEOFF_V1_REPORT.md) | Archived (`Validation Only`) |
+| **Physical Edge Benchmark (`F10`)** | **1× `ESP32-S3-DevKitC-1 N8R8`** (`UnifiedRDController` + shared Linear+ReLU MLP kernels on **2-of-3 MLP (`EdgeIIoTMLP` + `UCIHarMLP`)** & **3-of-3 compact `< 3.0 J` models**); optional Pi Zero 2 W Python parity | `python scripts/profile_sbc.py --dim 15247 --iters 50` | Host CPU verified; **Next Active Stage (P1→P3)** |
+
+### Protocol v7 P2 Reproducibility Commands
+
+```bash
+# Run any P2 block (Kaggle T4 x2 wrapper: notebooks/kaggle_p2_evidence.ipynb)
+python scripts/run_p2_evidence.py --config configs/p2_evidence.yaml --block main --num-shards 2 --shard-index 0
+python scripts/eval_p2_report.py --config configs/p2_evidence.yaml --block main --run-root <runs_p2_evidence>
+python scripts/build_p2_master_summary.py --config configs/p2_evidence.yaml --run-root <runs_p2_evidence>
+```
 
 ---
 
