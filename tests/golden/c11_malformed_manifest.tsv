@@ -1,0 +1,4 @@
+m01_truncated_header	truncated_header	fixtures/m01_truncated_header.bin	694111401	20
+m02_truncated_payload	truncated_payload	fixtures/m02_truncated_payload.bin	694111401	442
+m03_nonzero_padding	nonzero_padding	fixtures/m03_nonzero_padding.bin	694111401	443
+m04_bad_crc	bad_crc	fixtures/m04_bad_crc.bin	694111401	443

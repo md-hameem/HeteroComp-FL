@@ -1,0 +1,2 @@
+uci_har	UCIHarMLP	561	32	32	6	32	19238	0.02	0.90000000000000002	0.00050000000000000001	1.7718223333358765	fixtures/mlp_uci_har_x.bin	fixtures/mlp_uci_har_y.bin	fixtures/mlp_uci_har_w_init.bin	fixtures/mlp_uci_har_grad.bin	fixtures/mlp_uci_har_w_next.bin
+edge_iiot	EdgeIIoTMLP	46	128	64	15	32	15247	0.050000000000000003	0.90000000000000002	0.00050000000000000001	2.7073514461517334	fixtures/mlp_edge_iiot_x.bin	fixtures/mlp_edge_iiot_y.bin	fixtures/mlp_edge_iiot_w_init.bin	fixtures/mlp_edge_iiot_grad.bin	fixtures/mlp_edge_iiot_w_next.bin
