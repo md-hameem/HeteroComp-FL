@@ -1,0 +1,50 @@
+menu "HeteroComp Stage P3 ESP32-S3 HIL"
+
+    choice HC_BENCH_MODE
+        prompt "Benchmark mode"
+        default HC_BENCH_MODE_WIFI_TCP
+        help
+            Standalone runs 50 timed rounds each of UCIHarMLP(19,238) and
+            EdgeIIoTMLP(15,247) and prints structured JSON-line telemetry.
+            Wi-Fi + TCP runs the online HIL client loop: receive global weights
+            (FP32 or INT8), perform local SGD + HeteroComp C11 encode on Core 1,
+            send the binary frame with CRC-32, and wait for ACK/NACK before
+            committing or decaying the EF residual.
+
+        config HC_BENCH_MODE_STANDALONE
+            bool "Standalone timed microbenchmark (50 rounds x 2 models)"
+
+        config HC_BENCH_MODE_WIFI_TCP
+            bool "Wi-Fi STA + TCP HIL client"
+    endchoice
+
+    choice HC_HIL_DATASET
+        prompt "HIL model/dataset (must match esp32_hil_server.py --dataset)"
+        default HC_HIL_DATASET_UCI_HAR
+        depends on HC_BENCH_MODE_WIFI_TCP
+
+        config HC_HIL_DATASET_UCI_HAR
+            bool "UCI-HAR / UCIHarMLP (d=19,238)"
+
+        config HC_HIL_DATASET_EDGE_IIOT
+            bool "Edge-IIoTset / EdgeIIoTMLP (d=15,247)"
+    endchoice
+
+    config HC_WIFI_SSID
+        string "2.4 GHz Wi-Fi SSID"
+        default "HeteroComp-Lab"
+
+    config HC_WIFI_PASSWORD
+        string "Wi-Fi password (empty for open AP)"
+        default "heterocomp1234"
+
+    config HC_SERVER_HOST
+        string "HIL server IPv4 address or hostname"
+        default "192.168.50.10"
+
+    config HC_SERVER_PORT
+        int "HIL server TCP port"
+        range 1 65535
+        default 9000
+
+endmenu
