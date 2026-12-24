@@ -112,6 +112,7 @@ def _run_hil(
     server_args: list[str] | None = None,
 ) -> tuple[dict[str, Any], list[dict[str, Any]], dict[str, Any], str]:
     log_path = tmp_path / f"esp32s3_hil_log_{dataset}_{rounds}.json"
+    telemetry_path = tmp_path / f"esp32s3_hil_telemetry_{dataset}_{rounds}.jsonl"
     server_cmd = [
         sys.executable,
         "-u",
@@ -126,6 +127,8 @@ def _run_hil(
         dataset,
         "--client-kind",
         "host_loopback_c11_core",
+        "--client-telemetry-file",
+        str(telemetry_path),
         "--timeout",
         "20",
         "--save-log",
@@ -164,6 +167,8 @@ def _run_hil(
             dataset,
             "--timeout-ms",
             "15000",
+            "--telemetry-file",
+            str(telemetry_path),
             *client_args,
         ]
         client = subprocess.run(
@@ -275,6 +280,10 @@ def test_loopback_ack_nack_bad_crc_replay_and_ef_residual(
     assert server_log["schema"] == "esp32s3_hil_log_v1"
     assert server_log["client_kind"] == "host_loopback_c11_core"
     assert server_log["physical_hardware_verified"] is False
+    assert server_log["workload"] == {"local_steps": 15, "batch_size": 32}
+    assert server_log["budget_profile"] == "100kbps_tight"
+    assert server_log["model"]["budget_trace_len"] == 200
+    assert server_log["client_telemetry"]["chip_model"] == "host_loopback_c11_core"
     assert server_log["completed_rounds"] == 5
     assert server_log["totals"]["error"] is None
     assert server_log["totals"]["physical_accepts"] == 3
@@ -321,6 +330,15 @@ def test_loopback_ack_nack_bad_crc_replay_and_ef_residual(
         assert record["simulated_clients"]["count"] == 99
         assert record["downlink"]["format"] == "fp32"
         assert record["downlink"]["payload_bytes"] == UCI_HAR_D * 4
+        assert record["downlink"]["flags"] == 1
+        assert record["downlink"]["budget_profile"] == "100kbps_tight"
+        assert record["downlink"]["budget_bits"] == int(
+            server_log["model"]["budget_trace_bits"][round_id - 1]
+        )
+        telemetry = record["physical_client"]["telemetry"]
+        assert telemetry["local_steps"] == 15
+        assert telemetry["batch_size"] == 32
+        assert telemetry["ack_rtt_ms"] >= 0.0
         if round_id == 1:
             assert decoded is None
         else:

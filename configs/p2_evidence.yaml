@@ -97,3 +97,10 @@ p2_evidence:
   int8_dl_methods:
     - heterocomp
     - stc_best_val
+  audit_controls:
+    screened_variant: stc_capped_gr_02_screened
+    screened_radio_speeds: [50kbps_extreme, 100kbps_tight]
+    screened_seeds: [13, 29, 47, 71, 101]
+    clipped_variant: heterocomp_clipped_2b
+    clipped_radio_speed: 100kbps_tight
+    clipped_seeds: [13, 29, 47]

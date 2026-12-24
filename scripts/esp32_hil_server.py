@@ -74,8 +74,83 @@ MAX_ENVELOPE_BYTES = 131_072
 
 EF_GAMMA = 0.9
 NACK_REJECT_CODE = RejectCode.INVALID_FIELD
-DEFAULT_BIT_BUDGET = 64_000
 DEFAULT_SIM_BIT_BUDGET = 1_500
+
+# Protocol v7 Tier-1 workload (firmware bench_core.h constants).
+LOCAL_STEPS = 15
+BATCH_SIZE = 32
+BUDGET_TRACE_LEN = 200
+BUDGET_PROFILE_IDS = {
+    "100kbps_tight": 1,
+    "50kbps_extreme": 2,
+}
+DEFAULT_BUDGET_PROFILE = "100kbps_tight"
+
+
+def _generate_budget_traces() -> dict[str, list[int]]:
+    """Reproduce bench_core.c deterministic 200-round noisy-CSI budget traces."""
+    rng = np.random.default_rng(13)
+
+    def _one(median_rate: float) -> list[int]:
+        out: list[int] = []
+        for _ in range(BUDGET_TRACE_LEN):
+            shadow = 10.0 ** (rng.normal(0.0, 4.0) / 10.0)
+            rayleigh = float(rng.exponential(1.0))
+            true_rate = max(1e3, median_rate * shadow * rayleigh)
+            z = float(rng.normal(0.0, 0.2))
+            raw = max(1e3, true_rate * float(np.exp(0.2 * z)))
+            est = max(1e3, raw * 0.9)
+            out.append(max(1, int(np.floor(est * (1.5 - 0.05)))))
+        return out
+
+    return {
+        "100kbps_tight": _one(100_000.0),
+        "50kbps_extreme": _one(50_000.0),
+    }
+
+
+_BUDGET_TRACES = _generate_budget_traces()
+
+
+def budget_bits_for_round(profile: str, round_id: int) -> int:
+    trace = _BUDGET_TRACES.get(profile, _BUDGET_TRACES[DEFAULT_BUDGET_PROFILE])
+    idx = (max(1, int(round_id)) - 1) % BUDGET_TRACE_LEN
+    return int(trace[idx])
+
+
+def _load_client_telemetry(path: str | None) -> list[dict[str, Any]]:
+    if not path:
+        return []
+    p = Path(path)
+    if not p.exists():
+        return []
+    rows: list[dict[str, Any]] = []
+    for line in p.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            item = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(item, dict):
+            rows.append(item)
+    return rows
+
+
+def _telemetry_verifies_physical(
+    *,
+    client_kind: str,
+    telemetry_rounds: list[dict[str, Any]],
+) -> bool:
+    """Strict hardware gate: never trust blind CLI label or host telemetry."""
+    if client_kind != "physical_esp32s3" or not telemetry_rounds:
+        return False
+    chip = str(telemetry_rounds[0].get("chip_model") or "")
+    idf = str(telemetry_rounds[0].get("idf_version") or "")
+    if "ESP32-S3" not in chip:
+        return False
+    return not (not idf or "host" in idf.lower())
 
 _ARM_NAMES = ("no_update", "dense_1b", "dense_2b", "sp_1b", "sp_2b", "sp_4b", "sp_8b", "stc_1b")
 _ARM_TO_CODE = {name: idx for idx, name in enumerate(_ARM_NAMES)}
@@ -1070,6 +1145,9 @@ def _round_record(
     downlink_format: str,
     downlink_payload_bytes: int,
     downlink_envelope_bytes: int,
+    downlink_flags: int,
+    budget_profile: str,
+    budget_bits: int,
     physical: PhysicalRoundOutcome,
     sim_summary: SimRoundSummary | None,
     sample_updates: list[dict[str, Any]],
@@ -1082,6 +1160,9 @@ def _round_record(
             "format": downlink_format,
             "payload_bytes": downlink_payload_bytes,
             "envelope_bytes": downlink_envelope_bytes,
+            "flags": int(downlink_flags),
+            "budget_profile": budget_profile,
+            "budget_bits": int(budget_bits),
         },
         "physical_client": {
             "client_id": 0,
@@ -1139,6 +1220,9 @@ def run_server(args: argparse.Namespace) -> dict[str, Any]:
     tensor_sizes = _MODEL_TENSOR_SIZES[dataset]
     inject_nack_rounds = set(parse_round_list(args.inject_nack_rounds))
     replay_rounds = set(parse_round_list(args.replay_rounds))
+    budget_profile = str(getattr(args, "budget_profile", DEFAULT_BUDGET_PROFILE))
+    budget_profile_id = int(BUDGET_PROFILE_IDS[budget_profile])
+    budget_trace = _BUDGET_TRACES[budget_profile]
 
     weights = make_initial_weights(model_dim, args.seed)
     state = FederatedServerState(
@@ -1222,6 +1306,7 @@ def run_server(args: argparse.Namespace) -> dict[str, Any]:
                 round_id=round_id,
                 replay_counter=round_id,
                 payload=dl_payload,
+                flags=budget_profile_id,
             )
             send_envelope(conn, downlink_env)
 
@@ -1320,6 +1405,9 @@ def run_server(args: argparse.Namespace) -> dict[str, Any]:
                 downlink_format=args.downlink_format,
                 downlink_payload_bytes=len(dl_payload),
                 downlink_envelope_bytes=len(downlink_env),
+                downlink_flags=budget_profile_id,
+                budget_profile=budget_profile,
+                budget_bits=budget_bits_for_round(budget_profile, round_id),
                 physical=physical,
                 sim_summary=sim_summary,
                 sample_updates=sample_updates,
@@ -1351,6 +1439,84 @@ def run_server(args: argparse.Namespace) -> dict[str, Any]:
         srv.close()
 
     elapsed_s = time.time() - started
+    client_telemetry_rows = _load_client_telemetry(
+        getattr(args, "client_telemetry_file", None)
+    )
+    telemetry_by_round = {
+        int(row["round"]): row
+        for row in client_telemetry_rows
+        if "round" in row and str(row.get("event", "round")) == "round"
+    }
+    for record in rounds_log:
+        tel = telemetry_by_round.get(int(record["round"]))
+        if tel is not None:
+            record["physical_client"]["telemetry"] = tel
+    physical_hardware_verified = _telemetry_verifies_physical(
+        client_kind=str(args.client_kind),
+        telemetry_rounds=[
+            telemetry_by_round[k] for k in sorted(telemetry_by_round)
+        ],
+    )
+    telemetry_summary: dict[str, Any] = {
+        "source": (
+            "client_reported_jsonl"
+            if client_telemetry_rows
+            else "unavailable"
+        ),
+        "rounds_observed": len(telemetry_by_round),
+        "local_steps": LOCAL_STEPS,
+        "batch_size": BATCH_SIZE,
+        "train_ms": None,
+        "ctrl_ms": None,
+        "encode_ms": None,
+        "ack_rtt_ms": None,
+        "free_internal_min_b": None,
+        "largest_internal_block_b": None,
+        "free_psram_min_b": None,
+        "stack_high_water_b": None,
+        "idf_version": None,
+        "chip_model": None,
+    }
+    if telemetry_by_round:
+        first_tel = telemetry_by_round[min(telemetry_by_round)]
+        for key in (
+            "idf_version",
+            "chip_model",
+            "free_internal_min_b",
+            "largest_internal_block_b",
+            "free_psram_min_b",
+            "stack_high_water_b",
+        ):
+            if key in first_tel:
+                telemetry_summary[key] = first_tel[key]
+        for key in ("train_ms", "ctrl_ms", "encode_ms", "ack_rtt_ms"):
+            vals = [
+                float(row[key])
+                for row in telemetry_by_round.values()
+                if row.get(key) is not None
+            ]
+            if vals:
+                telemetry_summary[key] = (
+                    sum(vals) / len(vals)
+                    if key.endswith("_ms") and key != "ack_rtt_ms"
+                    else sum(vals) / len(vals)
+                )
+        for key in ("free_internal_min_b", "free_psram_min_b"):
+            vals = [
+                int(row[key])
+                for row in telemetry_by_round.values()
+                if row.get(key) is not None
+            ]
+            if vals:
+                telemetry_summary[key] = min(vals)
+        for key in ("largest_internal_block_b", "stack_high_water_b"):
+            vals = [
+                int(row[key])
+                for row in telemetry_by_round.values()
+                if row.get(key) is not None
+            ]
+            if vals:
+                telemetry_summary[key] = min(vals)
     all_rounds = [int(r["round"]) for r in rounds_log]
     # Only consider rounds actually completed for verification flags.
     observed_nack = [
@@ -1426,7 +1592,17 @@ def run_server(args: argparse.Namespace) -> dict[str, Any]:
         "stage": "P3",
         "generated_utc": datetime.now(UTC).isoformat(),
         "client_kind": args.client_kind,
-        "physical_hardware_verified": args.client_kind == "physical_esp32s3",
+        "physical_hardware_verified": physical_hardware_verified,
+        "workload": {
+            "local_steps": LOCAL_STEPS,
+            "batch_size": BATCH_SIZE,
+        },
+        "local_steps": LOCAL_STEPS,
+        "batch_size": BATCH_SIZE,
+        "budget_profile": budget_profile,
+        "budget_profile_id": budget_profile_id,
+        "budget_trace_len": BUDGET_TRACE_LEN,
+        "client_telemetry": telemetry_summary,
         "server": {
             "host": args.host,
             "port": int(actual_port),
@@ -1437,7 +1613,16 @@ def run_server(args: argparse.Namespace) -> dict[str, Any]:
             "name": "UCIHarMLP" if dataset == "uci_har" else "EdgeIIoTMLP",
             "d": model_dim,
             "tensor_sizes": list(tensor_sizes),
-            "local_bit_budget": int(args.bit_budget),
+            "local_steps": LOCAL_STEPS,
+            "batch_size": BATCH_SIZE,
+            "budget_profile": budget_profile,
+            "budget_profile_id": budget_profile_id,
+            "budget_trace_len": BUDGET_TRACE_LEN,
+            "budget_trace_bits": list(budget_trace),
+            "budget_bits_min": int(min(budget_trace)),
+            "budget_bits_max": int(max(budget_trace)),
+            "budget_bits_median": int(np.median(np.asarray(budget_trace))),
+            "local_bit_budget": getattr(args, "bit_budget", None),
             "simulated_bit_budget": int(args.sim_bit_budget),
         },
         "hil_rounds": int(args.hil_rounds),
@@ -1577,8 +1762,19 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--bit-budget",
         type=int,
-        default=DEFAULT_BIT_BUDGET,
-        help="Local wire-bit budget recorded for the ESP32 client.",
+        default=None,
+        help="Legacy recorded fallback budget; firmware uses the per-round trace.",
+    )
+    parser.add_argument(
+        "--budget-profile",
+        choices=sorted(BUDGET_PROFILE_IDS),
+        default=DEFAULT_BUDGET_PROFILE,
+        help="Deterministic per-round Tier-1 budget trace carried in HCP3 flags.",
+    )
+    parser.add_argument(
+        "--client-telemetry-file",
+        default=None,
+        help="Optional JSONL file of client-reported per-round telemetry.",
     )
     parser.add_argument(
         "--sim-bit-budget",
@@ -1616,7 +1812,9 @@ def main() -> int:
         parser.error("--port must lie in [0, 65535]")
     if args.sim_clients < 0 or args.sim_clients > 99:
         parser.error("--sim-clients must lie in [0, 99]")
-    if args.bit_budget < 1 or args.sim_bit_budget < 1:
+    if args.bit_budget is not None and args.bit_budget < 1:
+        parser.error("bit budgets must be >= 1")
+    if args.sim_bit_budget < 1:
         parser.error("bit budgets must be >= 1")
     if args.timeout <= 0:
         parser.error("--timeout must be > 0")

@@ -41,6 +41,7 @@ VALID_BLOCKS = (
     "radios",
     "ablations",
     "int8_dl",
+    "audit_controls",
     "all",
 )
 TEST_BLOCKS = ("main", "alpha05", "rc_non_iid", "radios", "ablations", "int8_dl")
@@ -306,6 +307,52 @@ def build_p2_jobs(cfg: dict[str, Any], block: str) -> list[P2Job]:
                                 downlink_int8=True,
                             )
                         )
+        elif blk == "audit_controls":
+            ac = p2.get("audit_controls") or {}
+            screened_method = str(ac.get("screened_variant", "stc_capped_gr_02_screened"))
+            screened_radios = [
+                str(r)
+                for r in ac.get("screened_radio_speeds", ["50kbps_extreme", "100kbps_tight"])
+            ]
+            screened_seeds = [int(s) for s in ac.get("screened_seeds", seeds)]
+            for r_speed in screened_radios:
+                for ds in datasets:
+                    for seed in screened_seeds:
+                        jobs.append(
+                            P2Job(
+                                block="audit_controls",
+                                variant_name=screened_method,
+                                track="track_b",
+                                alpha=0.1,
+                                dataset=ds,
+                                method=screened_method,
+                                seed=seed,
+                                radio_speed=r_speed,
+                                csi_sigma=sigma,
+                                csi_backoff=backoff,
+                                lambda_rd=0.0,
+                            )
+                        )
+            clipped_method = str(ac.get("clipped_variant", "heterocomp_clipped_2b"))
+            clipped_radio = str(ac.get("clipped_radio_speed", main_radio))
+            clipped_seeds = [int(s) for s in ac.get("clipped_seeds", ab_seeds)]
+            for ds in datasets:
+                for seed in clipped_seeds:
+                    jobs.append(
+                        P2Job(
+                            block="audit_controls",
+                            variant_name=clipped_method,
+                            track="track_b",
+                            alpha=0.1,
+                            dataset=ds,
+                            method=clipped_method,
+                            seed=seed,
+                            radio_speed=clipped_radio,
+                            csi_sigma=sigma,
+                            csi_backoff=backoff,
+                            lambda_rd=lam,
+                        )
+                    )
     return jobs
 
 

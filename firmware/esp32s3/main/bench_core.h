@@ -27,7 +27,26 @@
 #define HC_BENCH_STALENESS_DECAY 0.9f
 #define HC_BENCH_MOMENTUM 0.9f
 #define HC_BENCH_WEIGHT_DECAY 0.0005f
-#define HC_BENCH_DEFAULT_BIT_BUDGET 64000u
+/* Protocol v7 Tier-1 workload: local_steps_S=15, batch_size=32. */
+#define HC_BENCH_LOCAL_STEPS 15u
+#define HC_BENCH_BATCH_SIZE 32u
+
+/*
+ * Deterministic representative per-round Tier-1 gross wire-bit budget trace
+ * (Protocol v7 P2: noisy CSI gaussian_log_normal sigma=0.20, backoff=0.90,
+ * Rayleigh + 4 dB shadowing, deadline=1.5 s, access delay=0.05 s,
+ * enforce_energy_cap=true).  For both `100kbps_tight` and `50kbps_extreme`
+ * the Tier-1 energy slack (3.0 J - 0.5 W * ~0.75 s) keeps b_time binding, so
+ * each entry is floor(est_rate_bps * (deadline - access_delay)).
+ *
+ * Profile IDs are carried in the low byte of the HCP3 round header `flags`
+ * (downlink MODEL envelope) so firmware, host loopback client, and the Python
+ * HIL server select the exact same 200-round trace.
+ */
+#define HC_BENCH_BUDGET_TRACE_LEN 200u
+#define HC_BENCH_BUDGET_PROFILE_TIGHT_100 1u
+#define HC_BENCH_BUDGET_PROFILE_EXTREME_50 2u
+#define HC_BENCH_BUDGET_PROFILE_MASK 0x00FFu
 
 typedef enum {
     HC_BENCH_DATASET_UCI_HAR = 0,
@@ -97,12 +116,22 @@ typedef struct {
     uint8_t *ack_envelope;
     size_t ack_envelope_capacity;
     float last_loss;
+    uint16_t active_flags;
+    uint32_t active_budget_profile;
     hc_controller_params params;
 } hc_bench_context;
 
 void hc_bench_default_params(hc_controller_params *params);
 const hc_bench_model_info *hc_bench_model_get(hc_bench_dataset dataset);
 int hc_bench_model_from_name(const char *name, hc_bench_dataset *out_dataset);
+
+uint32_t hc_bench_profile_from_flags(uint16_t flags);
+const char *hc_bench_profile_name(uint32_t profile_id);
+uint32_t hc_bench_budget_bits_for_round(uint16_t flags, uint32_t round_id);
+void hc_bench_set_round_budget(
+    hc_bench_context *ctx,
+    uint16_t flags,
+    uint32_t round_id);
 
 int hc_bench_init_context(
     hc_bench_context *ctx,
@@ -158,6 +187,7 @@ int hc_bench_envelope_encode(
     size_t out_capacity,
     uint8_t kind,
     uint8_t model_format,
+    uint16_t flags,
     uint32_t round_id,
     uint32_t replay_counter,
     const uint8_t *payload,

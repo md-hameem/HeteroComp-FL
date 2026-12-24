@@ -9,6 +9,7 @@ import numpy as np
 import torch
 
 from heterocomp.compression.quantizer import (
+    clipped_symmetric_2bit_quantize_np,
     dual_init_2bit_quantize_np,
     scaled_sign_1bit_quantize_np,
 )
@@ -32,6 +33,7 @@ BAKEOFF_METHODS: tuple[str, ...] = (
     "sparse_02_8b_ef",
     "stc_golomb_ef",
     "stc_capped_gr_02",
+    "stc_capped_gr_02_screened",
     "stc_capped_gr",
     "stc_capped_gr_10",
     "stc_best_val",
@@ -113,6 +115,7 @@ def _quantize_sparse_subset(
     vals: np.ndarray,
     bit_width: int,
     clip_percentile: float = 99.9,
+    clipped_2bit: bool = False,
 ) -> tuple[np.ndarray, float, float | None]:
     """Quantize selected coordinates and return ``(q_vals, scale_a, scale_b)``.
 
@@ -125,7 +128,12 @@ def _quantize_sparse_subset(
         q_vals, mu = scaled_sign_1bit_quantize_np(vals)
         return q_vals, mu, None
     if bit_width == 2:
-        q_vals, c1, c2 = dual_init_2bit_quantize_np(vals)
+        if clipped_2bit:
+            q_vals, c1, c2 = clipped_symmetric_2bit_quantize_np(
+                vals, clip_percentile=clip_percentile
+            )
+        else:
+            q_vals, c1, c2 = dual_init_2bit_quantize_np(vals)
         return q_vals, c1, c2
     q_vals, clip_a = _mid_tread_quantize_np(vals, bit_width=bit_width, clip_percentile=clip_percentile)
     return q_vals, clip_a, None
@@ -183,6 +191,7 @@ class UnifiedRDController:
         clipping_percentile: float = 99.9,
         staleness_decay: float = 0.9,
         eps: float = 1e-12,
+        clipped_2bit: bool = False,
     ) -> None:
         self.lambda_rd = float(lambda_rd)
         self.delta_min = float(delta_min)
@@ -191,6 +200,7 @@ class UnifiedRDController:
         self.clipping_percentile = float(clipping_percentile)
         self.staleness_decay = float(staleness_decay)
         self.eps = float(eps)
+        self.clipped_2bit = bool(clipped_2bit)
 
     def compress(
         self,
@@ -305,7 +315,12 @@ class UnifiedRDController:
         # 2. Dense 2-bit Dual-Init arm
         w_d2 = dense_wire_bits(2, d, extra_scale_bits=32)
         if w_d2 <= total_bit_budget:
-            q_d2, c1_d2, c2_d2 = dual_init_2bit_quantize_np(r_np)
+            if self.clipped_2bit:
+                q_d2, c1_d2, c2_d2 = clipped_symmetric_2bit_quantize_np(
+                    r_np, clip_percentile=self.clipping_percentile
+                )
+            else:
+                q_d2, c1_d2, c2_d2 = dual_init_2bit_quantize_np(r_np)
             _consider_arm("dense_2b", d, 2, w_d2, 0.0, r_np, q_d2, c1_d2, c2_d2, None)
 
         # 3. Sparse arms across k/d in {0.02, 0.05, 0.10, 0.25} union {k_cap(b)} x b in {1, 2, 4, 8}
@@ -353,7 +368,10 @@ class UnifiedRDController:
                 if w_sp > total_bit_budget:
                     continue
                 q_sp, scale_a, scale_b = _quantize_sparse_subset(
-                    vals_k, bit_width=b_cand, clip_percentile=self.clipping_percentile
+                    vals_k,
+                    bit_width=b_cand,
+                    clip_percentile=self.clipping_percentile,
+                    clipped_2bit=self.clipped_2bit,
                 )
                 _consider_arm(
                     f"sp_{b_cand}b",
@@ -486,6 +504,8 @@ def compress_bakeoff_compressor(
         scale_b: float | None = None,
         selected_indices: np.ndarray | None = None,
         topk_ms: float = 0.0,
+        alpha_guard: float | None = None,
+        guard_triggered: bool = False,
     ) -> tuple[CompressionResult, torch.Tensor]:
         if w_bits > total_bit_budget:
             return _no_update_result(
@@ -511,6 +531,8 @@ def compress_bakeoff_compressor(
                 compressed_delta=torch.from_numpy(q_full).to(dev).reshape_as(gradient),
                 scale_a=scale_a,
                 scale_b=scale_b,
+                alpha_guard=alpha_guard,
+                guard_triggered=guard_triggered,
                 empirical_mse=mse,
                 realized_delta=r_delta,
                 arm_name=arm_name,
@@ -565,10 +587,20 @@ def compress_bakeoff_compressor(
         "topk2_capped_gr",
         "topk2_capped_gr_05",
         "stc_capped_gr_02",
+        "stc_capped_gr_02_screened",
         "stc_capped_gr",
         "stc_capped_gr_10",
         "stc_best_val",
     ):
+        if method == "stc_capped_gr_02_screened" and total_bit_budget <= HEADER_BITS + SCALE_BITS + 1:
+            return _no_update_result(
+                e_np,
+                dev,
+                residual,
+                infeasible_reason or NoUpdateReason.DEADLINE_EXCEEDED,
+                staleness_decay,
+                t0,
+            )
         if method == "topk4_capped_gr":
             b_val = 4
             ratio = 0.25
@@ -578,7 +610,7 @@ def compress_bakeoff_compressor(
         elif method == "topk2_capped_gr_05":
             b_val = 2
             ratio = 0.05
-        elif method == "stc_capped_gr_02":
+        elif method in ("stc_capped_gr_02", "stc_capped_gr_02_screened"):
             b_val = 1
             ratio = 0.02
         elif method == "stc_capped_gr_10":
@@ -621,6 +653,54 @@ def compress_bakeoff_compressor(
         )
         q_full = np.zeros(d, dtype=np.float32)
         q_full[sorted_idx] = q_sub
+        alpha_guard: float | None = None
+        guard_triggered = False
+        if method == "stc_capped_gr_02_screened":
+            max_allowed_mse = (1.0 - delta_min) * denom_r
+            mse = float(np.dot(r_np - q_full, r_np - q_full))
+            if mse > max_allowed_mse:
+                if w_bits + GUARD_BITS > total_bit_budget:
+                    return _no_update_result(
+                        e_np,
+                        dev,
+                        residual,
+                        infeasible_reason or NoUpdateReason.CONTRACTION_INFEASIBLE,
+                        staleness_decay,
+                        t0,
+                        topk_ms=topk_ms,
+                    )
+                q_sel = q_sub
+                target_sel = r_np[sorted_idx]
+                q_denom = float(np.dot(q_sel, q_sel)) + 1e-12
+                if q_denom > 1e-12:
+                    raw_alpha = float(np.dot(target_sel, q_sel)) / q_denom
+                    alpha_guard = max(0.0, min(1.0, raw_alpha))
+                    q_guard = q_full * np.float32(alpha_guard)
+                    mse_guard = float(np.dot(r_np - q_guard, r_np - q_guard))
+                    if mse_guard <= max_allowed_mse:
+                        q_full = q_guard.astype(np.float32, copy=False)
+                        w_bits += GUARD_BITS
+                        guard_triggered = True
+                    else:
+                        return _no_update_result(
+                            e_np,
+                            dev,
+                            residual,
+                            infeasible_reason or NoUpdateReason.CONTRACTION_INFEASIBLE,
+                            staleness_decay,
+                            t0,
+                            topk_ms=topk_ms,
+                        )
+                else:
+                    return _no_update_result(
+                        e_np,
+                        dev,
+                        residual,
+                        infeasible_reason or NoUpdateReason.CONTRACTION_INFEASIBLE,
+                        staleness_decay,
+                        t0,
+                        topk_ms=topk_ms,
+                    )
         return _finish_active(
             q_full,
             best_k,
@@ -631,6 +711,8 @@ def compress_bakeoff_compressor(
             scale_b=scale_b,
             selected_indices=sorted_idx,
             topk_ms=topk_ms,
+            alpha_guard=alpha_guard,
+            guard_triggered=guard_triggered,
         )
 
     if method == "anycost_rate_map":

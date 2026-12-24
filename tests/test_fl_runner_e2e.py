@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import matplotlib
 import numpy as np
@@ -312,6 +313,134 @@ class TestFLRunnerAndLoadersE2E(unittest.TestCase):
                     target_score=0.99,
                 )
                 self.assertLessEqual(tight_hc["deadline_miss_rate"], tight_fk["deadline_miss_rate"])
+
+    def test_pre_tx_abstention_logs_zero_transmitted_payload(self) -> None:
+        cfg = load_config(ROOT_DIR / "configs" / "kaggle.yaml")
+        cfg["federated"]["server_rounds"] = 1
+        cfg["federated"]["local_steps_S"] = 1
+        cfg["compression"]["delta_min"] = 0.99
+        bundle = _make_synthetic_bundle("uci_har")
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp) / "abstain"
+            summary = run_fl_experiment(
+                cfg=cfg,
+                bundle=bundle,
+                track="track_a",
+                method="heterocomp",
+                seed=13,
+                run_dir=out_dir,
+                radio_speed="100kbps_tight",
+                target_score=0.99,
+            )
+            rows = [
+                json.loads(line)
+                for line in (out_dir / "client_metrics.jsonl")
+                .read_text(encoding="utf-8")
+                .splitlines()
+            ]
+            self.assertGreater(len(rows), 0)
+            self.assertTrue(all(r["reason_code"] == "contraction_infeasible" for r in rows))
+            for row in rows:
+                self.assertFalse(row["tx_started"])
+                self.assertEqual(row["transmitted_payload_bits"], 0)
+                self.assertEqual(row["delivered_payload_bits"], 0)
+                self.assertGreater(row["control_bits"], 0)
+            self.assertEqual(summary["delivered_update_pct"], 0.0)
+            self.assertEqual(summary["delivered_payload_bytes"], 0)
+            self.assertGreater(summary["control_overhead_bytes"], 0)
+
+    def test_in_flight_deadline_and_energy_cutoff_ledger(self) -> None:
+        bundle = _make_synthetic_bundle("uci_har")
+
+        def _run_case(tmp: Path, name: str, cfg_mod, true_rate: float, est_rate: float) -> dict:
+            cfg = load_config(ROOT_DIR / "configs" / "kaggle.yaml")
+            cfg["federated"]["server_rounds"] = 1
+            cfg["federated"]["local_steps_S"] = 1
+            cfg_mod(cfg)
+            out_dir = tmp / name
+            with mock.patch(
+                "heterocomp.fl.runner.sample_rayleigh_rate_bps", return_value=true_rate
+            ), mock.patch(
+                "heterocomp.fl.runner.sample_csi_rate_estimate",
+                return_value=(est_rate, est_rate),
+            ):
+                summary = run_fl_experiment(
+                    cfg=cfg,
+                    bundle=bundle,
+                    track="track_a",
+                    method="heterocomp",
+                    seed=13,
+                    run_dir=out_dir,
+                    radio_speed="100kbps_tight",
+                    target_score=0.99,
+                )
+            rows = [
+                json.loads(line)
+                for line in (out_dir / "client_metrics.jsonl")
+                .read_text(encoding="utf-8")
+                .splitlines()
+            ]
+            return {"summary": summary, "rows": rows}
+
+        with tempfile.TemporaryDirectory() as tmp_s:
+            tmp = Path(tmp_s)
+            # Deadline cutoff: generous estimated budget, true rate too slow for 1.5 s deadline.
+            deadline_case = _run_case(tmp, "deadline", lambda cfg: None, 20_000.0, 180_000.0)
+            self.assertTrue(deadline_case["rows"])
+            for row in deadline_case["rows"]:
+                self.assertTrue(row["tx_started"])
+                if row["reason_code"] == "deadline_exceeded":
+                    self.assertEqual(row["delivered_payload_bits"], 0)
+                    self.assertGreater(row["transmitted_payload_bits"], 0)
+                    self.assertGreater(row["intended_payload_bits"], 0)
+                    self.assertLess(
+                        row["transmitted_payload_bits"], row["intended_payload_bits"]
+                    )
+                else:
+                    self.assertEqual(row["reason_code"], "ok")
+                    self.assertGreater(row["delivered_payload_bits"], 0)
+            self.assertTrue(any(r["reason_code"] == "deadline_exceeded" for r in deadline_case["rows"]))
+            summary = deadline_case["summary"]
+            self.assertGreater(summary["on_air_cutoff_wasted_bytes"], 0)
+            self.assertGreater(summary["transmitted_total_bytes"], summary["delivered_payload_bytes"])
+
+            # Energy cutoff: long deadline, true rate so slow the 3 J cap cuts the upload mid-frame.
+            def _long_deadlines(cfg) -> None:
+                cfg["deadlines"]["enforce_energy_cap"] = True
+                for tier_name in ("tier1_esp32s3", "tier2_pi_zero_2w", "tier3_gateway"):
+                    cfg["deadlines"][tier_name]["100kbps_tight"] = 60.0
+
+            energy_case = _run_case(tmp, "energy", _long_deadlines, 2_000.0, 200_000.0)
+            for row in energy_case["rows"]:
+                if row["reason_code"] == "energy_exceeded":
+                    self.assertTrue(row["tx_started"])
+                    self.assertEqual(row["delivered_payload_bits"], 0)
+                    self.assertGreater(row["transmitted_payload_bits"], 0)
+            self.assertTrue(any(r["reason_code"] == "energy_exceeded" for r in energy_case["rows"]))
+
+    def test_three_round_fl_determinism_bit_exact(self) -> None:
+        bundle = _make_synthetic_bundle("uci_har")
+        results = []
+        with tempfile.TemporaryDirectory() as tmp:
+            for idx in (0, 1):
+                cfg = load_config(ROOT_DIR / "configs" / "kaggle.yaml")
+                cfg["federated"]["server_rounds"] = 3
+                cfg["federated"]["local_steps_S"] = 1
+                out_dir = Path(tmp) / f"det_{idx}"
+                summary = run_fl_experiment(
+                    cfg=cfg,
+                    bundle=bundle,
+                    track="track_a",
+                    method="heterocomp",
+                    seed=13,
+                    run_dir=out_dir,
+                    radio_speed="100kbps_tight",
+                    target_score=0.99,
+                )
+                results.append(summary)
+        for key in ("final_val_score", "final_test_score", "total_sim_bytes",
+                    "transmitted_total_bytes", "delivered_payload_bytes", "control_overhead_bytes"):
+            self.assertEqual(results[0][key], results[1][key])
 
     def test_edge_iiot_serialization_leak_canonicalized_and_deduped(self) -> None:
         # Adversarial synthetic CSV mimicking F5 mixed '0' vs '0.0'/''/'None' encoding + duplicate rows

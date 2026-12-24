@@ -5,8 +5,11 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "esp_chip_info.h"
 #include "esp_heap_caps.h"
+#include "esp_idf_version.h"
 #include "esp_log.h"
+#include "esp_system.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -18,6 +21,31 @@ static const char *TAG = "HC_BENCH";
 #define HC_STANDALONE_ROUNDS 50
 #define HC_WIFI_RECV_TIMEOUT_MS 30000
 #define HC_ACK_TIMEOUT_MS 5000
+
+static const char *hc_bench_chip_model_name(void)
+{
+    esp_chip_info_t chip;
+    memset(&chip, 0, sizeof(chip));
+    esp_chip_info(&chip);
+    if (chip.model == CHIP_ESP32S3) {
+        return "ESP32-S3";
+    }
+    if (chip.model == CHIP_ESP32) {
+        return "ESP32";
+    }
+    if (chip.model == CHIP_ESP32S2) {
+        return "ESP32-S2";
+    }
+    if (chip.model == CHIP_ESP32C3) {
+        return "ESP32-C3";
+    }
+    return "ESP32-unknown";
+}
+
+static size_t hc_bench_stack_high_water_bytes(void)
+{
+    return (size_t)uxTaskGetStackHighWaterMark(NULL) * sizeof(StackType_t);
+}
 
 void hc_bench_log_heap_stats(const char *tag)
 {
@@ -58,7 +86,7 @@ static void run_standalone_dataset(
     hc_arena_reset(internal);
     hc_arena_reset(psram);
     status = hc_bench_init_context(
-        &ctx, internal, psram, dataset, HC_BENCH_DEFAULT_BIT_BUDGET);
+        &ctx, internal, psram, dataset, 0u);
     if (status != HC_OK) {
         ESP_LOGE(TAG, "init_context failed for %s: %d", info->name, status);
         return;
@@ -88,6 +116,8 @@ static void run_standalone_dataset(
         if (seed == 0u) {
             seed = (uint32_t)r;
         }
+        hc_bench_set_round_budget(
+            &ctx, (uint16_t)HC_BENCH_BUDGET_PROFILE_TIGHT_100, (uint32_t)r);
         t0 = esp_timer_get_time();
         status = hc_bench_local_sgd(&ctx, seed);
         t1 = esp_timer_get_time();
@@ -125,18 +155,38 @@ static void run_standalone_dataset(
         fim = heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
         fp = heap_caps_get_free_size(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
         fpm = heap_caps_get_minimum_free_size(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-        printf("{\"mode\":\"standalone\",\"dataset\":\"%s\",\"round\":%d,"
-               "\"train_ms\":%.3f,\"ctrl_ms\":%.3f,\"encode_ms\":%.3f,"
-               "\"wire_bytes\":%" PRIu32 ",\"wire_bits\":%" PRIu32 ","
-               "\"arm_id\":%u,\"arm\":\"%s\",\"k\":%d,\"b\":%d,"
-               "\"loss\":%.6f,\"free_internal_b\":%u,"
-               "\"free_internal_min_b\":%u,\"free_psram_b\":%u,"
-               "\"free_psram_min_b\":%u}\n",
-               info->name, r, train_ms, ctrl_ms, encode_ms,
-               (uint32_t)encoded.frame_len, (uint32_t)encoded.wire_bits,
-               (unsigned)encoded.arm_id, encoded.arm_name,
-               encoded.k, encoded.bit_width, (double)ctx.last_loss,
-               (unsigned)fi, (unsigned)fim, (unsigned)fp, (unsigned)fpm);
+        {
+            size_t largest_internal = heap_caps_get_largest_free_block(
+                MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+            size_t stack_hwm = hc_bench_stack_high_water_bytes();
+            printf("{\"mode\":\"standalone\",\"dataset\":\"%s\",\"round\":%d,"
+                   "\"local_steps\":%u,\"batch_size\":%u,"
+                   "\"train_ms\":%.3f,\"ctrl_ms\":%.3f,\"encode_ms\":%.3f,"
+                   "\"ack_rtt_ms\":0.000,"
+                   "\"wire_bytes\":%" PRIu32 ",\"wire_bits\":%" PRIu32 ","
+                   "\"arm_id\":%u,\"arm\":\"%s\",\"k\":%d,\"b\":%d,"
+                   "\"loss\":%.6f,\"budget_profile\":\"%s\","
+                   "\"local_budget_bits\":%" PRIu32 ","
+                   "\"free_internal_b\":%u,"
+                   "\"free_internal_min_b\":%u,"
+                   "\"largest_internal_block_b\":%u,"
+                   "\"free_psram_b\":%u,\"free_psram_min_b\":%u,"
+                   "\"stack_high_water_b\":%u,"
+                   "\"idf_version\":\"%s\",\"chip_model\":\"%s\"}\n",
+                   info->name, r,
+                   (unsigned)HC_BENCH_LOCAL_STEPS,
+                   (unsigned)HC_BENCH_BATCH_SIZE,
+                   train_ms, ctrl_ms, encode_ms,
+                   (uint32_t)encoded.frame_len, (uint32_t)encoded.wire_bits,
+                   (unsigned)encoded.arm_id, encoded.arm_name,
+                   encoded.k, encoded.bit_width, (double)ctx.last_loss,
+                   hc_bench_profile_name(ctx.active_budget_profile),
+                   ctx.total_bit_budget,
+                   (unsigned)fi, (unsigned)fim,
+                   (unsigned)largest_internal,
+                   (unsigned)fp, (unsigned)fpm, (unsigned)stack_hwm,
+                   esp_get_idf_version(), hc_bench_chip_model_name());
+        }
         fflush(stdout);
         if (r == 1) {
             hc_bench_log_heap_stats("standalone_peak_training_encode");
@@ -176,7 +226,7 @@ static void run_wifi_tcp_loop(
     hc_arena_reset(internal);
     hc_arena_reset(psram);
     status = hc_bench_init_context(
-        &ctx, internal, psram, dataset, HC_BENCH_DEFAULT_BIT_BUDGET);
+        &ctx, internal, psram, dataset, 0u);
     if (status != HC_OK) {
         ESP_LOGE(TAG, "init_context failed: %d", status);
         return;
@@ -266,6 +316,7 @@ static void run_wifi_tcp_loop(
         if (seed == 0u) {
             seed = round_id + 1u;
         }
+        hc_bench_set_round_budget(&ctx, downlink.flags, round_id);
         t0 = esp_timer_get_time();
         status = hc_bench_local_sgd(&ctx, seed);
         t1 = esp_timer_get_time();
@@ -300,6 +351,7 @@ static void run_wifi_tcp_loop(
             ctx.tx_envelope_capacity,
             HC_BENCH_KIND_WIRE,
             0u,
+            (uint16_t)(ctx.active_budget_profile & 0x00FFu),
             round_id,
             replay_counter,
             ctx.wire_frame,
@@ -367,25 +419,41 @@ static void run_wifi_tcp_loop(
                 MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
             size_t fpm = heap_caps_get_minimum_free_size(
                 MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+            size_t stack_hwm = hc_bench_stack_high_water_bytes();
+            size_t largest_internal = heap_caps_get_largest_free_block(
+                MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
             printf("{\"mode\":\"wifi_tcp\",\"dataset\":\"%s\","
                    "\"round\":%" PRIu32 ",\"client_id\":0,"
                    "\"tx_replay_counter\":%" PRIu32 ","
+                   "\"local_steps\":%u,\"batch_size\":%u,"
                    "\"train_ms\":%.3f,\"ctrl_ms\":%.3f,\"encode_ms\":%.3f,"
-                   "\"rtt_ms\":%.3f,\"wire_bytes\":%" PRIu32 ","
+                   "\"ack_rtt_ms\":%.3f,\"rtt_ms\":%.3f,"
+                   "\"wire_bytes\":%" PRIu32 ","
                    "\"wire_bits\":%" PRIu32 ",\"frame_bytes\":%u,"
                    "\"arm_id\":%u,\"arm\":\"%s\",\"k\":%d,\"b\":%d,"
                    "\"downlink_format\":\"%s\",\"downlink_bytes\":%" PRIu32 ","
+                   "\"budget_profile\":\"%s\",\"local_budget_bits\":%" PRIu32 ","
                    "\"ack\":\"%s\",\"ack_reason\":%u,\"ef_norm\":%.6f,"
                    "\"free_internal_b\":%u,\"free_internal_min_b\":%u,"
-                   "\"free_psram_b\":%u,\"free_psram_min_b\":%u}\n",
+                   "\"largest_internal_block_b\":%u,"
+                   "\"free_psram_b\":%u,\"free_psram_min_b\":%u,"
+                   "\"stack_high_water_b\":%u,"
+                   "\"idf_version\":\"%s\",\"chip_model\":\"%s\"}\n",
                    info->name, round_id, replay_counter,
-                   train_ms, ctrl_ms, encode_ms, rtt_ms,
+                   (unsigned)HC_BENCH_LOCAL_STEPS,
+                   (unsigned)HC_BENCH_BATCH_SIZE,
+                   train_ms, ctrl_ms, encode_ms, rtt_ms, rtt_ms,
                    (uint32_t)encoded.frame_len, (uint32_t)encoded.wire_bits,
                    (unsigned)tx_len, (unsigned)encoded.arm_id,
                    encoded.arm_name, encoded.k, encoded.bit_width,
-                   downlink_fmt, downlink_bytes, ack_str,
+                   downlink_fmt, downlink_bytes,
+                   hc_bench_profile_name(ctx.active_budget_profile),
+                   ctx.total_bit_budget,
+                   ack_str,
                    (unsigned)ack_reason, ef_norm,
-                   (unsigned)fi, (unsigned)fim, (unsigned)fp, (unsigned)fpm);
+                   (unsigned)fi, (unsigned)fim, (unsigned)largest_internal,
+                   (unsigned)fp, (unsigned)fpm, (unsigned)stack_hwm,
+                   esp_get_idf_version(), hc_bench_chip_model_name());
             fflush(stdout);
         }
         if (rounds_done == 0u) {

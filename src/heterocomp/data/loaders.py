@@ -655,7 +655,8 @@ def audit_edge_iiot_serialization_leak(
         stump_b = DecisionTreeClassifier(max_depth=1, random_state=seed).fit(xb_tr, yb_tr)
         stump_acc_before = float(accuracy_score(yb_va, stump_b.predict(xb_va)))
         nb_b = GaussianNB(var_smoothing=1e-6).fit(xb_tr, yb_tr)
-        nb_acc_before = float(accuracy_score(yb_va, nb_b.predict(xb_va)))
+        with np.errstate(divide="ignore", invalid="ignore"):
+            nb_acc_before = float(accuracy_score(yb_va, nb_b.predict(xb_va)))
 
         xa_tr = x_after_dedup[tr_a_eval, c_idx : c_idx + 1]
         xa_va = x_after_dedup[va_a_eval, c_idx : c_idx + 1]
@@ -663,7 +664,8 @@ def audit_edge_iiot_serialization_leak(
         stump_a = DecisionTreeClassifier(max_depth=1, random_state=seed).fit(xa_tr, ya_tr)
         stump_acc_after = float(accuracy_score(ya_va, stump_a.predict(xa_va)))
         nb_a = GaussianNB(var_smoothing=1e-6).fit(xa_tr, ya_tr)
-        nb_acc_after = float(accuracy_score(ya_va, nb_a.predict(xa_va)))
+        with np.errstate(divide="ignore", invalid="ignore"):
+            nb_acc_after = float(accuracy_score(ya_va, nb_a.predict(xa_va)))
 
         after_vals = x_after_dedup[:, c_idx]
         after_has_zero = bool((after_vals == 0.0).any())
@@ -682,22 +684,24 @@ def audit_edge_iiot_serialization_leak(
             }
         )
 
-    canary_nb_before = float(
-        accuracy_score(
-            y_binary_full[va_b_eval],
-            GaussianNB(var_smoothing=1e-6)
-            .fit(x_before_all[tr_b_eval], y_binary_full[tr_b_eval])
-            .predict(x_before_all[va_b_eval]),
+    with np.errstate(divide="ignore", invalid="ignore"):
+        canary_nb_before = float(
+            accuracy_score(
+                y_binary_full[va_b_eval],
+                GaussianNB(var_smoothing=1e-6)
+                .fit(x_before_all[tr_b_eval], y_binary_full[tr_b_eval])
+                .predict(x_before_all[va_b_eval]),
+            )
         )
-    )
-    canary_nb_after = float(
-        accuracy_score(
-            y_bin_dedup[va_a_eval],
-            GaussianNB(var_smoothing=1e-6)
-            .fit(x_after_dedup[tr_a_eval], y_bin_dedup[tr_a_eval])
-            .predict(x_after_dedup[va_a_eval]),
+    with np.errstate(divide="ignore", invalid="ignore"):
+        canary_nb_after = float(
+            accuracy_score(
+                y_bin_dedup[va_a_eval],
+                GaussianNB(var_smoothing=1e-6)
+                .fit(x_after_dedup[tr_a_eval], y_bin_dedup[tr_a_eval])
+                .predict(x_after_dedup[va_a_eval]),
+            )
         )
-    )
     top5_before = sorted(per_col, key=lambda r: r["stump_acc_before"], reverse=True)[:5]
     top5_after = sorted(per_col, key=lambda r: r["stump_acc_after"], reverse=True)[:5]
     max_single_after = max(
