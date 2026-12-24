@@ -81,11 +81,10 @@ edge\_gaussian\_smooth & 305 & 16 & 0.98621 & 0.98619 & $-0.00002$ \\
 \end{tabular}}
 \end{table}
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering
 \caption{Bidirectional Symmetric INT8 Downlink (9 Pairs, 18 Runs; Simulated Lossless Downlink)}
 \label{tab:s13_int8dl}
-\resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}l l r r r r@{}}
 \toprule
 Dataset & Variant & Test & FP32 U+D KB & INT8 U+D KB & Ratio \\
@@ -100,5 +99,5 @@ wisdm & stc\_best\_val\_int8dl & 0.5216 & 11457.6 & 4891.6 & 2.34$\times$ \\
 \multicolumn{6}{@{}l}{\footnotesize INT8 $-$ FP32 Test: $-0.01$ pp ($p=0.9478$). vs.\ STC-Best-Val: Up 6/9 ($+2.62$ pp, $p=0.0436$); Up+Dn 6/9 ($+0.68$ pp, $p=0.2657$).} \\
 \multicolumn{6}{@{}l}{\footnotesize HeteroComp 9-run range: 2.97$\times$--3.03$\times$ (mean 3.00$\times$); STC-Best-Val 9-run range: 2.34$\times$--2.99$\times$ (mean 2.60$\times$).} \\
 \bottomrule
-\end{tabular}}
-\end{table}
+\end{tabular}
+\end{table*}

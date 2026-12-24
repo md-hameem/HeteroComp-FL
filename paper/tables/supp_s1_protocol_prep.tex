@@ -18,7 +18,7 @@ Radio Profiles & NB-IoT-like 50 / 100 kbps & $T_{\mathrm{access}}=0.05$ s, post-
 CSI & Log-normal error & $\sigma=0.20$, backoff $\beta=0.90$ (theo.\ 50.00\% raw / 29.92\% post-backoff) \\
 Controller & Frozen operating point & $\lambda_{\mathrm{rd}}=32.0$ ($\lambda_{\mathrm{bpp}}=1.0$), $\gamma=0.9$, $\delta_{\min}=0.05$, $S=15$, batch $32$ \\
 Target Rule & $\tau_{d,\alpha}$ & Per-seed: HAR/WISDM $\lfloor 1000(A_{\mathrm{ref},s}{-}0.01)\rfloor/1000$; Edge-IIoT $A_{\mathrm{ref},s}{-}0.02$ (averaged over 5 seeds); 2-round streak; NR if reached $<5$ \\
-Proxy Baselines & AnyCost / FedSparQ & Protocol-aligned proxies sharing the gross budget/codec: AnyCost maps tier capacity to fixed $(k,b)$; FedSparQ uses EMA threshold ($0.9/0.1$) + FP16 sparse coding \\
+Proxy Baselines & AnyCost / FedSparQ & AnyCost uses an offline first-fit rate ladder (dense 2b/1b $\to$ sparse 25\%/10\%/5\%/2\%) against $B_i^{\max}$; FedSparQ uses EMA threshold ($0.9/0.1$, argmax fallback) + FP16 sparse coding (32b explicit index) \\
 Splits & Outer vs.\ Selection Seed & \texttt{outer\_split\_seed} $=13$ (locked across all 5 FL seeds); selection seed $=13$ \\
 Provenance SHA-256 & \texttt{prep\_val} / anchors & \texttt{d0663caeb4aee9a23982cb3d7ec6705d1b1023ed4f60bb03eea9378e827f7f3d} \\
 \bottomrule

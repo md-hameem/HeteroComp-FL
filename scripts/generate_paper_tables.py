@@ -16,11 +16,13 @@ from heterocomp.config import load_config  # noqa: E402
 TAB_DIR = ROOT_DIR / "paper" / "tables"
 
 
-def _fmt_p(p: float) -> str:
+def _fmt_p(p: float | None) -> str:
+    if p is None:
+        return "--"
     if p < 1e-3:
         mant, exp = f"{p:.2e}".split("e")
         return f"${mant}\\times10^{{{int(exp)}}}$"
-    return f"{p:.3f}"
+    return f"{p:.4f}"
 
 
 def generate_tab1_models_protocol() -> None:

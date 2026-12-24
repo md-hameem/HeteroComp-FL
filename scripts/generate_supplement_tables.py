@@ -99,7 +99,7 @@ def build_s1_protocol_prep() -> str:
         r"CSI & Log-normal error & $\sigma=0.20$, backoff $\beta=0.90$ (theo.\ 50.00\% raw / 29.92\% post-backoff) \\",
         r"Controller & Frozen operating point & $\lambda_{\mathrm{rd}}=32.0$ ($\lambda_{\mathrm{bpp}}=1.0$), $\gamma=0.9$, $\delta_{\min}=0.05$, $S=15$, batch $32$ \\",
         r"Target Rule & $\tau_{d,\alpha}$ & Per-seed: HAR/WISDM $\lfloor 1000(A_{\mathrm{ref},s}{-}0.01)\rfloor/1000$; Edge-IIoT $A_{\mathrm{ref},s}{-}0.02$ (averaged over 5 seeds); 2-round streak; NR if reached $<5$ \\",
-        r"Proxy Baselines & AnyCost / FedSparQ & Protocol-aligned proxies sharing the gross budget/codec: AnyCost maps tier capacity to fixed $(k,b)$; FedSparQ uses EMA threshold ($0.9/0.1$) + FP16 sparse coding \\",
+        r"Proxy Baselines & AnyCost / FedSparQ & AnyCost uses an offline first-fit rate ladder (dense 2b/1b $\to$ sparse 25\%/10\%/5\%/2\%) against $B_i^{\max}$; FedSparQ uses EMA threshold ($0.9/0.1$, argmax fallback) + FP16 sparse coding (32b explicit index) \\",
         r"Splits & Outer vs.\ Selection Seed & \texttt{outer\_split\_seed} $=13$ (locked across all 5 FL seeds); selection seed $=13$ \\",
         r"Provenance SHA-256 & \texttt{prep\_val} / anchors & \texttt{" + va["protocol_sha256"] + r"} \\",
         r"\bottomrule",
@@ -445,7 +445,7 @@ def build_s2_cross_regime() -> str:
     lines.extend([
         r"\begin{table*}[t]",
         r"\centering",
-        r"\caption{Complete 24-Row WISDM-W Delivered-Update and Cutoff-Waste Ledger (5-Seed Means)}",
+        r"\caption{Complete 24-Row WISDM-W Delivered-Update and Legacy Deadline-Labeled Waste Proxy Ledger (5-Seed Means; See Table~\ref{tab:s_tier_contingency} for Pre-TX $k{=}0$ Artifact Audit)}",
         r"\label{tab:s8_wisdm_ledger}",
         r"\resizebox{\textwidth}{!}{%",
         r"\begin{tabular}{@{}l l l r r r r r r r@{}}",
@@ -461,6 +461,30 @@ def build_s2_cross_regime() -> str:
             f"{r['total_plus_waste_kb']:.1f} \\\\"
         )
     lines.extend([
+        r"\bottomrule",
+        r"\end{tabular}}",
+        r"\end{table*}",
+        "",
+        r"\begin{table*}[t]",
+        r"\centering",
+        r"\caption{Deterministic CPU Channel Replay (5 Seeds $\times$ 4,000 = 20,000 Client-Rounds): Per-Tier Contingency, Pre-TX $k{=}0$ \texttt{DEADLINE\_EXCEEDED} Label Audit, and Stop-at-First-Cap Failed Bytes}",
+        r"\label{tab:s_tier_contingency}",
+        r"\resizebox{\textwidth}{!}{%",
+        r"\begin{tabular}{@{}l l l r r r r r r r r@{}}",
+        r"\toprule",
+        r"Dataset & Radio & Tier & $n$ & Deliv. & Pre-TX $k{=}0$ & DL-Only & $E$-Only & Simul. & Proxy (KB/seed) & First-Cap $E$ (KB/seed) \\",
+        r"\midrule",
+        r"WISDM-W & 50 kbps & Tier 1 & 11,916 & 11,230 & 263 & 0 & 423 & 0 & 0.00 (11.3*) & 10.64 \\",
+        r"WISDM-W & 50 kbps & Tier 2 & 6,094 & 6,038 & 0 & 56 & 0 & 0 & 2.67 & 0.00 \\",
+        r"WISDM-W & 50 kbps & Tier 3 & 1,990 & 1,976 & 0 & 14 & 0 & 0 & 0.67 & 0.00 \\",
+        r"WISDM-W & 100 kbps & Tier 1 & 11,916 & 11,564 & 132 & 0 & 220 & 0 & 0.00 (5.3*) & 5.63 \\",
+        r"WISDM-W & 100 kbps & Tier 2 & 6,094 & 6,070 & 0 & 24 & 0 & 0 & 1.14 & 0.00 \\",
+        r"WISDM-W & 100 kbps & Tier 3 & 1,990 & 1,983 & 0 & 7 & 0 & 0 & 0.33 & 0.00 \\",
+        r"\midrule",
+        r"UCI-HAR & 50 kbps & Tier 1--3 & 20,000 & 19,678 & 0 & 322 & 0 & 0 & 15.84 & 0.00 \\",
+        r"UCI-HAR & 100 kbps & Tier 1--3 & 20,000 & 19,856 & 0 & 144 & 0 & 0 & 7.04 & 0.00 \\",
+        r"\midrule",
+        r"\multicolumn{11}{@{}l}{\footnotesize *In \texttt{unified.py:609--663}, \texttt{STC-2\%}/\texttt{STC-2\%-Scr} emit \texttt{DEADLINE\_EXCEEDED} on pre-TX $k{=}0$ skips (\texttt{tx\_started=False}); \texttt{runner.py:1056--1059} billed full-window proxy airtime ($\sim$11.3/5.3 KB) for those 0-B skips. True in-flight DL-Only cutoffs on WISDM-W are 0.35\%/0.15\% (3.33/1.48 KB), matching HeteroComp (0.39\%/0.17\%, 3.9/1.7 KB). UCI-HAR uncapped 3,111-bit Tier-1 outage: 6.13\% (50k) / 3.18\% (100k); $P(R{<}1595\text{ bps})=$ 4.62\%/2.41\%; budget-capped STC-2\% observed Lost: 1.80\%/0.89\%.} \\",
         r"\bottomrule",
         r"\end{tabular}}",
         r"\end{table*}",
@@ -629,11 +653,10 @@ def build_s3_ablations() -> str:
     mu = id8["matched_uplink_vs_stc_best_val_stats"]
     mud = id8["matched_up_plus_down_vs_stc_best_val_stats"]
     lines.extend([
-        r"\begin{table}[t]",
+        r"\begin{table*}[t]",
         r"\centering",
         r"\caption{Bidirectional Symmetric INT8 Downlink (9 Pairs, 18 Runs; Simulated Lossless Downlink)}",
         r"\label{tab:s13_int8dl}",
-        r"\resizebox{\columnwidth}{!}{%",
         r"\begin{tabular}{@{}l l r r r r@{}}",
         r"\toprule",
         r"Dataset & Variant & Test & FP32 U+D KB & INT8 U+D KB & Ratio \\",
@@ -653,8 +676,8 @@ def build_s3_ablations() -> str:
         f"\\multicolumn{{6}}{{@{{}}l}}{{\\footnotesize INT8 $-$ FP32 Test: ${t['mean']*100:+.2f}$ pp ($p={_fmt_p(t['p_value'])}$). vs.\\ STC-Best-Val: Up {id8['matched_uplink_vs_stc_best_val_wins']}/9 (${mu['mean']*100:+.2f}$ pp, $p={_fmt_p(mu['p_value'])}$); Up+Dn {id8['matched_up_plus_down_vs_stc_best_val_wins']}/9 (${mud['mean']*100:+.2f}$ pp, $p={_fmt_p(mud['p_value'])}$).}} \\\\",
         r"\multicolumn{6}{@{}l}{\footnotesize HeteroComp 9-run range: 2.97$\times$--3.03$\times$ (mean 3.00$\times$); STC-Best-Val 9-run range: 2.34$\times$--2.99$\times$ (mean 2.60$\times$).} \\",
         r"\bottomrule",
-        r"\end{tabular}}",
-        r"\end{table}",
+        r"\end{tabular}",
+        r"\end{table*}",
     ])
     return "\n".join(lines)
 
