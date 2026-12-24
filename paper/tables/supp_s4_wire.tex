@@ -1,0 +1,89 @@
+\begin{table}[t]
+\centering
+\caption{Exact \texttt{HCP3} TCP Envelope (28~B) and Sparse Codec Frame Byte Layout}
+\label{tab:s14_hcp3}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}l r l@{}}
+\toprule
+Layer / Field & Size (B) & Purpose \\
+\midrule
+TCP Prefix & 4 & Big-endian frame length (bytes) \\
+\texttt{HCP3} Magic \& Version & 5 & \texttt{0x48435033} (4 B) + version (1 B) \\
+Round / Client / Replay IDs & 11 & Replay-idempotent server admission \\
+Payload Len + CRC-32 & 8 & Integrity verification (4 B len + 4 B CRC) \\
+\midrule
+Codec Header & 48 & Fixed 384-bit metadata (arm, $d$, $k$, flags) \\
+Scales ($s_a$, optional $s_b$) & 4 / 8 & FP32 scale (+ centroid for Dual-Init 2b) \\
+Index Stream & $\lceil\min(\text{GR}, d)/8\rceil$ & Lossless Golomb-Rice or raw bitmask \\
+Value Stream + Pad & $\lceil kb/8\rceil$ & Packed $b$-bit codes; zero-padded to byte \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table*}[t]
+\centering
+\caption{Frozen Golden Wire Vectors (15/15 Bit-Exact C11 Host Parity)}
+\label{tab:s15_goldens}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l l r r r l r r r c@{}}
+\toprule
+Vector ID & Arm & $b$ & $d$ & $k$ & Index Mode & Wire Bits & Frame B & TCP B & OK \\
+\midrule
+v01\_uci\_smooth\_rd & sp\_1b & 1 & 19,238 & 385 & 1 & 3,543 & 443 & 471 & Pass \\
+v02\_uci\_flat\_sign & dense\_1b & 1 & 19,238 & 19,238 & 0 & 19,654 & 2,457 & 2,485 & Pass \\
+v03\_edge\_single\_spike\_2b & dense\_2b & 2 & 15,247 & 15,247 & 0 & 30,942 & 3,868 & 3,896 & Pass \\
+v04\_edge\_heavy\_4b & sp\_1b & 1 & 15,247 & 762 & 1 & 5,779 & 723 & 751 & Pass \\
+v05\_wisdm\_deep\_fade\_no\_update & no\_update & 0 & 11,218 & 0 & 0 & 385 & 49 & 77 & Pass \\
+v06\_wisdm\_zero\_residual & no\_update & 0 & 11,218 & 0 & 0 & 385 & 49 & 77 & Pass \\
+v07\_wisdm\_subnormal\_zero\_norm & no\_update & 0 & 11,218 & 0 & 0 & 385 & 49 & 77 & Pass \\
+v08\_wisdm\_tiny\_values & dense\_2b & 2 & 11,218 & 11,218 & 0 & 22,884 & 2,861 & 2,889 & Pass \\
+v09\_uci\_exact\_magnitude\_ties & sp\_1b & 1 & 19,238 & 1,896 & 1 & 8,000 & 1,000 & 1,028 & Pass \\
+v10\_uci\_budget\_capped\_k & sp\_2b & 2 & 19,238 & 392 & 1 & 3,997 & 500 & 528 & Pass \\
+v11\_edge\_sparse\_spikes\_1b & sp\_4b & 4 & 15,247 & 59 & 1 & 1,240 & 155 & 183 & Pass \\
+v12\_edge\_smooth\_dense\_2b & dense\_2b & 2 & 15,247 & 15,247 & 0 & 30,942 & 3,868 & 3,896 & Pass \\
+v13\_wisdm\_energy\_infeasible & no\_update & 0 & 11,218 & 0 & 0 & 385 & 49 & 77 & Pass \\
+v14\_wisdm\_bitmask\_crossover & sp\_1b & 1 & 11,218 & 3,800 & 2 & 15,434 & 1,930 & 1,958 & Pass \\
+v15\_edge\_guard\_alpha & sp\_1b & 1 & 15,247 & 200 & 1 & 2,246 & 281 & 309 & Pass \\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{Representative Sparse Support Index-Coding Savings (Golomb-Rice vs.\ Raw Bitmask and Explicit \texttt{uint16})}
+\label{tab:s16_supports}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}r r l r r r l r r@{}}
+\toprule
+$d$ & $k$ & Pattern & GR Bits & Bitmask Bits & \texttt{uint16} Bits & Mode & vs.\ Mask (\%) & vs.\ \texttt{uint16} (\%) \\
+\midrule
+11,218 & 224 & even\_spread & 1,567 & 11,218 & 3,584 & golomb\_rice & 86.0 & 56.3 \\
+11,218 & 224 & random\_uniform & 1,584 & 11,218 & 3,584 & golomb\_rice & 85.9 & 55.8 \\
+11,218 & 224 & clustered\_blocks & 1,680 & 11,218 & 3,584 & golomb\_rice & 85.0 & 53.1 \\
+11,218 & 561 & even\_spread & 3,364 & 11,218 & 8,976 & golomb\_rice & 70.0 & 62.5 \\
+11,218 & 561 & random\_uniform & 3,350 & 11,218 & 8,976 & golomb\_rice & 70.1 & 62.7 \\
+11,218 & 561 & clustered\_blocks & 3,569 & 11,218 & 8,976 & golomb\_rice & 68.2 & 60.2 \\
+11,218 & 1,122 & even\_spread & 5,608 & 11,218 & 17,952 & golomb\_rice & 50.0 & 68.8 \\
+11,218 & 1,122 & random\_uniform & 5,494 & 11,218 & 17,952 & golomb\_rice & 51.0 & 69.4 \\
+11,218 & 1,122 & clustered\_blocks & 5,883 & 11,218 & 17,952 & golomb\_rice & 47.6 & 67.2 \\
+15,247 & 305 & even\_spread & 2,134 & 15,247 & 4,880 & golomb\_rice & 86.0 & 56.3 \\
+15,247 & 305 & random\_uniform & 2,167 & 15,247 & 4,880 & golomb\_rice & 85.8 & 55.6 \\
+15,247 & 305 & clustered\_blocks & 2,292 & 15,247 & 4,880 & golomb\_rice & 85.0 & 53.0 \\
+15,247 & 762 & even\_spread & 4,570 & 15,247 & 12,192 & golomb\_rice & 70.0 & 62.5 \\
+15,247 & 762 & random\_uniform & 4,544 & 15,247 & 12,192 & golomb\_rice & 70.2 & 62.7 \\
+15,247 & 762 & clustered\_blocks & 4,855 & 15,247 & 12,192 & golomb\_rice & 68.2 & 60.2 \\
+15,247 & 1,525 & even\_spread & 7,623 & 15,247 & 24,400 & golomb\_rice & 50.0 & 68.8 \\
+15,247 & 1,525 & random\_uniform & 7,450 & 15,247 & 24,400 & golomb\_rice & 51.1 & 69.5 \\
+15,247 & 1,525 & clustered\_blocks & 7,998 & 15,247 & 24,400 & golomb\_rice & 47.5 & 67.2 \\
+19,238 & 385 & even\_spread & 2,694 & 19,238 & 6,160 & golomb\_rice & 86.0 & 56.3 \\
+19,238 & 385 & random\_uniform & 2,732 & 19,238 & 6,160 & golomb\_rice & 85.8 & 55.6 \\
+19,238 & 385 & clustered\_blocks & 2,897 & 19,238 & 6,160 & golomb\_rice & 84.9 & 53.0 \\
+19,238 & 962 & even\_spread & 5,770 & 19,238 & 15,392 & golomb\_rice & 70.0 & 62.5 \\
+19,238 & 962 & random\_uniform & 5,731 & 19,238 & 15,392 & golomb\_rice & 70.2 & 62.8 \\
+19,238 & 962 & clustered\_blocks & 6,125 & 19,238 & 15,392 & golomb\_rice & 68.2 & 60.2 \\
+19,238 & 1,924 & even\_spread & 9,618 & 19,238 & 30,784 & golomb\_rice & 50.0 & 68.8 \\
+19,238 & 1,924 & random\_uniform & 9,449 & 19,238 & 30,784 & golomb\_rice & 50.9 & 69.3 \\
+19,238 & 1,924 & clustered\_blocks & 10,095 & 19,238 & 30,784 & golomb\_rice & 47.5 & 67.2 \\
+\bottomrule
+\end{tabular}}
+\end{table*}

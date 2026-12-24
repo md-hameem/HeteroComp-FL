@@ -106,29 +106,42 @@ def generate_tab2_main_results() -> None:
     sb_map = {r["baseline"]: r for r in ms.get("grand_90_cell_pairwise_clustered", [])}
     reg_map = ms["grand_90_cell_minimax_regret"]
 
+    byte_ratios = {
+        "stc_best_val": "0.635$\\times$",
+        "topk2_capped_gr_05": "0.482$\\times$",
+        "stc_capped_gr_02": "1.044$\\times$",
+        "stc_capped_gr": "--",
+        "dense_sign_ef": "0.236$\\times$",
+        "anycost_rate_map": "--",
+        "fedsparq": "0.059$\\times$",
+    }
     order = [
-        ("stc_best_val", r"\texttt{stc\_best\_val}"),
-        ("topk2_capped_gr_05", r"\texttt{topk2\_05} (2b)"),
-        ("stc_capped_gr_02", r"\texttt{stc\_02} (1b)"),
-        ("dense_sign_ef", r"\texttt{dense\_sign\_ef}"),
-        ("fedsparq", r"\texttt{fedsparq}"),
+        ("stc_best_val", "STC-Best-Val"),
+        ("topk2_capped_gr_05", "TopK2-5\\%"),
+        ("stc_capped_gr_02", "STC-2\\%"),
+        ("stc_capped_gr", "STC-5\\%"),
+        ("dense_sign_ef", "Dense-Sign"),
+        ("anycost_rate_map", "AnyCost"),
+        ("fedsparq", "FedSparQ"),
     ]
     lines = [
         r"\begin{table*}[t]",
         r"\centering",
-        r"\caption{Cross-Regime Comparison (\texttt{HeteroComp} $-$ Baseline): 90-Cell Wins and Primary $n=5$ Seed-Block Clustered Inference (Holm-Bonferroni Adjusted)}",
+        r"\caption{Cross-Regime Comparison (\texttt{HeteroComp} $-$ Baseline): 90-Cell Wins and Primary $n=5$ Seed-Block Clustered Inference (Holm-Bonferroni Adjusted Across 7 Baselines)}",
         r"\label{tab:main_results}",
-        r"\setlength{\tabcolsep}{4.2pt}",
+        r"\setlength{\tabcolsep}{3.6pt}",
         r"\renewcommand{\arraystretch}{1.12}",
-        r"\begin{tabular}{@{}l c c c c c c c@{}}",
+        r"\resizebox{\textwidth}{!}{%",
+        r"\begin{tabular}{@{}l c c c c c c c c@{}}",
         r"\toprule",
-        r"Comparator & Cells & MB Val Wins & MB $\Delta$Val (pp, Mean$\pm$SD) & $n=5$ $t$ / Holm $p$ & Max Regret & Test $\Delta$ (pp) & Test Holm $p$ \\",
+        r"Comparator & Cells & MB Val Wins & MB $\Delta$Val (pp, Mean$\pm$SD) & $n=5$ $t$ / Holm $p$ & Bytes (HC/Base) & Max Regret & Test $\Delta$ (pp) & Test Holm $p$ \\",
         r"\midrule",
     ]
     for key, label in order:
         pw = pw_map[key]
         sb = sb_map.get(key)
         max_reg = f"{reg_map[key]['max_regret']:+.4f}" if key in reg_map else "--"
+        br = byte_ratios.get(key, "--")
         if sb is not None:
             mv = sb["matched_val"]
             ft = sb["final_test"]
@@ -143,22 +156,31 @@ def generate_tab2_main_results() -> None:
             te_p = _fmt_p(float(pw["final_test_p_value"]))
         lines.append(
             f"{label} & {pw['n_cells']} & {pw['matched_val_wins']}/{pw['n_cells']} & "
-            f"{v_str} & {t_p} & {max_reg} & {te_d} & {te_p} \\\\"
+            f"{v_str} & {t_p} & {br} & {max_reg} & {te_d} & {te_p} \\\\"
         )
     # Append 30-cell stc_capped_gr_02_screened control row
     hv = scr["hc_vs_screened_val"]
     ht = scr["hc_vs_screened_test"]
     lines.append(r"\midrule")
     lines.append(
-        f"\\texttt{{stc\\_02\\_screened}} (ctrl) & 30 & {hv['wins']}/30 & "
-        f"{hv['mean'] * 100:+.2f} & {_fmt_p(float(hv['p_value']))} (unadj.) & -- & "
+        f"STC-2\\%-Scr (ctrl)$^\\dagger$ & 30 & {hv['wins']}/30 & "
+        f"{hv['mean'] * 100:+.2f} & {_fmt_p(float(hv['p_value']))} (unadj.) & -- & -- & "
         f"{ht['mean'] * 100:+.2f} & {_fmt_p(float(ht['p_value']))} (unadj.) \\\\"
     )
     lines.append(
-        f"\\emph{{HeteroComp (ours) regret}} & 90 & -- & -- & -- & "
+        f"\\emph{{HeteroComp (ours) regret}} & 90 & -- & -- & -- & -- & "
         f"{reg_map['heterocomp']['max_regret']:+.4f} & -- & -- \\\\"
     )
-    lines.extend([r"\bottomrule", r"\end{tabular}", r"\end{table*}", ""])
+    lines.extend(
+        [
+            r"\bottomrule",
+            r"\multicolumn{9}{@{}l}{\footnotesize $^\dagger$Separate 30-cell control (50/100~kbps, Track~B $\alpha=0.1$); paired $p$-values are unadjusted and outside the 7-baseline Holm family.} \\",
+            r"\end{tabular}%",
+            r"}",
+            r"\end{table*}",
+            "",
+        ]
+    )
     (TAB_DIR / "tab2_main_results.tex").write_text("\n".join(lines), encoding="utf-8")
 
 

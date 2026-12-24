@@ -1,0 +1,67 @@
+\begin{table*}[t]
+\centering
+\caption{Simulation Fleet Tiers, Radio Profiles, Frozen Controller Hyperparameters, and Run Provenance}
+\label{tab:s1_protocol}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l l l@{}}
+\toprule
+Category & Parameter / Profile & Exact Specification \\
+\midrule
+Fleet Mix (60/30/10\%) & Tier 1 (ESP32-S3 class) & 50 MFLOP/s effective, 0.5 W active, $E_{\max}=3.0$ J \\
+ & Tier 2 (Pi Zero 2 W class) & 1.5 GFLOP/s effective, 1.2 W active, $E_{\max}=8.0$ J \\
+ & Tier 3 (Gateway class) & 10.0 GFLOP/s effective, 8.0 W active, $E_{\max}=25.0$ J \\
+Participation $(N,K)$ & Track A (natural) & UCI-HAR $(21,7)$, WISDM-W $(35,12)$, Edge-IIoTset $(10,5)$ \\
+ & Track B ($\alpha\in\{0.1,0.5\}$, rc\_non\_iid) & $N=100$, $K=20$ per round; 200 rounds, seeds $\{13,29,47,71,101\}$ \\
+Radio Profiles & \texttt{50kbps\_extreme} / \texttt{100kbps\_tight} & NB-IoT, $T_{\mathrm{access}}=0.05$ s, $T_{\max}=\{1.5,2.0,2.0\}$ s (Tiers 1--3) \\
+ & \texttt{250kbps\_loose} & LTE-M, $T_{\mathrm{access}}=0.02$ s, $T_{\max}=\{2.0,2.5,2.5\}$ s (Tiers 1--3) \\
+CSI & Log-normal error & $\sigma=0.20$, backoff $\beta=0.90$ (theo.\ 50.00\% raw / 29.92\% post-backoff) \\
+Controller & Frozen operating point & $\lambda_{\mathrm{rd}}=32.0$ ($\lambda_{\mathrm{bpp}}=1.0$), $\gamma=0.9$, $\delta_{\min}=0.05$, $S=15$, batch $32$ \\
+Provenance & \texttt{prep\_val} / anchors SHA-256 & \texttt{d0663caeb4aee9a23982cb3d7ec6705d...} (132 prep + 633 test + 39 ctrl = 804 runs) \\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{Dataset Specifications, Edge-IIoTset Serialization-Leakage Audit, and Centralized Non-FL Validation Ceilings}
+\label{tab:s2_datasets}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l l r l r r r@{}}
+\toprule
+Dataset & Model & Params ($d$) & Optimizer / Split & Best Val & Final Val & Key Audit Metric \\
+\midrule
+uci\_har & UCIHarMLP & 19,238 & sgd(lr=0.02) & 0.9630 & 0.9538 & 21/4/5 disjoint subjects; 561 features \\
+uci\_har & UCIHarMLP & 19,238 & adam(lr=0.001) & 0.9676 & 0.9507 & -- \\
+wisdm & DSCNN1D & 11,218 & sgd(lr=0.02) & 0.6179 & 0.6141 & 35/8/8 disjoint subjects; 20 Hz, 8 ch \\
+wisdm & DSCNN1D & 11,218 & adam(lr=0.001) & 0.6156 & 0.6120 & -- \\
+edge\_iiot & EdgeIIoTMLP & 15,247 & sgd(lr=0.05) & 0.4812 & 0.4352 & Dedup $-$333,473 rows; canary 0.6020$\to$0.2736 \\
+edge\_iiot & EdgeIIoTMLP & 15,247 & adam(lr=0.001) & 0.5507 & 0.5251 & Mixed abs.\ cols 7$\to$0; cross-dup=0 \\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{Complete Validation-Only Preparation Summary (\texttt{prep\_val}, 132 Runs): Frozen \texttt{fedavg\_ref} Targets and Selected STC-Best-Val Arms}
+\label{tab:s3_prep_val}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l r r | l l r r r@{}}
+\toprule
+\multicolumn{3}{c|}{\texttt{fedavg\_ref} Anchors (60 runs, 5 seeds)} & \multicolumn{5}{c}{STC-Best-Val Validation Selection (72 grid runs, seed 13)} \\
+Stratum & Mean $A_{\mathrm{ref}}$ & Frozen $\tau_{d,\alpha}$ & Dataset $|$ Track & Arm & $(k/d, b)$ & Final Val & Sim KB \\
+\midrule
+rc\_non\_iid|alpha=0.1|edge\_iiot & 0.3664 & 0.3464 & edge\_iiot|track\_a & r02\_b4 & (2\%, 4b) & 0.4201 & 452.9 \\
+rc\_non\_iid|alpha=0.1|uci\_har & 0.9402 & 0.9298 & edge\_iiot|track\_b & r05\_b2 & (5\%, 2b) & 0.3816 & 3084.6 \\
+rc\_non\_iid|alpha=0.1|wisdm & 0.5037 & 0.4932 & uci\_har|track\_a & r02\_b2 & (2\%, 2b) & 0.9601 & 665.6 \\
+track\_a|alpha=natural|edge\_iiot & 0.4276 & 0.4076 & uci\_har|track\_b & r02\_b2 & (2\%, 2b) & 0.9375 & 1913.5 \\
+track\_a|alpha=natural|uci\_har & 0.9565 & 0.9462 & wisdm|track\_a & r05\_b1 & (5\%, 1b) & 0.5653 & 1194.8 \\
+track\_a|alpha=natural|wisdm & 0.5860 & 0.5754 & wisdm|track\_b & r05\_b4 & (5\%, 4b) & 0.4577 & 2683.9 \\
+track\_b|alpha=0.1|edge\_iiot & 0.3655 & 0.3455 & & & & & \\
+track\_b|alpha=0.1|uci\_har & 0.9395 & 0.9288 & & & & & \\
+track\_b|alpha=0.1|wisdm & 0.4822 & 0.4716 & & & & & \\
+track\_b|alpha=0.5|edge\_iiot & 0.3902 & 0.3701 & & & & & \\
+track\_b|alpha=0.5|uci\_har & 0.9575 & 0.9468 & & & & & \\
+track\_b|alpha=0.5|wisdm & 0.5769 & 0.5664 & & & & & \\
+\bottomrule
+\end{tabular}}
+\end{table*}

@@ -1,7 +1,7 @@
 # Contributing to HeteroComp-FL (4-Author Team Rules)
 
 Maintainers (Exact Paper Order, All 4 ORCIDs Verified `[DONE]`):
-1. **Mohammad Hamim** ([`0009-0000-9034-9027`](https://orcid.org/0009-0000-9034-9027), `3820261041@bit.edu.cn`, `@md-hameem`) — *School of Computer Science and Technology, Beijing Institute of Technology, Beijing, China*
+1. **Mohammad Hamim** ([`0000-0002-2503-4202`](https://orcid.org/0000-0002-2503-4202), `3820261041@bit.edu.cn`, `@md-hameem`) — *School of Computer Science and Technology, Beijing Institute of Technology, Beijing, China*
 2. **Nurul Hakim Asif** ([`0009-0000-8415-0716`](https://orcid.org/0009-0000-8415-0716), `3820261038@bit.edu.cn`, `@Aatist`) — *School of Computer Science and Technology, Beijing Institute of Technology, Beijing, China*
 3. **Bishal Poudel** ([`0009-0008-5169-9604`](https://orcid.org/0009-0008-5169-9604), `bishalpoudel607@gmail.com`, `@theanxiuser`) — *School of Cyberspace Science and Technology, Beijing Institute of Technology, Beijing, China*
 4. **Vaskar Biswas** ([`0009-0007-7881-5663`](https://orcid.org/0009-0007-7881-5663), `vaskarstudy@gmail.com`, `@Vaskar71`) — *School of Computer Science and Technology, Beijing Institute of Technology, Beijing, China*

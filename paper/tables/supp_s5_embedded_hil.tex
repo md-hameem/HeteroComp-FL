@@ -1,0 +1,71 @@
+\begin{table}[t]
+\centering
+\caption{Portable Zero-\texttt{malloc} C11 Core Verification and Static Arena Footprint (Host GCC 13.2.0)}
+\label{tab:s17_c11}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}l r l@{}}
+\toprule
+Check / Arena & Value & Status / Note \\
+\midrule
+Golden codec/wire parity & 15/15 & Bit-exact vs.\ Python \\
+Malformed frame rejection & 4/4 & Trunc., pad, bad CRC-32 \\
+MLP 1-step SGD max $|\Delta w|$ & $7.45\times10^{-9}$ & \texttt{UCIHarMLP}, \texttt{EdgeIIoTMLP} \\
+Internal SRAM arena & 131.5 / 180 KiB & 73.1\% of static budget \\
+PSRAM arena & 3.66 MiB & Static, zero \texttt{malloc} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table*}[t]
+\centering
+\caption{Complete 20-Round Host-Loopback HIL Event Ledger (\texttt{client\_kind=host\_loopback\_c11\_core}, \texttt{physical\_hardware\_verified=false})}
+\label{tab:s18_hil}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}r l r r l l@{}}
+\toprule
+Round & Physical Client Outcome & Frame B & Replay / Injected Event & EF Update & Server Action \\
+\midrule
+1 & ok & 604 & normal & update $r - \hat{g}$ & commit \\
+2 & ok & 2737 & normal & update $r - \hat{g}$ & commit \\
+3 & ok & 0 & bad-CRC frame & decay $\gamma e$ & reject / idempotent \\
+4 & ok & 601 & normal & update $r - \hat{g}$ & commit \\
+5 & ok & 601 & injected NACK & decay $\gamma e$ & reject / idempotent \\
+6 & ok & 3245 & normal & update $r - \hat{g}$ & commit \\
+7 & ok & 511 & normal & update $r - \hat{g}$ & commit \\
+8 & ok & 602 & normal & update $r - \hat{g}$ & commit \\
+9 & ok & 604 & replay duplicate & idempotent (no dup) & reject / idempotent \\
+10 & ok & 512 & normal & update $r - \hat{g}$ & commit \\
+11 & ok & 598 & normal & update $r - \hat{g}$ & commit \\
+12 & ok & 3242 & injected NACK & decay $\gamma e$ & reject / idempotent \\
+13 & ok & 3239 & normal & update $r - \hat{g}$ & commit \\
+14 & ok & 603 & normal & update $r - \hat{g}$ & commit \\
+15 & ok & 511 & normal & update $r - \hat{g}$ & commit \\
+16 & ok & 600 & normal & update $r - \hat{g}$ & commit \\
+17 & ok & 3244 & normal & update $r - \hat{g}$ & commit \\
+18 & ok & 602 & normal & update $r - \hat{g}$ & commit \\
+19 & ok & 604 & normal & update $r - \hat{g}$ & commit \\
+20 & ok & 512 & normal & update $r - \hat{g}$ & commit \\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\begin{table}[t]
+\centering
+\caption{Pending Physical \texttt{ESP32-S3-DevKitC-1 N8R8} Silicon Benchmark Slots}
+\label{tab:s19_pending}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}l l r@{}}
+\toprule
+Metric / Artifact & Source Command & Value \\
+\midrule
+Static DRAM / IRAM (\texttt{.bss}+\texttt{.data}) & \texttt{idf.py size-components} & \PENDING \\
+Firmware Flash Binary Size & \texttt{idf.py size} & \PENDING \\
+Wi-Fi-Active Min Free Heap & \texttt{esp\_get\_minimum\_free\_heap\_size()} & \PENDING \\
+\texttt{UCIHarMLP} 15-step train (ms) & Serial HIL log (Core~1) & \PENDING \\
+\texttt{EdgeIIoTMLP} 15-step train (ms) & Serial HIL log (Core~1) & \PENDING \\
+Controller + GR encode (ms) & Serial HIL log (Core~1) & \PENDING \\
+End-to-end HCP3 round + ACK RTT (ms) & TCP HIL transcript & \PENDING \\
+20-round physical HIL log & Hardware transcript & \PENDING \\
+\bottomrule
+\end{tabular}}
+\end{table}

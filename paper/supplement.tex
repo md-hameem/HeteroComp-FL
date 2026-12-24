@@ -8,6 +8,7 @@
 \usepackage{cite}
 \usepackage{orcidlink}
 \usepackage{url}
+\usepackage{placeins}
 
 \newcommand{\PENDING}{\textcolor{gray}{\textit{[pending]}}}
 
@@ -16,90 +17,78 @@
 \title{Supplementary Material for HeteroComp-FL: Deadline-Constrained Mixed-Precision Golomb-Coded Compression for Non-IID Federated IoT}
 
 \author{
-  Mohammad~Hamim\,\orcidlink{0009-0000-9034-9027},
+  Mohammad~Hamim\,\orcidlink{0000-0002-2503-4202},
   Nurul~Hakim~Asif\,\orcidlink{0009-0000-8415-0716},
   Bishal~Poudel\,\orcidlink{0009-0008-5169-9604},
   and~Vaskar~Biswas\,\orcidlink{0009-0007-7881-5663}%
-  \thanks{M.~Hamim (ORCID: 0009-0000-9034-9027, e-mail: 3820261041@bit.edu.cn), N.~H.~Asif (ORCID: 0009-0000-8415-0716, e-mail: 3820261038@bit.edu.cn), and V.~Biswas (ORCID: 0009-0007-7881-5663, e-mail: vaskarstudy@gmail.com) are with the School of Computer Science and Technology, Beijing Institute of Technology, Beijing, China.}%
+  \thanks{M.~Hamim (ORCID: 0000-0002-2503-4202, e-mail: 3820261041@bit.edu.cn), N.~H.~Asif (ORCID: 0009-0000-8415-0716, e-mail: 3820261038@bit.edu.cn), and V.~Biswas (ORCID: 0009-0007-7881-5663, e-mail: vaskarstudy@gmail.com) are with the School of Computer Science and Technology, Beijing Institute of Technology, Beijing, China.}%
   \thanks{B.~Poudel (ORCID: 0009-0008-5169-9604, e-mail: bishalpoudel607@gmail.com) is with the School of Cyberspace Science and Technology, Beijing Institute of Technology, Beijing, China.}%
 }
 
-\markboth{IEEE Internet of Things Journal (Supplementary Material)}%
+\markboth{SUBMITTED TO IEEE INTERNET OF THINGS JOURNAL (SUPPLEMENTARY MATERIAL)}%
 {Hamim \MakeLowercase{\textit{et al.}}: HeteroComp-FL Supplementary Material}
 
 \maketitle
 
 \renewcommand{\thesection}{S-\Roman{section}}
+\renewcommand{\thetable}{S-\Roman{table}}
+\renewcommand{\thefigure}{S-\arabic{figure}}
 \renewcommand{\theequation}{S\arabic{equation}}
 
-This companion document provides complete numerical tables, sensitivity checks, extended analysis, wire-format specifications, and pending hardware-measurement placeholders supporting the main manuscript (\textit{HeteroComp-FL}, 804 total Protocol~v7 runs). All tables in Sections~S-I through~S-IV are generated programmatically from committed JSON artifacts under \texttt{experiments/}.
+This companion document provides complete numerical tables, sensitivity checks, extended analysis, wire-format specifications, host-loopback HIL records, and pending hardware-measurement placeholders supporting the main manuscript (\textit{HeteroComp-FL}, 804 total evaluation runs: 132 validation-only preparation runs, 633 test runs, and 39 audit controls). All tables are generated programmatically from committed artifacts under \texttt{experiments/}.
 
-\section{Extended Protocol~v7 Results and Sensitivity Analyses}
-\label{sec:supp_s1}
+\section{Experimental Protocol, Fleet/Radio Specs, and Leakage Controls}
+\label{sec:s1}
 
-Table~\ref{tab:supp_clustered} reports the complete primary $n=5$ independent seed-block clustered inference ($\mathrm{df}=4$ paired $t$-test with Holm-Bonferroni correction across the 7 baselines in each metric family). Table~\ref{tab:supp_sensitivity} lists both leave-one-seed-out (LOSO, $n_{\text{blk}}=4$) and leave-one-dataset-out (LODO, $n_{\text{blk}}=5$) matched-byte sensitivity analyses against \texttt{stc\_best\_val} and hindsight \texttt{stc\_capped\_gr\_02}. Tables~\ref{tab:supp_cent} and~\ref{tab:supp_escalation} record the centralized non-FL validation ceilings (\texttt{outer\_split\_seed=13}) and monotonic online precision escalation across all six evaluation regimes. Tables~\ref{tab:supp_per_stratum_a} and~\ref{tab:supp_per_stratum_b} summarize key methods across every individual stratum comprising the 90-cell cross-regime benchmark (\texttt{main}, \texttt{radios}, \texttt{alpha05}, and \texttt{rc\_non\_iid}).
+Tables~\ref{tab:s1_protocol}--\ref{tab:s3_prep_val} document the complete simulation fleet tiers, radio profiles, frozen controller parameters, Edge-IIoTset serialization-leakage audit, centralized non-FL validation ceilings, and the 132 validation-only preparation runs (60 \texttt{fedavg\_ref} anchors + 72 static grid runs selecting STC-Best-Val).
 
-\input{tables/supp_s1_clustered_sensitivity}
-\input{tables/supp_s1_per_stratum}
+\input{tables/supp_s1_protocol_prep}
+\FloatBarrier
+
+\section{Complete Cross-Regime Results and Screened Static Control}
+\label{sec:s2}
+
+Tables~\ref{tab:s4_clustered}--\ref{tab:s9_escalation} report the complete 570-run cross-regime evaluation across all 7 Holm-tested baselines (primary $n=5$ seed-block clustered inference, LOSO/LODO sensitivity, and every individual stratum), the 30-run screened static control (\texttt{stc\_capped\_gr\_02\_screened}), the 24-row WISDM-W delivered-update and cutoff-waste ledger, and the online precision mix across all six regimes. Across the 90 HeteroComp test runs, empirical CSI overestimation rates ($50.05\%$ raw, $29.95\%$ post-backoff) closely match the analytical log-normal calibration ($50.00\%$ raw, $29.92\%$ post-backoff at $\sigma=0.20, \beta=0.90$). On the sole convolutional architecture (\texttt{DSCNN1D+GN+Stats} on WISDM-W), zero conv-layer starvation occurred in the Pilot~v6 D3.2 check (\texttt{conv\_selection\_ratio} $= 0.5959 \ge 0.50$, \texttt{zero\_conv\_rate} $= 1.26\times10^{-4} \ll 0.25$).
+
+\input{tables/supp_s2_cross_regime}
+\FloatBarrier
 
 \section{Component Ablations, Clipped 2-Bit Control, and INT8 Downlink}
-\label{sec:supp_s2}
+\label{sec:s3}
 
-Table~\ref{tab:supp_ablations} expands the 9-pair component ablation study (Track~B $\alpha=0.1$, seeds $\{13,29,47\}$) covering \texttt{greedy\_mse\_lam0}, \texttt{rd\_lam10}, \texttt{rd\_lam32\_noef}, \texttt{rd\_lam32\_nodecay}, and \texttt{rd\_lam32\_noguard}. Table~\ref{tab:supp_clipped2b} reports all 9 paired runs of the fixed \texttt{heterocomp\_clipped\_2b} control (after correcting the $\lceil 0.999k \rceil = k$ silent no-op bug for $k \le 1000$) alongside the pooled 9-pair summary ($7.21\times$ \texttt{sp\_2b} collapse and $4.42\times$ spillover into \texttt{sp\_4b}). Table~\ref{tab:supp_snapshot} provides the identical-residual snapshot replays, and Table~\ref{tab:supp_int8dl} summarizes bidirectional symmetric per-tensor INT8 downlink compression (9 pairs).
+Tables~\ref{tab:s10_ablations}--\ref{tab:s13_int8dl} present the 45-run component ablation suite (pooled 9-pair summary plus per-dataset breakdowns for \texttt{rd\_lam10}, \texttt{rd\_lam32\_noef}, and \texttt{greedy\_mse\_lam0}), all 9 paired runs of the fixed \texttt{heterocomp\_clipped\_2b} control, the identical-residual snapshot replays, and bidirectional symmetric per-tensor INT8 downlink results (9 pairs, 18 runs).
 
-\input{tables/supp_s2_ablations_int8}
+\input{tables/supp_s3_ablations}
+\FloatBarrier
 
-\section{Extended Proposition~1 Proof and HCP3 Wire Codec}
-\label{sec:supp_s3}
+\section{Extended Proposition~1 Proof and \texttt{HCP3}/Golomb-Rice Wire Format}
+\label{sec:s4}
 
 \subsection{Extended Proof of Proposition~1 and Truncation Decomposition}
 Consider an arbitrary vector $r \in \mathbb{R}^d$ and its deterministic Top-$k$ support $\mathcal{I}_k$ with retained entries $v = r[\mathcal{I}_k] \in \mathbb{R}^k$ and complement $\bar{\mathcal{I}}_k = \{0,\dots,d-1\} \setminus \mathcal{I}_k$. The total squared reconstruction error decomposes orthogonally into truncation error and quantization error on $\mathcal{I}_k$:
 \begin{equation}
   \|r - \hat{g}\|_2^2 = \underbrace{\sum_{j \in \bar{\mathcal{I}}_k} r_j^2}_{\text{Top-}k\text{ truncation}} + \underbrace{\sum_{i \in \mathcal{I}_k} (r_i - \hat{g}_i)^2}_{\text{retained-support quant.}}.
-  \label{eq:supp_decomp}
+  \label{eq:s_decomp}
 \end{equation}
-Dual-Init 2-bit quantization acts strictly on the magnitude vector $a_i = |v_i|$ with unclipped maximum $M = \max_i a_i$, fitting two symmetric positive centroids $(c_1, c_2)$ ($0 \le c_1 \le c_2$) corresponding to reconstruction levels $\{-c_2, -c_1, +c_1, +c_2\}$~\cite{lloyd1982}:
+Dual-Init 2-bit quantization acts strictly on magnitudes $a_i = |v_i|$ with unclipped maximum $M = \max_i a_i$, fitting two symmetric positive centroids $(c_1, c_2)$ ($0 \le c_1 \le c_2$) corresponding to reconstruction levels $\{-c_2, -c_1, +c_1, +c_2\}$~\cite{lloyd1982}:
 \begin{itemize}
   \item \textbf{Initialization~A (uniform range):} $(c_1^{(0)}, c_2^{(0)}) = (0.25M, 0.75M)$, midpoint threshold $\theta_A = 0.50M$.
-  \item \textbf{Initialization~B (heavy-tail split):} $(c_1^{(0)}, c_2^{(0)}) = (\max(\epsilon, 0.5\bar{a}), \min(M, \bar{a} + 1.5s_a))$, where $\bar{a}$ and $s_a$ are the sample mean and standard deviation of $a$.
+  \item \textbf{Initialization~B (heavy-tail split):} $(c_1^{(0)}, c_2^{(0)}) = (\max(\epsilon, 0.5\bar{a}), \min(M, \bar{a} + 1.5s_a))$, from the sample mean $\bar{a}$ and standard deviation $s_a$.
 \end{itemize}
-For each initialization, one exact Lloyd-Max assignment-and-update step forms $\mathcal{C}_1 = \{i : a_i \le \theta\}$ and $\mathcal{C}_2 = \{i : a_i > \theta\}$ (with $\theta = 0.5(c_1^{(0)} + c_2^{(0)})$) and updates $c_\ell = \operatorname{mean}(\{a_i : i \in \mathcal{C}_\ell\})$ when non-empty. Suppose $v$ contains a unique isolated maximum $|v_0| = M$ with $m = \max_{j \ge 1} |v_j| \le 0.5M$. Under Init~A, $\theta_A = 0.5M \ge m$ and $M > \theta_A$, so $\mathcal{C}_2 = \{0\}$ is a singleton and $\mathcal{C}_1 = \{1,\dots,k-1\}$. The update sets $c_2 = a_0 = M$, yielding $(r_0 - \hat{g}_0)^2 = 0$ identically. Because the selector outputs $\arg\min\{\text{SSE}_A, \text{SSE}_B\}$, its retained-support squared error never exceeds Init~A's error. When multiple unequal spikes share $\mathcal{C}_2$, they collapse to their cluster mean $c_2 < M$; under full-vector 99.9\% clipping ($\tilde{M} < M$), the maximum centroid is capped at $\tilde{M}$ and the spike incurs error at least $(M - \tilde{M})^2$ (verified on \texttt{edge\_single\_spike\_100} in Table~\ref{tab:supp_snapshot}, where $\delta$ drops from $1.00000$ to $0.00020$).
+For each initialization, one exact Lloyd-Max assignment-and-update step forms $\mathcal{C}_1 = \{i : a_i \le \theta\}$ and $\mathcal{C}_2 = \{i : a_i > \theta\}$ ($\theta = 0.5(c_1^{(0)} + c_2^{(0)})$) and updates $c_\ell = \operatorname{mean}(\{a_i : i \in \mathcal{C}_\ell\})$. Whenever $v$ contains a unique isolated maximum $|v_0| = M$ with $m = \max_{j \ge 1} |v_j| \le 0.5M$, Init~A sets $\mathcal{C}_2 = \{0\}$ and $\mathcal{C}_1 = \{1,\dots,k-1\}$, yielding $c_2 = M$ and zero quantization error on $v_0$. Because the selector returns $\arg\min\{\text{SSE}_A, \text{SSE}_B\}$, retained-support squared error never exceeds Init~A. When multiple unequal spikes share $\mathcal{C}_2$, they collapse to their cluster mean $c_2 < M$; under full-vector 99.9\% clipping ($\tilde{M} < M$), the spike incurs error at least $(M - \tilde{M})^2$ (Table~\ref{tab:s12_snapshot}).
 
-\subsection{HCP3 Frame Layout and Frozen Golden Vectors}
-Each uplink TCP message wraps the codec frame inside a 28~B transport envelope: a 4~B big-endian frame length prefix followed by a 24~B \texttt{HCP3} header carrying magic \texttt{0x48435033}, protocol version, round ID, client ID, monotonic replay counter, payload length, and CRC-32 checksum. Inside the codec frame, sparse updates begin with a 48~B (384-bit) header, 32-bit scale $s_a$ (plus 32-bit $s_b$ for Dual-Init 2-bit and optional 32-bit guard scale), lossless index bits choosing $\min(\text{GR\_bits}, d)$ with $p = \lfloor \log_2(0.69\,d/k) \rfloor$, and $kb$ value bits. Pre-TX abstentions transmit the 385-bit \texttt{no\_update} sentinel (49~B codec frame; 77~B TCP total). Tables~\ref{tab:supp_goldens} and~\ref{tab:supp_supports} list all 15 bit-exact frozen golden vectors and representative sparse support savings from \texttt{WIRE\_OVERHEAD\_REPORT.json}.
+Tables~\ref{tab:s14_hcp3}--\ref{tab:s16_supports} specify the exact 28~B \texttt{HCP3} TCP envelope and 48~B codec header, all 15 frozen golden vectors (bit-exact in C11), and representative Golomb-Rice sparse support savings ($27$ rows). At 2\% sparsity on random supports, upgrading 1-bit to 2-bit adds only $+32$~B ($d=11{,}218$), $+43$~B ($d=15{,}247$), and $+52$~B ($d=19{,}238$).
 
-\input{tables/supp_s3_wire_codec}
+\input{tables/supp_s4_wire}
+\FloatBarrier
 
-\section{Complete WISDM-W Reliability Ledger and Pending Silicon Telemetry}
-\label{sec:supp_s4}
+\section{Portable C11 Core, 20-Round HIL Ledger, and Pending ESP32-S3 Slots}
+\label{sec:s5}
 
-Table~\ref{tab:supp_wisdm_ledger} reports the complete 24-row WISDM-W delivered-update, pre-TX abstention, in-flight cutoff (\texttt{Lost}), energy-cap drop (\texttt{E-Drop}), transmitted KB, and modeled cutoff-waste ledger across all six regime/radio cells.
+Tables~\ref{tab:s17_c11}--\ref{tab:s19_pending} summarize host-side C11 verification, the complete 20-round host-loopback HIL event ledger (17 ACK commits, round-3 bad-CRC rejection, rounds 5 and 12 injected NACK decays, round-9 replay idempotency), and reserved \PENDING{} slots for physical \texttt{ESP32-S3-DevKitC-1 N8R8} measurements.
 
-\input{tables/supp_s4_wisdm_ledger}
-
-\subsection{Pending Physical ESP32-S3-DevKitC-1 N8R8 Measurements}
-Table~\ref{tab:supp_pending_esp32} reserves explicit slots for physical board verification (\texttt{physical\_hardware\_verified=false} in the current host-loopback HIL log \texttt{experiments/esp32s3\_hil\_log.json}). All entries remain \PENDING{} until captured on hardware via \texttt{idf.py size-components} and live serial/TCP HIL logs.
-
-\begin{table}[t]
-\centering
-\caption{S-IV.2: Pending Physical \texttt{ESP32-S3-DevKitC-1 N8R8} Silicon Benchmark Slots}
-\label{tab:supp_pending_esp32}
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{l l r}
-\toprule
-Metric / Artifact & Source Command & Value \\
-\midrule
-Static DRAM / IRAM (\texttt{.bss}+\texttt{.data}) & \texttt{idf.py size-components} & \PENDING \\
-Firmware Flash Binary Size & \texttt{idf.py size} & \PENDING \\
-Wi-Fi-Active Min Free Heap (int.\ SRAM) & \texttt{esp\_get\_minimum\_free\_heap\_size()} & \PENDING \\
-\texttt{UCIHarMLP} 15-step train time (ms) & Serial HIL log (Core~1) & \PENDING \\
-\texttt{EdgeIIoTMLP} 15-step train time (ms) & Serial HIL log (Core~1) & \PENDING \\
-Controller + GR encode time (ms) & Serial HIL log (Core~1) & \PENDING \\
-End-to-end HCP3 round + ACK RTT (ms) & TCP HIL transcript & \PENDING \\
-20-round physical HIL commit/replay log & \texttt{esp32s3\_hil\_log.json} & \PENDING \\
-\bottomrule
-\end{tabular}}
-\end{table}
+\input{tables/supp_s5_embedded_hil}
+\FloatBarrier
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}

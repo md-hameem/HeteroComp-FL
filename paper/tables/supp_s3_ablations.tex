@@ -1,0 +1,96 @@
+\begin{table*}[t]
+\centering
+\caption{Component Ablations: Pooled 9-Pair Summary (\texttt{Full} $-$ Variant) and Per-Dataset Breakdown (Track~B $\alpha=0.1$, Seeds $\{13,29,47\}$)}
+\label{tab:s10_ablations}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l r r r r r r r@{}}
+\toprule
+Variant & Test $\Delta$ (pp) & $p$ & 95\% Boot CI (pp) & Val $\Delta$ (pp) & 1b\% (Min--Max) & Var KB & Abst\% \\
+\midrule
+greedy\_mse\_lam0 & $-0.70$ & 0.5769 & $[-2.88,+1.58]$ & $+0.00$ & 1.0 (0.1--2.2) & 10525.0 & 0.26 \\
+rd\_lam10 & $-1.08$ & 0.3073 & $[-2.95,+0.67]$ & $-0.68$ & 18.3 (9.5--32.5) & 4790.8 & 0.30 \\
+rd\_lam32\_nodecay & $+0.73$ & 0.2385 & $[-0.22,+1.87]$ & $+0.60$ & 75.0 (59.1--87.0) & 1475.0 & 0.83 \\
+rd\_lam32\_noguard & $-0.05$ & 0.8283 & $[-0.46,+0.31]$ & $+0.11$ & 75.4 (58.0--87.4) & 1475.5 & 0.23 \\
+rd\_lam32\_noef & $+1.04$ & 0.4125 & $[-1.01,+3.45]$ & $+1.90$ & 2.5 (0.0--7.7) & 1749.5 & 0.26 \\
+\midrule
+\multicolumn{8}{@{}l}{\textbf{Per-dataset \texttt{rd\_lam10} vs.\ \texttt{rd\_lam32\_noef} (3-seed means from \texttt{p2\_ablations\_report.json}):}} \\
+Dataset & Variant & Val EMA & MB Val & Final Test & Total KB & Abst\% & Lost\% \\
+\midrule
+edge\_iiot & greedy\_mse\_lam0 & 0.3678 & 0.2990 & 0.3759 & 10907.2 & 0.00 & 5.32 \\
+edge\_iiot & rd\_lam10 & 0.3696 & 0.3195 & 0.3805 & 4177.7 & 0.00 & 2.33 \\
+edge\_iiot & rd\_lam32\_noef & 0.3586 & 0.3545 & 0.3736 & 1802.6 & 0.00 & 0.95 \\
+uci\_har & greedy\_mse\_lam0 & 0.9267 & 0.7736 & 0.8940 & 13389.6 & 0.01 & 6.35 \\
+uci\_har & rd\_lam10 & 0.9370 & 0.8877 & 0.8940 & 6803.0 & 0.00 & 3.91 \\
+uci\_har & rd\_lam32\_noef & 0.9210 & 0.9227 & 0.9017 & 2207.5 & 0.00 & 1.14 \\
+wisdm & greedy\_mse\_lam0 & 0.4713 & 0.2623 & 0.5252 & 7278.1 & 0.78 & 1.63 \\
+wisdm & rd\_lam10 & 0.4798 & 0.3821 & 0.5319 & 3391.7 & 0.91 & 0.81 \\
+wisdm & rd\_lam32\_noef & 0.4293 & 0.4277 & 0.4675 & 1238.4 & 0.78 & 0.20 \\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{Fixed \texttt{heterocomp\_clipped\_2b} Control vs.\ Unclipped Dual-Init 2-Bit (9 Pairs, \texttt{Unclip} $-$ \texttt{Clip})}
+\label{tab:s11_clipped2b}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l r r r r r r r r r@{}}
+\toprule
+Dataset & Seed & 2b\% (U) & 2b\% (C) & 4b\% (U) & 4b\% (C) & $\Delta$Val (pp) & $\Delta$MB$_{\text{sim}}$ (pp) & $\Delta$Test (pp) & Clip KB \\
+\midrule
+uci\_har & 13 & 11.5 & 1.6 & 2.4 & 8.4 & $-0.02$ & $-0.05$ & $-0.68$ & 1989.4 \\
+uci\_har & 29 & 14.3 & 1.8 & 2.0 & 7.8 & $-0.22$ & $+0.65$ & $-0.28$ & 2013.1 \\
+uci\_har & 47 & 9.7 & 1.5 & 1.7 & 7.8 & $+0.02$ & $-1.79$ & $-0.51$ & 2025.3 \\
+wisdm & 13 & 19.6 & 2.4 & 2.8 & 13.2 & $+0.33$ & $+0.66$ & $+0.18$ & 1348.5 \\
+wisdm & 29 & 14.9 & 2.1 & 1.1 & 7.0 & $+0.31$ & $+0.84$ & $-0.35$ & 1289.5 \\
+wisdm & 47 & 15.8 & 3.2 & 1.2 & 7.6 & $+0.68$ & $+2.78$ & $-0.29$ & 1304.9 \\
+edge\_iiot & 13 & 37.1 & 4.3 & 4.2 & 18.8 & $+1.96$ & $+3.32$ & $+2.83$ & 1707.4 \\
+edge\_iiot & 29 & 30.4 & 4.0 & 3.6 & 14.4 & $+0.74$ & $+0.32$ & $-0.32$ & 1679.1 \\
+edge\_iiot & 47 & 32.5 & 5.0 & 3.3 & 14.4 & $+0.99$ & $+2.78$ & $+0.15$ & 1677.1 \\
+\midrule
+Pooled (9) & all & 20.66 & 2.87 & 2.50 & 11.04 & $+0.53$ ($p=0.0432$) & $+1.06$ (7/9) & $+0.08$ & -- \\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\begin{table}[t]
+\centering
+\caption{Identical-Residual Snapshot Replay (Full-Vector 99.9\% Clipping vs.\ Unclipped Dual-Init 2-Bit)}
+\label{tab:s12_snapshot}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}l r r r r r@{}}
+\toprule
+Snapshot & $k$ & $n_{\text{clip}}$ & $\delta_{\text{unclip}}$ & $\delta_{\text{full}}$ & $\Delta\delta$ \\
+\midrule
+edge\_single\_spike\_100 & 305 & 1 & 1.00000 & 0.00020 & $-0.99980$ \\
+edge\_multi\_spike\_20 & 305 & 16 & 0.82260 & 0.56180 & $-0.26080$ \\
+uci\_student\_t\_df2p5 & 385 & 20 & 0.86442 & 0.81656 & $-0.04786$ \\
+wisdm\_student\_t\_df2p5 & 224 & 12 & 0.91743 & 0.89889 & $-0.01855$ \\
+edge\_gaussian\_smooth & 305 & 16 & 0.98621 & 0.98619 & $-0.00002$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Bidirectional Symmetric INT8 Downlink Results (9 Pairs, 18 Runs)}
+\label{tab:s13_int8dl}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}l l r r r@{}}
+\toprule
+Dataset / Comparison & Variant & Val / Wins & Test / $\Delta$ & Up+Down KB / $p$ \\
+\midrule
+edge\_iiot & heterocomp\_int8dl & 0.3670 & 0.3922 & 4473.5 \\
+edge\_iiot & stc\_best\_val\_int8dl & 0.3705 & 0.3851 & 6074.9 \\
+uci\_har & heterocomp\_int8dl & 0.9321 & 0.8932 & 5569.1 \\
+uci\_har & stc\_best\_val\_int8dl & 0.9339 & 0.8944 & 5675.7 \\
+wisdm & heterocomp\_int8dl & 0.4480 & 0.4882 & 3311.0 \\
+wisdm & stc\_best\_val\_int8dl & 0.4739 & 0.5216 & 4891.6 \\
+\midrule
+INT8 $-$ FP32 DL & Test & -- & $-0.01$ pp & $p=0.9478$ \\
+vs.\ STC-Best-Val & Matched Up & 6/9 & $+2.62$ pp & $p=0.0436$ \\
+vs.\ STC-Best-Val & Matched Up+Dn & 6/9 & $+0.68$ pp & $p=0.2657$ \\
+Up+Down Ratio & Mean (Range) & \multicolumn{3}{r}{3.00$\times$ (2.97$\times$--3.03$\times$)} \\
+\bottomrule
+\end{tabular}}
+\end{table}
