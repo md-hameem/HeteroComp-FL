@@ -50,7 +50,7 @@ Repository: https://github.com/md-hameem/HeteroComp-FL
 ==============================================================================
 3. CONTACT
 ==============================================================================
-Mohammad Hamim (ORCID: 0000-0002-2503-4202)
+Mohammad Hamim (ORCID: 0009-0000-9034-9027)
 School of Computer Science and Technology
 Beijing Institute of Technology, Beijing, China
 E-mail: 3820261041@bit.edu.cn

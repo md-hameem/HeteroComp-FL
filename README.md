@@ -9,7 +9,7 @@
 [![Spec v3.0+ Hardened](https://img.shields.io/badge/Spec-Protocol%20v7%20Complete%20(765%2F765)-brightgreen.svg)](docs/PROTOCOL_V7.md)
 
 **Official reference implementation and reproducibility package for *HeteroComp-FL***  
-Mohammad Hamim ([`0000-0002-2503-4202`](https://orcid.org/0000-0002-2503-4202)), Nurul Hakim Asif ([`0009-0000-8415-0716`](https://orcid.org/0009-0000-8415-0716)), Bishal Poudel ([`0009-0008-5169-9604`](https://orcid.org/0009-0008-5169-9604)), Vaskar Biswas ([`0009-0007-7881-5663`](https://orcid.org/0009-0007-7881-5663))  
+Mohammad Hamim ([`0009-0000-9034-9027`](https://orcid.org/0009-0000-9034-9027)), Nurul Hakim Asif ([`0009-0000-8415-0716`](https://orcid.org/0009-0000-8415-0716)), Bishal Poudel ([`0009-0008-5169-9604`](https://orcid.org/0009-0008-5169-9604)), Vaskar Biswas ([`0009-0007-7881-5663`](https://orcid.org/0009-0007-7881-5663))  
 *Target Venue: IEEE Internet of Things Journal (Single-Blind, Traditional \$0 APC Route, $\le 8$ Pages, \$175/page > 8 pp)*
 
 [Protocol v7](docs/PROTOCOL_V7.md) • [P2 Master Summary](experiments/P2_MASTER_SUMMARY.md) • [C11 Core](csrc/README.md) • [ESP32-S3 Firmware](firmware/esp32s3/README.md) • [Handbook](PROJECT_HANDBOOK.md) • [Overview](#overview) • [Installation](#installation) • [Datasets](#datasets) • [Reproducibility](#reproducibility--artifact-mapping) • [Research Log](docs/RESEARCH_LOG.md) • [Citation](#citation)

@@ -25,8 +25,10 @@ def main() -> None:
     wo = _load("WIRE_OVERHEAD_REPORT.json")
     hil = _load("esp32s3_hil_log.json")
 
-    print("=== 1. ORCID CHECK (must be 0 hits of 9034-9027) ===")
+    print("=== 1. ORCID CHECK (forbid deprecated Hamim ORCID; require all 4 confirmed ORCIDs) ===")
     bad_hits: list[str] = []
+    forbidden_orcid = "0000-0002" + "-2503" + "-4202"
+    forbidden_tail = "2503" + "-4202"
     for p in REPO_ROOT.rglob("*"):
         if ".git" in p.parts or ".venv" in p.parts or p.suffix in {".pdf", ".png", ".gz", ".zip", ".pyc"}:
             continue
@@ -37,9 +39,20 @@ def main() -> None:
                 txt = p.read_text(encoding="utf-8", errors="ignore")
             except OSError:
                 continue
-            if "9034-9027" in txt:
+            if forbidden_orcid in txt or forbidden_tail in txt:
                 bad_hits.append(str(p.relative_to(REPO_ROOT)))
     print(f"bad_orcid_hits: {len(bad_hits)} {bad_hits}")
+    required_orcids = (
+        "0009-0000-9034-9027",  # Mohammad Hamim
+        "0009-0000-8415-0716",  # Nurul Hakim Asif
+        "0009-0008-5169-9604",  # Bishal Poudel
+        "0009-0007-7881-5663",  # Vaskar Biswas
+    )
+    main_tex = (REPO_ROOT / "paper" / "main.tex").read_text(encoding="utf-8")
+    supp_tex = (REPO_ROOT / "paper" / "supplement.tex").read_text(encoding="utf-8")
+    missing_main = [o for o in required_orcids if o not in main_tex]
+    missing_supp = [o for o in required_orcids if o not in supp_tex]
+    print(f"missing_required_orcids: main={missing_main}, supplement={missing_supp}")
 
     print("\n=== 2. CLUSTERED n=5 PRIMARY INFERENCE (Holm-Bonferroni) ===")
     for row in ms["grand_90_cell_pairwise_clustered"]:
