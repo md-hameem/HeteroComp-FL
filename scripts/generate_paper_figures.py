@@ -201,76 +201,62 @@ def generate_fig1_fixed_budget_curves(p2_root: Path, audit_root: Path) -> None:
 
 
 def generate_fig2_wisdm_delivery_waste() -> None:
-    """Fig. 3 (single-column 3.5 x 2.95 in): WISDM-W non-delivered breakdown & cutoff waste."""
-    scr = json.loads((ROOT_DIR / "experiments" / "p2_stc02_screened_report.json").read_text(encoding="utf-8"))
-    ms = json.loads((ROOT_DIR / "experiments" / "p2_master_summary.json").read_text(encoding="utf-8"))
-    scr_map = {(r["radio"], r["dataset"], r["method"]): r for r in scr["rows"]}
-    led_map = {(r["radio_speed"], r["regime"], r["method"]): r for r in ms["wisdm_delivered_update_ledger"]}
+    """Fig. 3 (single-column 3.5 x 2.95 in): (a) Replay-corrected WISDM-W true outcomes, (b) Edge-IIoTset B2T."""
+    mr = json.loads((ROOT_DIR / "experiments" / "p2_main_report.json").read_text(encoding="utf-8"))
+    rr = json.loads((ROOT_DIR / "experiments" / "p2_radios_report.json").read_text(encoding="utf-8"))
+    b2t_map: dict[tuple[str, str], float] = {}
+    for rep in (mr, rr):
+        for r in rep["rows"]:
+            if r["dataset"] == "edge_iiot" and r["track"] == "track_b" and r["variant"] in ("heterocomp", "stc_capped_gr_02", "stc_best_val"):
+                b2t_map[(r["radio_speed"], r["variant"])] = float(r["b2t_median_kb"])
 
-    groups = [
-        ("50kbps_extreme", "50 kbps"),
-        ("100kbps_tight", "100 kbps"),
-    ]
-    order = ["heterocomp", "stc_capped_gr_02_screened", "stc_capped_gr_02", "stc_best_val"]
-    short = {"heterocomp": "HC", "stc_capped_gr_02_screened": "STC2\nScr", "stc_capped_gr_02": "STC2", "stc_best_val": "SBV"}
+    # (a) Exact replay-corrected WISDM-W true outcomes (5 seeds x 4,000 = 20,000 client-rounds)
+    # STC-2% from scripts/replay_tier_contingency.py; HeteroComp from experiments/p2_stc02_screened_report.json
+    xa = np.array([0.0, 1.0, 2.6, 3.6])
+    skip_v = np.array([3.40, 263 / 200.0, 1.67, 132 / 200.0])  # Pre-TX Abst / k=0 skip (%)
+    dl_v = np.array([0.39, 70 / 200.0, 0.17, 31 / 200.0])      # True in-flight DL cutoff (%)
+    ed_v = np.array([1.83, 423 / 200.0, 1.02, 220 / 200.0])    # Tier-1 E-Drop (%)
 
-    xs: list[float] = []
-    xlbl: list[str] = []
-    abst: list[float] = []
-    lost: list[float] = []
-    edrop: list[float] = []
-    waste: list[float] = []
-    pos = 0.0
-    for radio, _rlbl in groups:
-        for m in order:
-            if m == "stc_best_val":
-                row = led_map[(radio, "50kbps_extreme (alpha=0.1)" if radio == "50kbps_extreme" else "alpha=0.1 (100kbps)", m)]
-                abst.append(float(row["abstain_pct"]))
-                lost.append(float(row["lost_pct"]))
-                edrop.append(float(row["energy_drop_pct"]))
-                waste.append(float(row["modeled_cutoff_waste_kb"]))
-            else:
-                row = scr_map[(radio, "wisdm", m)]
-                abst.append(float(row["abstain_pct"]))
-                lost.append(float(row["lost_pct"]))
-                edrop.append(float(row["edrop_pct"]))
-                waste.append(float(row["wasted_kb"]))
-            xs.append(pos)
-            xlbl.append(short[m])
-            pos += 1.0
-        pos += 0.65
-
-    xa = np.asarray(xs)
-    a_v = np.asarray(abst)
-    l_v = np.asarray(lost)
-    e_v = np.asarray(edrop)
-    w_v = np.asarray(waste)
-
-    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(3.5, 2.55), sharex=True, gridspec_kw={"height_ratios": [1.22, 1.0]})
-    bw = 0.72
-    ax1.bar(xa, a_v, width=bw, label="Abstained", color=OKABE_ITO["sky"], edgecolor="#222222", linewidth=0.45, hatch="///")
-    ax1.bar(xa, l_v, bottom=a_v, width=bw, label="Lost (CSI)", color=OKABE_ITO["vermilion"], edgecolor="#222222", linewidth=0.45, hatch="...")
-    ax1.bar(xa, e_v, bottom=a_v + l_v, width=bw, label="E-Drop", color=OKABE_ITO["orange"], edgecolor="#222222", linewidth=0.45, hatch="xxx")
-    ax1.set_ylabel("Misses (%)", labelpad=6)
-    ax1.set_ylim(0, 8.2)
+    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(3.5, 3.05), gridspec_kw={"height_ratios": [1.05, 1.1]})
+    bw = 0.70
+    ax1.bar(xa, skip_v, width=bw, label="Pre-TX Skip", color=OKABE_ITO["sky"], edgecolor="#222222", linewidth=0.45, hatch="///")
+    ax1.bar(xa, dl_v, bottom=skip_v, width=bw, label="True DL", color=OKABE_ITO["vermilion"], edgecolor="#222222", linewidth=0.45, hatch="...")
+    ax1.bar(xa, ed_v, bottom=skip_v + dl_v, width=bw, label="E-Drop", color=OKABE_ITO["orange"], edgecolor="#222222", linewidth=0.45, hatch="xxx")
+    ax1.set_ylabel("Misses (%)", labelpad=5)
+    ax1.set_ylim(0, 7.2)
+    ax1.set_xticks(xa)
+    ax1.set_xticklabels(["HC", "STC2", "HC", "STC2"], fontsize=8.0)
+    ax1.axvline(1.8, color="#888888", linestyle="--", linewidth=0.7)
+    ax1.text(0.5, 6.35, "50 kbps", ha="center", va="center", fontsize=8.0, fontweight="bold")
+    ax1.text(3.1, 6.35, "100 kbps", ha="center", va="center", fontsize=8.0, fontweight="bold")
+    ax1.set_title("(a) WISDM-W True Outcomes (Replay-Corrected)", fontsize=8.0, pad=18)
     ax1.grid(True, axis="y")
-    ax1.axvline(3.825, color="#888888", linestyle="--", linewidth=0.7)
-    ax1.text(1.5, 7.55, "50 kbps", ha="center", va="center", fontsize=8.0, fontweight="bold")
-    ax1.text(6.15, 7.55, "100 kbps", ha="center", va="center", fontsize=8.0, fontweight="bold")
+    ax1.legend(loc="lower center", bbox_to_anchor=(0.5, 1.00), ncol=3, frameon=False, fontsize=7.5, handlelength=1.25, columnspacing=0.6)
 
-    ax2.bar(xa, w_v, width=bw, color=OKABE_ITO["blue"], edgecolor="#222222", linewidth=0.45)
-    for x, wv in zip(xa, w_v, strict=True):
-        ax2.text(x, wv + 1.1, f"{wv:.1f}", ha="center", va="bottom", fontsize=7.9)
-    ax2.set_ylabel("Proxy (KB)", labelpad=6)
-    ax2.set_ylim(0, 36.5)
-    ax2.set_xticks(xa)
-    ax2.set_xticklabels(xlbl, fontsize=8.0)
-    ax2.axvline(3.825, color="#888888", linestyle="--", linewidth=0.7)
+    # (b) Heavy-tailed Edge-IIoTset Track B B2T (KB, 5/5 reached for all three)
+    radios = [("50kbps_extreme", "50 kbps"), ("100kbps_tight", "100 kbps"), ("250kbps_loose", "250 kbps")]
+    xg = np.arange(len(radios), dtype=np.float64)
+    w2 = 0.26
+    hc_b = np.array([b2t_map[(rk, "heterocomp")] for rk, _ in radios])
+    s2_b = np.array([b2t_map[(rk, "stc_capped_gr_02")] for rk, _ in radios])
+    sbv_b = np.array([b2t_map[(rk, "stc_best_val")] for rk, _ in radios])
+    ax2.bar(xg - w2, hc_b, width=w2, label="HC", color=OKABE_ITO["blue"], edgecolor="#222222", linewidth=0.45, hatch="///")
+    ax2.bar(xg, s2_b, width=w2, label="STC2", color=OKABE_ITO["green"], edgecolor="#222222", linewidth=0.45, hatch="...")
+    ax2.bar(xg + w2, sbv_b, width=w2, label="SBV", color=OKABE_ITO["vermilion"], edgecolor="#222222", linewidth=0.45, hatch="xxx")
+    for x, hv, sv in zip(xg, hc_b, s2_b, strict=True):
+        ax2.text(x - w2, hv + 45, f"{hv:.0f}", ha="center", va="bottom", fontsize=7.4)
+        ax2.text(x, sv + 45, f"{sv:.0f}", ha="center", va="bottom", fontsize=7.4)
+    for x, bv in zip(xg, sbv_b, strict=True):
+        ax2.text(x + w2, bv + 45, f"{bv:.0f}", ha="center", va="bottom", fontsize=7.4)
+    ax2.set_ylabel("B2T (KB)", labelpad=5)
+    ax2.set_ylim(0, 2120)
+    ax2.set_xticks(xg)
+    ax2.set_xticklabels([rl for _, rl in radios], fontsize=8.0)
+    ax2.set_title("(b) Edge-IIoTset B2T (5/5 Reached)", fontsize=8.0, pad=18)
     ax2.grid(True, axis="y")
+    ax2.legend(loc="lower center", bbox_to_anchor=(0.5, 1.00), ncol=3, frameon=False, fontsize=7.5, handlelength=1.25, columnspacing=0.9)
 
-    handles, labels = ax1.get_legend_handles_labels()
-    fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.55, 1.00), ncol=3, frameon=False, fontsize=8.0, handlelength=1.4, columnspacing=0.6)
-    plt.subplots_adjust(hspace=0.22, top=0.86, bottom=0.16, left=0.18, right=0.98)
+    plt.subplots_adjust(hspace=0.72, top=0.86, bottom=0.09, left=0.19, right=0.98)
     _save_fig_with_gray(fig, "fig2_wisdm_delivery_waste")
 
 

@@ -78,13 +78,16 @@ def build_s1_protocol_prep() -> str:
     lines: list[str] = []
 
     # Table S-I: Fleet Tiers, Radio Profiles, Hyperparameters & Full SHA-256
+    sha = va["protocol_sha256"]
+    sha_wrapped = f"\\texttt{{{sha[:32]}}}\\newline\\texttt{{{sha[32:]}}}"
     lines.extend([
         r"\begin{table*}[t]",
         r"\centering",
         r"\caption{Simulation Fleet Tiers, Radio Profiles, Frozen Controller Hyperparameters, and Full Provenance}",
         r"\label{tab:s1_protocol}",
-        r"\resizebox{\textwidth}{!}{%",
-        r"\begin{tabular}{@{}l l l@{}}",
+        r"\footnotesize",
+        r"\setlength{\tabcolsep}{4pt}",
+        r"\begin{tabularx}{\textwidth}{@{}l l X@{}}",
         r"\toprule",
         r"Category & Parameter / Profile & Exact Specification \\",
         r"\midrule",
@@ -101,9 +104,9 @@ def build_s1_protocol_prep() -> str:
         r"Target Rule & $\tau_{d,\alpha}$ & Per-seed: HAR/WISDM $\lfloor 1000(A_{\mathrm{ref},s}{-}0.01)\rfloor/1000$; Edge-IIoT $A_{\mathrm{ref},s}{-}0.02$ (averaged over 5 seeds); 2-round streak; NR if reached $<5$ \\",
         r"Proxy Baselines & AnyCost / FedSparQ & AnyCost uses an offline first-fit rate ladder (dense 2b/1b $\to$ sparse 25\%/10\%/5\%/2\%) against $B_i^{\max}$; FedSparQ uses EMA threshold ($0.9/0.1$, argmax fallback) + FP16 sparse coding (32b explicit index) \\",
         r"Splits & Outer vs.\ Selection Seed & \texttt{outer\_split\_seed} $=13$ (locked across all 5 FL seeds); selection seed $=13$ \\",
-        r"Provenance SHA-256 & \texttt{prep\_val} / anchors & \texttt{" + va["protocol_sha256"] + r"} \\",
+        f"Provenance SHA-256 & \\texttt{{prep\\_val}} / anchors & {sha_wrapped} \\\\",
         r"\bottomrule",
-        r"\end{tabular}}",
+        r"\end{tabularx}",
         r"\end{table*}",
         "",
         r"\begin{table*}[t]",
@@ -164,10 +167,10 @@ def build_s1_protocol_prep() -> str:
             f"{_tex_esc(r['optimizer'])} & {r['best_val_score']:.4f} & {r['final_val_score']:.4f} & {note} \\\\"
         )
     lines.extend([
-        r"\midrule",
-        r"\multicolumn{7}{@{}l}{\footnotesize Edge-IIoTset splits use 10/2/3 row-order contiguous chunks of deduplicated flows (not guaranteed independent capture sessions). 17 leaky/ID/label columns removed prior to 46-feature encoding.} \\",
         r"\bottomrule",
         r"\end{tabular}}",
+        r"\vspace{2pt}",
+        r"\parbox{\textwidth}{\scriptsize\raggedright Edge-IIoTset splits use 10/2/3 row-order contiguous chunks of deduplicated flows (not guaranteed independent capture sessions). 17 leaky/ID/label columns removed prior to 46-feature encoding.}",
         r"\end{table*}",
         "",
     ])
@@ -193,10 +196,10 @@ def build_s1_protocol_prep() -> str:
             f"{av['mean_a_ref_val']:.5f} & {av['mean_tau']:.5f} \\\\"
         )
     lines.extend([
-        r"\midrule",
-        r"\multicolumn{8}{@{}l}{\footnotesize HAR/WISDM $\bar\tau=\frac{1}{5}\sum_s \lfloor 1000(A_{\mathrm{ref},s}-0.01)\rfloor/1000$ (exact diff $=0$); Edge-IIoT $\bar\tau=\frac{1}{5}\sum_s(A_{\mathrm{ref},s}-0.02)$ (diff $\le 2\times10^{-5}$). NR when reached $<5$.} \\",
         r"\bottomrule",
         r"\end{tabular}}",
+        r"\vspace{2pt}",
+        r"\parbox{\textwidth}{\scriptsize\raggedright HAR/WISDM $\bar\tau=\frac{1}{5}\sum_s \lfloor 1000(A_{\mathrm{ref},s}-0.01)\rfloor/1000$ (exact diff $=0$); Edge-IIoT $\bar\tau=\frac{1}{5}\sum_s(A_{\mathrm{ref},s}-0.02)$ (diff $\le 2\times10^{-5}$). NR when reached $<5$.}",
         r"\end{table*}",
         "",
         r"\begin{table*}[t]",
@@ -302,10 +305,10 @@ def build_s2_cross_regime() -> str:
             f"{holm_rank[k]} & {_fmt_p(mv['holm_p_value'])} \\\\"
         )
     lines.extend([
-        r"\midrule",
-        r"\multicolumn{11}{@{}l}{\footnotesize Pairwise $B_{\mathrm{pair}}=\min(B_{\mathrm{HC}}, B_{\mathrm{base}})$ using \texttt{sim\_cum\_bytes} ($1024$ B/KB), last round $\le B_{\mathrm{pair}}$ (zero-order hold, no extrapolation). Regret uses finite set $S_{\mathrm{ref}}=\{\text{HC},\text{STC-Best-Val},\text{TopK2-5\%},\text{STC-2\%}\}$ at $B_{\mathrm{ref}}=\min_{m\in S_{\mathrm{ref}}} B_m$.} \\",
         r"\bottomrule",
         r"\end{tabular}}",
+        r"\vspace{2pt}",
+        r"\parbox{\textwidth}{\scriptsize\raggedright Pairwise $B_{\mathrm{pair}}=\min(B_{\mathrm{HC}}, B_{\mathrm{base}})$ using \texttt{sim\_cum\_bytes} ($1024$ B/KB), last round $\le B_{\mathrm{pair}}$ (zero-order hold, no extrapolation). Regret uses finite set $S_{\mathrm{ref}}=\{\text{HC},\text{STC-Best-Val},\text{TopK2-5\%},\text{STC-2\%}\}$ at $B_{\mathrm{ref}}=\min_{m\in S_{\mathrm{ref}}} B_m$.}",
         r"\end{table*}",
         "",
         r"\begin{table*}[t]",
@@ -433,10 +436,10 @@ def build_s2_cross_regime() -> str:
     hv = scr["hc_vs_screened_val"]
     ht = scr["hc_vs_screened_test"]
     lines.extend([
-        r"\midrule",
-        f"\\multicolumn{{12}}{{@{{}}l}}{{\\footnotesize Paired (30 cells, unadj.): HeteroComp $-$ STC-2\\%-Scr: MB {hv['wins']}/30 (${hv['mean']*100:+.2f}$~pp, $p={hv['p_value']:.4f}$); Test {ht['wins']}/30 (${ht['mean']*100:+.2f}$~pp, $p={ht['p_value']:.4f}$). Only WISDM-W cuts deadline-cutoff waste proxy.}} \\\\",
         r"\bottomrule",
         r"\end{tabular}}",
+        r"\vspace{2pt}",
+        f"\\parbox{{\\textwidth}}{{\\scriptsize\\raggedright Paired (30 cells, unadj.): HeteroComp $-$ STC-2\\%-Scr: MB {hv['wins']}/30 (${hv['mean']*100:+.2f}$~pp, $p={hv['p_value']:.4f}$); Test {ht['wins']}/30 (${ht['mean']*100:+.2f}$~pp, $p={ht['p_value']:.4f}$). Legacy Waste Proxy KB includes pre-TX $k{{=}}0$ skips billed as deadline losses on STC-2\\%/STC-2\\%-Scr; see Table~\\ref{{tab:s_tier_contingency}} for true replay-separated in-flight cutoffs (0.35\\%/0.15\\% vs.\\ 0.39\\%/0.17\\%).}}",
         r"\end{table*}",
         "",
     ])
@@ -469,35 +472,37 @@ def build_s2_cross_regime() -> str:
         r"\centering",
         r"\caption{Deterministic CPU Channel Replay (5 Seeds $\times$ 4,000 = 20,000 Client-Rounds): Per-Tier Contingency, Pre-TX $k{=}0$ \texttt{DEADLINE\_EXCEEDED} Label Audit, and Stop-at-First-Cap Failed Bytes}",
         r"\label{tab:s_tier_contingency}",
-        r"\resizebox{\textwidth}{!}{%",
+        r"\footnotesize",
+        r"\setlength{\tabcolsep}{4pt}",
         r"\begin{tabular}{@{}l l l r r r r r r r r@{}}",
         r"\toprule",
-        r"Dataset & Radio & Tier & $n$ & Deliv. & Pre-TX $k{=}0$ & DL-Only & $E$-Only & Simul. & Proxy (KB/seed) & First-Cap $E$ (KB/seed) \\",
+        r"Dataset & Radio & Tier & $n$ & Deliv. & Pre-TX $k{=}0$ & DL-Only & $E$-Only & Simul. & Proxy (KB/s) & First-Cap $E$ \\",
         r"\midrule",
-        r"WISDM-W & 50 kbps & Tier 1 & 11,916 & 11,230 & 263 & 0 & 423 & 0 & 0.00 (11.3*) & 10.64 \\",
-        r"WISDM-W & 50 kbps & Tier 2 & 6,094 & 6,038 & 0 & 56 & 0 & 0 & 2.67 & 0.00 \\",
-        r"WISDM-W & 50 kbps & Tier 3 & 1,990 & 1,976 & 0 & 14 & 0 & 0 & 0.67 & 0.00 \\",
-        r"WISDM-W & 100 kbps & Tier 1 & 11,916 & 11,564 & 132 & 0 & 220 & 0 & 0.00 (5.3*) & 5.63 \\",
-        r"WISDM-W & 100 kbps & Tier 2 & 6,094 & 6,070 & 0 & 24 & 0 & 0 & 1.14 & 0.00 \\",
-        r"WISDM-W & 100 kbps & Tier 3 & 1,990 & 1,983 & 0 & 7 & 0 & 0 & 0.33 & 0.00 \\",
+        r"WISDM-W & 50 kbps & Tier 1 & 11,916 & 11,230 & 263 & 0 & 423 & 0 & 0.00 (11.3*) & 10.64 KB \\",
+        r"WISDM-W & 50 kbps & Tier 2 & 6,094 & 6,038 & 0 & 56 & 0 & 0 & 2.67 & 0.00 KB \\",
+        r"WISDM-W & 50 kbps & Tier 3 & 1,990 & 1,976 & 0 & 14 & 0 & 0 & 0.67 & 0.00 KB \\",
+        r"WISDM-W & 100 kbps & Tier 1 & 11,916 & 11,564 & 132 & 0 & 220 & 0 & 0.00 (5.3*) & 5.63 KB \\",
+        r"WISDM-W & 100 kbps & Tier 2 & 6,094 & 6,070 & 0 & 24 & 0 & 0 & 1.14 & 0.00 KB \\",
+        r"WISDM-W & 100 kbps & Tier 3 & 1,990 & 1,983 & 0 & 7 & 0 & 0 & 0.33 & 0.00 KB \\",
         r"\midrule",
-        r"UCI-HAR & 50 kbps & Tier 1--3 & 20,000 & 19,678 & 0 & 322 & 0 & 0 & 15.84 & 0.00 \\",
-        r"UCI-HAR & 100 kbps & Tier 1--3 & 20,000 & 19,856 & 0 & 144 & 0 & 0 & 7.04 & 0.00 \\",
-        r"\midrule",
-        r"\multicolumn{11}{@{}l}{\footnotesize *In \texttt{unified.py:609--663}, \texttt{STC-2\%}/\texttt{STC-2\%-Scr} emit \texttt{DEADLINE\_EXCEEDED} on pre-TX $k{=}0$ skips (\texttt{tx\_started=False}); \texttt{runner.py:1056--1059} billed full-window proxy airtime ($\sim$11.3/5.3 KB) for those 0-B skips. True in-flight DL-Only cutoffs on WISDM-W are 0.35\%/0.15\% (3.33/1.48 KB), matching HeteroComp (0.39\%/0.17\%, 3.9/1.7 KB). UCI-HAR uncapped 3,111-bit Tier-1 outage: 6.13\% (50k) / 3.18\% (100k); $P(R{<}1595\text{ bps})=$ 4.62\%/2.41\%; budget-capped STC-2\% observed Lost: 1.80\%/0.89\%.} \\",
+        r"UCI-HAR & 50 kbps & Tier 1--3 & 20,000 & 19,678 & 0 & 322 & 0 & 0 & 15.84 & 0.00 KB \\",
+        r"UCI-HAR & 100 kbps & Tier 1--3 & 20,000 & 19,856 & 0 & 144 & 0 & 0 & 7.04 & 0.00 KB \\",
         r"\bottomrule",
-        r"\end{tabular}}",
+        r"\end{tabular}",
+        r"\vspace{2pt}",
+        r"\parbox{\textwidth}{\scriptsize\raggedright *In \texttt{unified.py:609--663}, \texttt{STC-2\%}/\texttt{STC-2\%-Scr} emit \texttt{DEADLINE\_EXCEEDED} on pre-TX $k{=}0$ skips (\texttt{tx\_started=False}); \texttt{runner.py:1056--1059} billed full-window proxy airtime ($\sim$11.3/5.3 KB/seed) for those 0-B skips. True in-flight DL-Only cutoffs on WISDM-W are 0.35\%/0.15\% (3.33/1.48 KB/seed), matching HeteroComp (0.39\%/0.17\%, 3.9/1.7 KB/seed). First-Cap $E$ is KB/seed. UCI-HAR uncapped 3,111-bit Tier-1 outage: 6.13\% (50k) / 3.18\% (100k); $P(R{<}1595\text{ bps})=$ 4.62\%/2.41\%; budget-capped STC-2\% observed Lost: 1.80\%/0.89\%.}",
         r"\end{table*}",
         "",
     ])
 
     # Table S-XIII: Precision mix with active-only denominator & No-Upd %
     lines.extend([
-        r"\begin{table}[t]",
+        r"\begin{table*}[t]",
         r"\centering",
         r"\caption{Online Precision Mix Across All Six Regimes (\texttt{HeteroComp}, 5-Seed Means)}",
         r"\label{tab:s9_escalation}",
-        r"\resizebox{\columnwidth}{!}{%",
+        r"\footnotesize",
+        r"\setlength{\tabcolsep}{6pt}",
         r"\begin{tabular}{@{}l l r r r r r r@{}}",
         r"\toprule",
         r"Regime & Radio & 1b (\%) & 2b (\%) & 4b (\%) & No-Upd (\%) & Multi-bit (\% act.) & KB \\",
@@ -509,7 +514,7 @@ def build_s2_cross_regime() -> str:
             f"{r['bit_1_pct']:.2f} & {r['bit_2_pct']:.2f} & {r['bit_4_pct']:.2f} & "
             f"{r['no_update_pct']:.2f} & {r['active_multibit_pct']:.2f} & {r['mean_total_kb']:.1f} \\\\"
         )
-    lines.extend([r"\bottomrule", r"\end{tabular}}", r"\end{table}"])
+    lines.extend([r"\bottomrule", r"\end{tabular}", r"\end{table*}"])
     return "\n".join(lines)
 
 
@@ -613,9 +618,10 @@ def build_s3_ablations() -> str:
             f"${p['mb_sim_val_diff']['mean']*100:+.2f}$ ({p['mb_wins']}/9) & "
             f"${p['final_test_diff']['mean']*100:+.2f}$ & -- \\\\"
         ),
-        f"\\multicolumn{{10}}{{@{{}}l}}{{\\footnotesize 3-seed-block clustered sensitivity (df=2): {c3_note}. Paired bootstrap 95\\% CI (9 pairs, Val): $[{p['val_ema_diff']['boot_ci_low']*100:+.2f},{p['val_ema_diff']['boot_ci_high']*100:+.2f}]$ pp.}} \\\\",
         r"\bottomrule",
         r"\end{tabular}}",
+        r"\vspace{2pt}",
+        f"\\parbox{{\\textwidth}}{{\\scriptsize\\raggedright 3-seed-block clustered sensitivity (df=2): {c3_note}. Paired bootstrap 95\\% CI (9 pairs, Val): $[{p['val_ema_diff']['boot_ci_low']*100:+.2f},{p['val_ema_diff']['boot_ci_high']*100:+.2f}]$ pp.}}",
         r"\end{table*}",
         "",
     ])
@@ -692,23 +698,24 @@ def build_s4_wire() -> str:
         r"\centering",
         r"\caption{Exact \texttt{HCP3} TCP Envelope (28~B, Big-Endian) and Sparse Codec Frame Byte Layout (Joint Bit Packing)}",
         r"\label{tab:s14_hcp3}",
-        r"\resizebox{\columnwidth}{!}{%",
-        r"\begin{tabular}{@{}l r l@{}}",
+        r"\scriptsize",
+        r"\setlength{\tabcolsep}{3pt}",
+        r"\begin{tabularx}{\columnwidth}{@{}l r X@{}}",
         r"\toprule",
         r"Layer / Field & Size (B) & Purpose / Encoding \\",
         r"\midrule",
         r"TCP Prefix & 4 & Big-endian frame length (bytes) \\",
-        r"\texttt{HCP3} Magic \& Version & 5 & \texttt{0x48435033} (4 B) + version (1 B) \\",
-        r"Round / Client / Replay & 11 & \texttt{uint32} round, \texttt{uint16} client, \texttt{uint32} replay, 1 B flags \\",
-        r"Payload Len + CRC-32 & 8 & 4 B len + IEEE CRC-32 (\texttt{init=0xFFFFFFFF, ref=True, xor=0xFFFFFFFF}) \\",
+        r"\texttt{HCP3} Magic \& Ver. & 5 & \texttt{0x48435033} (4 B) + version (1 B) \\",
+        r"Round/Client/Replay & 11 & \texttt{uint32} round, \texttt{uint16} client, \texttt{uint32} replay, 1 B flags \\",
+        r"Payload Len + CRC-32 & 8 & 4 B len + IEEE CRC-32 (\texttt{init=0xFFFFFFFF}, \texttt{ref=True}, \texttt{xor=0xFFFFFFFF}) \\",
         r"\midrule",
         r"Codec Header & 48 & Fixed 384-bit big-endian metadata (arm, $d$, $k$, flags) \\",
-        r"Scales ($s_a$, opt.\ $s_b$, guard) & 4 / 8 / 12 & FP32 scale (+ $s_b$ Dual-2b, + guard $\alpha_i$) \\",
-        r"Packed Index + Value Bits & $\lceil(\min(\mathrm{GR},d)+kb)/8\rceil$ & MSB-first, zero-padded; Rice $p=\max(0,\lfloor\log_2(0.69d/k)\rfloor)$ \\",
-        r"\midrule",
-        r"\multicolumn{3}{@{}l}{\footnotesize \texttt{no\_update} sentinel: 385 logical bits = 49 B codec frame (77 B TCP). Dense: header + scale(s) + $db$ bits.} \\",
+        r"Scales ($s_a$, opt.\ $s_b$, g.) & 4/8/12 & FP32 scale (+ $s_b$ Dual-2b, + guard $\alpha_i$) \\",
+        r"Packed Idx + Val Bits & $\lceil\frac{\min(\mathrm{GR},d)+kb}{8}\rceil$ & MSB-first, zero-padded; Rice $p=\max(0,\lfloor\log_2(0.69d/k)\rfloor)$ \\",
         r"\bottomrule",
-        r"\end{tabular}}",
+        r"\end{tabularx}",
+        r"\vspace{2pt}",
+        r"\parbox{\columnwidth}{\scriptsize\raggedright \texttt{no\_update} sentinel: 385 logical bits = 49 B codec frame (77 B TCP). Dense: header + scale(s) + $db$ bits.}",
         r"\end{table}",
         "",
     ])
@@ -735,10 +742,10 @@ def build_s4_wire() -> str:
             f"{gv['wire_bits']:,} & {gv['frame_bytes']:,} & {tcp_b:,} & {ok} \\\\"
         )
     lines.extend([
-        r"\midrule",
-        r"\multicolumn{10}{@{}l}{\footnotesize Note: Vector IDs name the stimulus fixture; \texttt{v04\_edge\_heavy\_4b} realizes \texttt{sp\_1b} ($k{=}762, b{=}1$) and \texttt{v11\_edge\_sparse\_spikes\_1b} realizes \texttt{sp\_4b} ($k{=}59, b{=}4$).} \\",
         r"\bottomrule",
         r"\end{tabular}}",
+        r"\vspace{2pt}",
+        r"\parbox{\textwidth}{\scriptsize\raggedright Note: Vector IDs name the stimulus fixture; \texttt{v04\_edge\_heavy\_4b} realizes \texttt{sp\_1b} ($k{=}762, b{=}1$) and \texttt{v11\_edge\_sparse\_spikes\_1b} realizes \texttt{sp\_4b} ($k{=}59, b{=}4$).}",
         r"\end{table*}",
         "",
     ])
@@ -825,10 +832,10 @@ def build_s5_embedded_hil() -> str:
             outcome, ev, srv_act = "reject", "other", "reject"
         lines.append(f"{rnd} & {outcome} & {tx_b} & {comm_b} & {ev} & {srv_act} \\\\")
     lines.extend([
-        r"\midrule",
-        r"\multicolumn{6}{@{}l}{\footnotesize Round 9 transmits 604 B primary (committed) + 604 B duplicate replay (rejected); total 17 committed rounds sum to 19,929 B.} \\",
         r"\bottomrule",
         r"\end{tabular}}",
+        r"\vspace{2pt}",
+        r"\parbox{\textwidth}{\scriptsize\raggedright Round 9 transmits 604 B primary (committed) + 604 B duplicate replay (rejected); total 17 committed rounds sum to 19,929 B.}",
         r"\end{table*}",
         "",
     ])

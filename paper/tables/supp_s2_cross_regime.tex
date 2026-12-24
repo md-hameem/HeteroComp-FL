@@ -36,10 +36,10 @@ stc\_capped\_gr & $+2.39$ & $+2.07$ & $+2.02$ & $+1.66$ & $+1.72$ & $+1.97$ & $+
 dense\_sign\_ef & $+9.78$ & $+7.25$ & $+7.36$ & $+10.15$ & $+6.23$ & $+8.16$ & $+10.64$ & 0.0004 & 6 & 0.0009 \\
 anycost\_rate\_map & $+11.10$ & $+10.78$ & $+9.79$ & $+11.90$ & $+9.66$ & $+10.65$ & $+25.44$ & $1.42e-05$ & 2 & $8.50e-05$ \\
 fedsparq & $+29.03$ & $+28.70$ & $+30.05$ & $+34.21$ & $+28.87$ & $+30.17$ & $+29.11$ & $8.29e-06$ & 1 & $5.80e-05$ \\
-\midrule
-\multicolumn{11}{@{}l}{\footnotesize Pairwise $B_{\mathrm{pair}}=\min(B_{\mathrm{HC}}, B_{\mathrm{base}})$ using \texttt{sim\_cum\_bytes} ($1024$ B/KB), last round $\le B_{\mathrm{pair}}$ (zero-order hold, no extrapolation). Regret uses finite set $S_{\mathrm{ref}}=\{\text{HC},\text{STC-Best-Val},\text{TopK2-5\%},\text{STC-2\%}\}$ at $B_{\mathrm{ref}}=\min_{m\in S_{\mathrm{ref}}} B_m$.} \\
 \bottomrule
 \end{tabular}}
+\vspace{2pt}
+\parbox{\textwidth}{\scriptsize\raggedright Pairwise $B_{\mathrm{pair}}=\min(B_{\mathrm{HC}}, B_{\mathrm{base}})$ using \texttt{sim\_cum\_bytes} ($1024$ B/KB), last round $\le B_{\mathrm{pair}}$ (zero-order hold, no extrapolation). Regret uses finite set $S_{\mathrm{ref}}=\{\text{HC},\text{STC-Best-Val},\text{TopK2-5\%},\text{STC-2\%}\}$ at $B_{\mathrm{ref}}=\min_{m\in S_{\mathrm{ref}}} B_m$.}
 \end{table*}
 
 \begin{table*}[t]
@@ -277,10 +277,10 @@ Radio & Dataset & Method & Val EMA & Test & Deliv.\ (\%) & Abst\% & Lost\% & $E$
 100kbps\_tight & edge\_iiot & stc\_capped\_gr\_02 & 0.3633 & 0.3714 & 99.31 & 0.00 & 0.69 & 0.00 & 1408.0 & 6.5 & 1414.5 \\
 100kbps\_tight & edge\_iiot & stc\_capped\_gr\_02\_screened & 0.3633 & 0.3714 & 99.31 & 0.00 & 0.69 & 0.00 & 1408.0 & 6.5 & 1414.5 \\
 100kbps\_tight & edge\_iiot & heterocomp & 0.3704 & 0.3839 & 99.25 & 0.02 & 0.74 & 0.00 & 1494.6 & 7.4 & 1502.0 \\
-\midrule
-\multicolumn{12}{@{}l}{\footnotesize Paired (30 cells, unadj.): HeteroComp $-$ STC-2\%-Scr: MB 12/30 ($-0.37$~pp, $p=0.2090$); Test 21/30 ($+0.38$~pp, $p=0.1795$). Only WISDM-W cuts deadline-cutoff waste proxy.} \\
 \bottomrule
 \end{tabular}}
+\vspace{2pt}
+\parbox{\textwidth}{\scriptsize\raggedright Paired (30 cells, unadj.): HeteroComp $-$ STC-2\%-Scr: MB 12/30 ($-0.37$~pp, $p=0.2090$); Test 21/30 ($+0.38$~pp, $p=0.1795$). Legacy Waste Proxy KB includes pre-TX $k{=}0$ skips billed as deadline losses on STC-2\%/STC-2\%-Scr; see Table~\ref{tab:s_tier_contingency} for true replay-separated in-flight cutoffs (0.35\%/0.15\% vs.\ 0.39\%/0.17\%).}
 \end{table*}
 
 \begin{table*}[t]
@@ -324,31 +324,33 @@ rc\_non\_iid (100kbps) & 100kbps\_tight & topk2\_capped\_gr\_05 & 96.31 & 0.00 &
 \centering
 \caption{Deterministic CPU Channel Replay (5 Seeds $\times$ 4,000 = 20,000 Client-Rounds): Per-Tier Contingency, Pre-TX $k{=}0$ \texttt{DEADLINE\_EXCEEDED} Label Audit, and Stop-at-First-Cap Failed Bytes}
 \label{tab:s_tier_contingency}
-\resizebox{\textwidth}{!}{%
+\footnotesize
+\setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}l l l r r r r r r r r@{}}
 \toprule
-Dataset & Radio & Tier & $n$ & Deliv. & Pre-TX $k{=}0$ & DL-Only & $E$-Only & Simul. & Proxy (KB/seed) & First-Cap $E$ (KB/seed) \\
+Dataset & Radio & Tier & $n$ & Deliv. & Pre-TX $k{=}0$ & DL-Only & $E$-Only & Simul. & Proxy (KB/s) & First-Cap $E$ \\
 \midrule
-WISDM-W & 50 kbps & Tier 1 & 11,916 & 11,230 & 263 & 0 & 423 & 0 & 0.00 (11.3*) & 10.64 \\
-WISDM-W & 50 kbps & Tier 2 & 6,094 & 6,038 & 0 & 56 & 0 & 0 & 2.67 & 0.00 \\
-WISDM-W & 50 kbps & Tier 3 & 1,990 & 1,976 & 0 & 14 & 0 & 0 & 0.67 & 0.00 \\
-WISDM-W & 100 kbps & Tier 1 & 11,916 & 11,564 & 132 & 0 & 220 & 0 & 0.00 (5.3*) & 5.63 \\
-WISDM-W & 100 kbps & Tier 2 & 6,094 & 6,070 & 0 & 24 & 0 & 0 & 1.14 & 0.00 \\
-WISDM-W & 100 kbps & Tier 3 & 1,990 & 1,983 & 0 & 7 & 0 & 0 & 0.33 & 0.00 \\
+WISDM-W & 50 kbps & Tier 1 & 11,916 & 11,230 & 263 & 0 & 423 & 0 & 0.00 (11.3*) & 10.64 KB \\
+WISDM-W & 50 kbps & Tier 2 & 6,094 & 6,038 & 0 & 56 & 0 & 0 & 2.67 & 0.00 KB \\
+WISDM-W & 50 kbps & Tier 3 & 1,990 & 1,976 & 0 & 14 & 0 & 0 & 0.67 & 0.00 KB \\
+WISDM-W & 100 kbps & Tier 1 & 11,916 & 11,564 & 132 & 0 & 220 & 0 & 0.00 (5.3*) & 5.63 KB \\
+WISDM-W & 100 kbps & Tier 2 & 6,094 & 6,070 & 0 & 24 & 0 & 0 & 1.14 & 0.00 KB \\
+WISDM-W & 100 kbps & Tier 3 & 1,990 & 1,983 & 0 & 7 & 0 & 0 & 0.33 & 0.00 KB \\
 \midrule
-UCI-HAR & 50 kbps & Tier 1--3 & 20,000 & 19,678 & 0 & 322 & 0 & 0 & 15.84 & 0.00 \\
-UCI-HAR & 100 kbps & Tier 1--3 & 20,000 & 19,856 & 0 & 144 & 0 & 0 & 7.04 & 0.00 \\
-\midrule
-\multicolumn{11}{@{}l}{\footnotesize *In \texttt{unified.py:609--663}, \texttt{STC-2\%}/\texttt{STC-2\%-Scr} emit \texttt{DEADLINE\_EXCEEDED} on pre-TX $k{=}0$ skips (\texttt{tx\_started=False}); \texttt{runner.py:1056--1059} billed full-window proxy airtime ($\sim$11.3/5.3 KB) for those 0-B skips. True in-flight DL-Only cutoffs on WISDM-W are 0.35\%/0.15\% (3.33/1.48 KB), matching HeteroComp (0.39\%/0.17\%, 3.9/1.7 KB). UCI-HAR uncapped 3,111-bit Tier-1 outage: 6.13\% (50k) / 3.18\% (100k); $P(R{<}1595\text{ bps})=$ 4.62\%/2.41\%; budget-capped STC-2\% observed Lost: 1.80\%/0.89\%.} \\
+UCI-HAR & 50 kbps & Tier 1--3 & 20,000 & 19,678 & 0 & 322 & 0 & 0 & 15.84 & 0.00 KB \\
+UCI-HAR & 100 kbps & Tier 1--3 & 20,000 & 19,856 & 0 & 144 & 0 & 0 & 7.04 & 0.00 KB \\
 \bottomrule
-\end{tabular}}
+\end{tabular}
+\vspace{2pt}
+\parbox{\textwidth}{\scriptsize\raggedright *In \texttt{unified.py:609--663}, \texttt{STC-2\%}/\texttt{STC-2\%-Scr} emit \texttt{DEADLINE\_EXCEEDED} on pre-TX $k{=}0$ skips (\texttt{tx\_started=False}); \texttt{runner.py:1056--1059} billed full-window proxy airtime ($\sim$11.3/5.3 KB/seed) for those 0-B skips. True in-flight DL-Only cutoffs on WISDM-W are 0.35\%/0.15\% (3.33/1.48 KB/seed), matching HeteroComp (0.39\%/0.17\%, 3.9/1.7 KB/seed). First-Cap $E$ is KB/seed. UCI-HAR uncapped 3,111-bit Tier-1 outage: 6.13\% (50k) / 3.18\% (100k); $P(R{<}1595\text{ bps})=$ 4.62\%/2.41\%; budget-capped STC-2\% observed Lost: 1.80\%/0.89\%.}
 \end{table*}
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering
 \caption{Online Precision Mix Across All Six Regimes (\texttt{HeteroComp}, 5-Seed Means)}
 \label{tab:s9_escalation}
-\resizebox{\columnwidth}{!}{%
+\footnotesize
+\setlength{\tabcolsep}{6pt}
 \begin{tabular}{@{}l l r r r r r r@{}}
 \toprule
 Regime & Radio & 1b (\%) & 2b (\%) & 4b (\%) & No-Upd (\%) & Multi-bit (\% act.) & KB \\
@@ -360,5 +362,5 @@ rc\_non\_iid (100kbps) & 100kbps\_tight & 77.42 & 18.57 & 2.21 & 1.80 & 21.16 & 
 50kbps\_extreme (alpha=0.1) & 50kbps\_extreme & 72.25 & 21.57 & 2.69 & 3.48 & 25.14 & 1444.1 \\
 250kbps\_loose (alpha=0.1) & 250kbps\_loose & 75.44 & 21.67 & 2.34 & 0.55 & 24.14 & 1499.2 \\
 \bottomrule
-\end{tabular}}
-\end{table}
+\end{tabular}
+\end{table*}

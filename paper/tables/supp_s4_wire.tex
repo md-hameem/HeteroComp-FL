@@ -2,23 +2,24 @@
 \centering
 \caption{Exact \texttt{HCP3} TCP Envelope (28~B, Big-Endian) and Sparse Codec Frame Byte Layout (Joint Bit Packing)}
 \label{tab:s14_hcp3}
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{@{}l r l@{}}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\columnwidth}{@{}l r X@{}}
 \toprule
 Layer / Field & Size (B) & Purpose / Encoding \\
 \midrule
 TCP Prefix & 4 & Big-endian frame length (bytes) \\
-\texttt{HCP3} Magic \& Version & 5 & \texttt{0x48435033} (4 B) + version (1 B) \\
-Round / Client / Replay & 11 & \texttt{uint32} round, \texttt{uint16} client, \texttt{uint32} replay, 1 B flags \\
-Payload Len + CRC-32 & 8 & 4 B len + IEEE CRC-32 (\texttt{init=0xFFFFFFFF, ref=True, xor=0xFFFFFFFF}) \\
+\texttt{HCP3} Magic \& Ver. & 5 & \texttt{0x48435033} (4 B) + version (1 B) \\
+Round/Client/Replay & 11 & \texttt{uint32} round, \texttt{uint16} client, \texttt{uint32} replay, 1 B flags \\
+Payload Len + CRC-32 & 8 & 4 B len + IEEE CRC-32 (\texttt{init=0xFFFFFFFF}, \texttt{ref=True}, \texttt{xor=0xFFFFFFFF}) \\
 \midrule
 Codec Header & 48 & Fixed 384-bit big-endian metadata (arm, $d$, $k$, flags) \\
-Scales ($s_a$, opt.\ $s_b$, guard) & 4 / 8 / 12 & FP32 scale (+ $s_b$ Dual-2b, + guard $\alpha_i$) \\
-Packed Index + Value Bits & $\lceil(\min(\mathrm{GR},d)+kb)/8\rceil$ & MSB-first, zero-padded; Rice $p=\max(0,\lfloor\log_2(0.69d/k)\rfloor)$ \\
-\midrule
-\multicolumn{3}{@{}l}{\footnotesize \texttt{no\_update} sentinel: 385 logical bits = 49 B codec frame (77 B TCP). Dense: header + scale(s) + $db$ bits.} \\
+Scales ($s_a$, opt.\ $s_b$, g.) & 4/8/12 & FP32 scale (+ $s_b$ Dual-2b, + guard $\alpha_i$) \\
+Packed Idx + Val Bits & $\lceil\frac{\min(\mathrm{GR},d)+kb}{8}\rceil$ & MSB-first, zero-padded; Rice $p=\max(0,\lfloor\log_2(0.69d/k)\rfloor)$ \\
 \bottomrule
-\end{tabular}}
+\end{tabularx}
+\vspace{2pt}
+\parbox{\columnwidth}{\scriptsize\raggedright \texttt{no\_update} sentinel: 385 logical bits = 49 B codec frame (77 B TCP). Dense: header + scale(s) + $db$ bits.}
 \end{table}
 
 \begin{table*}[t]
@@ -45,10 +46,10 @@ v12\_edge\_smooth\_dense\_2b & dense\_2b & 2 & 15,247 & 15,247 & 0 & 30,942 & 3,
 v13\_wisdm\_energy\_infeasible & no\_update & 0 & 11,218 & 0 & 0 & 385 & 49 & 77 & Pass \\
 v14\_wisdm\_bitmask\_crossover & sp\_1b & 1 & 11,218 & 3,800 & 2 & 15,434 & 1,930 & 1,958 & Pass \\
 v15\_edge\_guard\_alpha & sp\_1b & 1 & 15,247 & 200 & 1 & 2,246 & 281 & 309 & Pass \\
-\midrule
-\multicolumn{10}{@{}l}{\footnotesize Note: Vector IDs name the stimulus fixture; \texttt{v04\_edge\_heavy\_4b} realizes \texttt{sp\_1b} ($k{=}762, b{=}1$) and \texttt{v11\_edge\_sparse\_spikes\_1b} realizes \texttt{sp\_4b} ($k{=}59, b{=}4$).} \\
 \bottomrule
 \end{tabular}}
+\vspace{2pt}
+\parbox{\textwidth}{\scriptsize\raggedright Note: Vector IDs name the stimulus fixture; \texttt{v04\_edge\_heavy\_4b} realizes \texttt{sp\_1b} ($k{=}762, b{=}1$) and \texttt{v11\_edge\_sparse\_spikes\_1b} realizes \texttt{sp\_4b} ($k{=}59, b{=}4$).}
 \end{table*}
 
 \begin{table*}[t]

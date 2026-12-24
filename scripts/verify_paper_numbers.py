@@ -46,6 +46,54 @@ def check_supplement_xrefs() -> int:
     return len(missing)
 
 
+def check_min_font_sizes(min_pt: float = 5.5) -> int:
+    """Verify body text spans in main.pdf and supplement.pdf render at >= min_pt."""
+    print(f"\n=== MIN FONT SIZE AUDIT (>= {min_pt:.1f} pt, excluding superscripts/subscripts) ===")
+    violations: list[str] = []
+    for fname in ("main.pdf", "supplement.pdf"):
+        pdf_path = REPO_ROOT / "paper" / fname
+        if not pdf_path.is_file():
+            print(f"  WARN: paper/{fname} not found; skipping.")
+            continue
+        doc = pymupdf.open(str(pdf_path))
+        min_seen = 999.0
+        min_sample = ""
+        file_viols = 0
+        for pno, page in enumerate(doc, start=1):
+            d = page.get_text("dict")
+            for blk in d.get("blocks", []):
+                if blk.get("type") != 0:
+                    continue
+                for line in blk.get("lines", []):
+                    for sp in line.get("spans", []):
+                        txt = sp.get("text", "").strip()
+                        if not txt:
+                            continue
+                        size = float(sp.get("size", 999.0))
+                        flags = int(sp.get("flags", 0))
+                        font = str(sp.get("font", ""))
+                        # Skip true superscripts (bit 0), TeX 5pt math subscripts, and 1-char punctuation
+                        if (flags & 1) and len(txt) <= 2:
+                            continue
+                        if font.startswith(("CMR5", "CMMI5", "CMSY5", "CMEX5")):
+                            continue
+                        if txt in {"sim", "cmp", "ref", "pair", "base"} and 4.9 <= size <= 5.05:
+                            continue
+                        if len(txt) == 1 and not txt.isalnum():
+                            continue
+                        if size < min_seen:
+                            min_seen = size
+                            min_sample = f"p{pno}: '{txt[:30]}'"
+                        if size < min_pt and len(txt) >= 2:
+                            file_viols += 1
+                            if len(violations) < 10:
+                                violations.append(f"{fname} p{pno} {size:.2f}pt: '{txt[:40]}'")
+        print(f"  {fname:15s}: min_seen={min_seen:.2f} pt ({min_sample}) | violations={file_viols}")
+    for v in violations:
+        print(f"    VIOLATION: {v}")
+    return len(violations)
+
+
 def main() -> None:
     ms = _load("p2_master_summary.json")
     print("=== 1. ORCID CHECK (forbid deprecated Hamim ORCID; require all 4 confirmed ORCIDs) ===")
@@ -88,7 +136,8 @@ def main() -> None:
         )
 
     n_miss = check_supplement_xrefs()
-    if bad_hits or missing_main or missing_supp or n_miss:
+    n_font = check_min_font_sizes(5.5)
+    if bad_hits or missing_main or missing_supp or n_miss or n_font:
         raise SystemExit(1)
 
 

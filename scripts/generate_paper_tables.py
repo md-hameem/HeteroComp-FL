@@ -58,21 +58,21 @@ def generate_tab1_models_protocol() -> None:
         return 0.0, 0.0
 
     specs = [
-        ("uci_har", "UCI-HAR", "UCIHarMLP", 19238, "C11 + ESP32-S3"),
-        ("wisdm", "WISDM-W", "DSCNN1D+GN", 11218, "C11 codec + Sim"),
-        ("edge_iiot", "Edge-IIoTset", "EdgeIIoTMLP", 15247, "C11 + ESP32-S3"),
+        ("uci_har", "UCI-HAR", "MLP", 19238, "C11+S3"),
+        ("wisdm", "WISDM-W", "DSCNN", 11218, "Codec+Sim"),
+        ("edge_iiot", "Edge-IIoT", "MLP", 15247, "C11+S3"),
     ]
     lines = [
         r"\begin{table}[t]",
         r"\centering",
         r"\caption{Compact Models, Analytic Tier-1 Round Compute, and Exact 2\% Sparse Wire Profile (TCP-Framed \texttt{HCP3})}",
         r"\label{tab:models_protocol}",
-        r"\setlength{\tabcolsep}{3.0pt}",
+        r"\scriptsize",
+        r"\setlength{\tabcolsep}{1.6pt}",
         r"\renewcommand{\arraystretch}{1.12}",
-        r"\resizebox{\columnwidth}{!}{%",
         r"\begin{tabular}{@{}l r r r r r l@{}}",
         r"\toprule",
-        r"Dataset / Model & $d$ & $E_{\mathrm{cmp}}$ (J) & 2\%-1b (B) & 2\%-2b (B) & GR vs.\ Mask/u16 & Scope \\",
+        r"Dataset & $d$ & $E_{\mathrm{cmp}}$ & 2\%-1b & 2\%-2b & GR M/u16 & Scope \\",
         r"\midrule",
     ]
     for ds_key, ds_lbl, m_lbl, d, scope in specs:
@@ -84,15 +84,16 @@ def generate_tab1_models_protocol() -> None:
         fp32_b = d * 4 + 28
         ratio_1b = fp32_b / b1_tcp if b1_tcp else 0.0
         lines.append(
-            f"{ds_lbl} ({m_lbl}) & {d:,} & {e_cmp:.2f} & "
-            f"{b1_tcp} ({ratio_1b:.0f}$\\times$) & {b2_tcp} & "
-            f"{gm:.1f}\\% / {gu:.1f}\\% & {scope} \\\\"
+            f"{ds_lbl} ({m_lbl}) & {d:,} & {e_cmp:.2f}\\,J & "
+            f"{b1_tcp}\\,B ({ratio_1b:.0f}$\\times$) & {b2_tcp}\\,B & "
+            f"{gm:.1f}/{gu:.1f}\\% & {scope} \\\\"
         )
     lines.extend(
         [
             r"\bottomrule",
-            r"\end{tabular}%",
-            r"}",
+            r"\end{tabular}",
+            r"\vspace{2pt}",
+            r"\parbox{\columnwidth}{\scriptsize\raggedright Models: \texttt{UCIHarMLP}, \texttt{DSCNN1D+GN+Stats}, \texttt{EdgeIIoTMLP}. GR M/u16 = Golomb-Rice savings vs.\ raw bitmask / \texttt{uint16}. S3 = ESP32-S3-DevKitC-1 N8R8.}",
             r"\end{table}",
             "",
         ]

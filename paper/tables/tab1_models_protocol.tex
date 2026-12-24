@@ -2,17 +2,18 @@
 \centering
 \caption{Compact Models, Analytic Tier-1 Round Compute, and Exact 2\% Sparse Wire Profile (TCP-Framed \texttt{HCP3})}
 \label{tab:models_protocol}
-\setlength{\tabcolsep}{3.0pt}
+\scriptsize
+\setlength{\tabcolsep}{1.6pt}
 \renewcommand{\arraystretch}{1.12}
-\resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}l r r r r r l@{}}
 \toprule
-Dataset / Model & $d$ & $E_{\mathrm{cmp}}$ (J) & 2\%-1b (B) & 2\%-2b (B) & GR vs.\ Mask/u16 & Scope \\
+Dataset & $d$ & $E_{\mathrm{cmp}}$ & 2\%-1b & 2\%-2b & GR M/u16 & Scope \\
 \midrule
-UCI-HAR (UCIHarMLP) & 19,238 & 0.38 & 470 (164$\times$) & 522 & 85.8\% / 55.6\% & C11 + ESP32-S3 \\
-WISDM-W (DSCNN1D+GN) & 11,218 & 2.79 & 306 (147$\times$) & 338 & 85.9\% / 55.8\% & C11 codec + Sim \\
-Edge-IIoTset (EdgeIIoTMLP) & 15,247 & 0.37 & 389 (157$\times$) & 432 & 85.8\% / 55.6\% & C11 + ESP32-S3 \\
+UCI-HAR (MLP) & 19,238 & 0.38\,J & 470\,B (164$\times$) & 522\,B & 85.8/55.6\% & C11+S3 \\
+WISDM-W (DSCNN) & 11,218 & 2.79\,J & 306\,B (147$\times$) & 338\,B & 85.9/55.8\% & Codec+Sim \\
+Edge-IIoT (MLP) & 15,247 & 0.37\,J & 389\,B (157$\times$) & 432\,B & 85.8/55.6\% & C11+S3 \\
 \bottomrule
-\end{tabular}%
-}
+\end{tabular}
+\vspace{2pt}
+\parbox{\columnwidth}{\scriptsize\raggedright Models: \texttt{UCIHarMLP}, \texttt{DSCNN1D+GN+Stats}, \texttt{EdgeIIoTMLP}. GR M/u16 = Golomb-Rice savings vs.\ raw bitmask / \texttt{uint16}. S3 = ESP32-S3-DevKitC-1 N8R8.}
 \end{table}

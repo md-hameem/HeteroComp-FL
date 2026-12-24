@@ -2,8 +2,9 @@
 \centering
 \caption{Simulation Fleet Tiers, Radio Profiles, Frozen Controller Hyperparameters, and Full Provenance}
 \label{tab:s1_protocol}
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{@{}l l l@{}}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{@{}l l X@{}}
 \toprule
 Category & Parameter / Profile & Exact Specification \\
 \midrule
@@ -20,9 +21,9 @@ Controller & Frozen operating point & $\lambda_{\mathrm{rd}}=32.0$ ($\lambda_{\m
 Target Rule & $\tau_{d,\alpha}$ & Per-seed: HAR/WISDM $\lfloor 1000(A_{\mathrm{ref},s}{-}0.01)\rfloor/1000$; Edge-IIoT $A_{\mathrm{ref},s}{-}0.02$ (averaged over 5 seeds); 2-round streak; NR if reached $<5$ \\
 Proxy Baselines & AnyCost / FedSparQ & AnyCost uses an offline first-fit rate ladder (dense 2b/1b $\to$ sparse 25\%/10\%/5\%/2\%) against $B_i^{\max}$; FedSparQ uses EMA threshold ($0.9/0.1$, argmax fallback) + FP16 sparse coding (32b explicit index) \\
 Splits & Outer vs.\ Selection Seed & \texttt{outer\_split\_seed} $=13$ (locked across all 5 FL seeds); selection seed $=13$ \\
-Provenance SHA-256 & \texttt{prep\_val} / anchors & \texttt{d0663caeb4aee9a23982cb3d7ec6705d1b1023ed4f60bb03eea9378e827f7f3d} \\
+Provenance SHA-256 & \texttt{prep\_val} / anchors & \texttt{d0663caeb4aee9a23982cb3d7ec6705d}\newline\texttt{1b1023ed4f60bb03eea9378e827f7f3d} \\
 \bottomrule
-\end{tabular}}
+\end{tabularx}
 \end{table*}
 
 \begin{table*}[t]
@@ -62,10 +63,10 @@ wisdm & DSCNN1D & 11,218 & sgd(lr=0.02) & 0.6179 & 0.6141 & 35/8/8 disjoint subj
 wisdm & DSCNN1D & 11,218 & adam(lr=0.001) & 0.6156 & 0.6120 & -- \\
 edge\_iiot & EdgeIIoTMLP & 15,247 & sgd(lr=0.05) & 0.4812 & 0.4352 & Dedup $-$333,473 rows; 1-feat \texttt{dns.qry.name.len} 0.9999$\to$0.7233 \\
 edge\_iiot & EdgeIIoTMLP & 15,247 & adam(lr=0.001) & 0.5507 & 0.5251 & 46-feat NB 0.6020$\to$0.2736; mixed abs.\ cols 7$\to$0; cross-dup=0 \\
-\midrule
-\multicolumn{7}{@{}l}{\footnotesize Edge-IIoTset splits use 10/2/3 row-order contiguous chunks of deduplicated flows (not guaranteed independent capture sessions). 17 leaky/ID/label columns removed prior to 46-feature encoding.} \\
 \bottomrule
 \end{tabular}}
+\vspace{2pt}
+\parbox{\textwidth}{\scriptsize\raggedright Edge-IIoTset splits use 10/2/3 row-order contiguous chunks of deduplicated flows (not guaranteed independent capture sessions). 17 leaky/ID/label columns removed prior to 46-feature encoding.}
 \end{table*}
 
 \begin{table*}[t]
@@ -89,10 +90,10 @@ track\_b|alpha=0.1|wisdm & 0.45676 & 0.47954 & 0.50613 & 0.47782 & 0.49064 & 0.4
 track\_b|alpha=0.5|edge\_iiot & 0.39672 & 0.37853 & 0.38534 & 0.40394 & 0.38626 & 0.39016 & 0.37014 \\
 track\_b|alpha=0.5|uci\_har & 0.95478 & 0.96348 & 0.95470 & 0.95285 & 0.96179 & 0.95752 & 0.94680 \\
 track\_b|alpha=0.5|wisdm & 0.56708 & 0.59079 & 0.57845 & 0.57690 & 0.57123 & 0.57689 & 0.56640 \\
-\midrule
-\multicolumn{8}{@{}l}{\footnotesize HAR/WISDM $\bar\tau=\frac{1}{5}\sum_s \lfloor 1000(A_{\mathrm{ref},s}-0.01)\rfloor/1000$ (exact diff $=0$); Edge-IIoT $\bar\tau=\frac{1}{5}\sum_s(A_{\mathrm{ref},s}-0.02)$ (diff $\le 2\times10^{-5}$). NR when reached $<5$.} \\
 \bottomrule
 \end{tabular}}
+\vspace{2pt}
+\parbox{\textwidth}{\scriptsize\raggedright HAR/WISDM $\bar\tau=\frac{1}{5}\sum_s \lfloor 1000(A_{\mathrm{ref},s}-0.01)\rfloor/1000$ (exact diff $=0$); Edge-IIoT $\bar\tau=\frac{1}{5}\sum_s(A_{\mathrm{ref},s}-0.02)$ (diff $\le 2\times10^{-5}$). NR when reached $<5$.}
 \end{table*}
 
 \begin{table*}[t]
