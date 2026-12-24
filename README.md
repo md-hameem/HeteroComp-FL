@@ -20,10 +20,10 @@ Mohammad Hamim ([`0000-0002-2503-4202`](https://orcid.org/0000-0002-2503-4202)),
 
 ## Project Status
 
-- **Completed Campaign:** **Protocol v7 P2 Evidence Sweep — 100% Complete (`765/765` runs = `132` Validation-only `prep_val` + `633` Test runs across `main`, `radios`, `alpha05`, `rc_non_iid`, `ablations`, `int8_dl`, `0` failures).**
+- **Completed Campaign:** **Protocol v7 P2 Evidence Sweep — 100% Complete (`804/804` runs = `132` Validation-only `prep_val` + `633` Test + `30` `stc_capped_gr_02_screened` + `9` fixed `heterocomp_clipped_2b` audit controls, `0` failures).**
 - **Stage P1 (C11 Host Core) Verified:** `15/15` codec/wire vectors bit-exact, `4/4` malformed frames rejected, `UCIHarMLP` / `EdgeIIoTMLP` single-step parity within `rtol=1e-5, atol=1e-6`, peak Internal SRAM `134,672` B (`73.1%` of `180 KiB` budget) and PSRAM `3,833,904` B; zero `malloc` in `csrc/src/`. See [`csrc/README.md`](csrc/README.md).
-- **Stage P3 (ESP32-S3 Firmware & HIL) Code + Host Loopback Verified:** `firmware/esp32s3/` and `scripts/esp32_hil_server.py` pass `93/93` `pytest` and exercise ACK/NACK, replay idempotency, and bad-CRC rejection over TCP `127.0.0.1` (`experiments/esp32s3_hil_log.json`, explicitly `client_kind: "host_loopback_c11_core"`, `physical_hardware_verified: false`). Physical build/flash/benchmark on `ESP32-S3-DevKitC-1 N8R8` with ESP-IDF v5.x remains **pending**. See [`firmware/esp32s3/README.md`](firmware/esp32s3/README.md).
-- **Code Verification:** `93/93` `pytest` passing, `mypy src` clean (`31` files), `ruff check src tests scripts` clean.
+- **Stage P3 (ESP32-S3 Firmware & HIL) Code + Host Loopback Verified:** `firmware/esp32s3/` and `scripts/esp32_hil_server.py` (15-step workload) pass `97/97` `pytest` and exercise ACK/NACK, replay idempotency, and bad-CRC rejection over TCP `127.0.0.1` (`experiments/esp32s3_hil_log.json`, explicitly `client_kind: "host_loopback_c11_core"`, `physical_hardware_verified: false`). Physical build/flash/benchmark on `ESP32-S3-DevKitC-1 N8R8` with ESP-IDF v5.x remains **pending**. See [`firmware/esp32s3/README.md`](firmware/esp32s3/README.md).
+- **Code Verification:** `97/97` `pytest` passing (`0` warnings), `mypy src` clean (`31` files), `ruff check src tests scripts` clean.
 
 ### Key Verified Results (Protocol v7, `633` Test Runs — [`experiments/P2_MASTER_SUMMARY.md`](experiments/P2_MASTER_SUMMARY.md))
 

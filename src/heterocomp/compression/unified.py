@@ -116,6 +116,7 @@ def _quantize_sparse_subset(
     bit_width: int,
     clip_percentile: float = 99.9,
     clipped_2bit: bool = False,
+    clip_threshold: float | None = None,
 ) -> tuple[np.ndarray, float, float | None]:
     """Quantize selected coordinates and return ``(q_vals, scale_a, scale_b)``.
 
@@ -130,7 +131,9 @@ def _quantize_sparse_subset(
     if bit_width == 2:
         if clipped_2bit:
             q_vals, c1, c2 = clipped_symmetric_2bit_quantize_np(
-                vals, clip_percentile=clip_percentile
+                vals,
+                clip_percentile=clip_percentile,
+                clip_threshold=clip_threshold,
             )
         else:
             q_vals, c1, c2 = dual_init_2bit_quantize_np(vals)
@@ -312,12 +315,22 @@ class UnifiedRDController:
             q_d1, mu_d1 = scaled_sign_1bit_quantize_np(r_np)
             _consider_arm("dense_1b", d, 1, w_d1, 0.0, r_np, q_d1, mu_d1, None, None)
 
+        # Full-vector 99.9% quantile threshold used when clipped_2bit=True so clipping is
+        # genuinely active on sparse Top-k subsets (where k <= 1000).
+        full_clip_thresh: float | None = None
+        if self.clipped_2bit and self.clipping_percentile < 100.0 and d > 1:
+            full_clip_thresh = float(
+                np.quantile(np.abs(r_np).astype(np.float64), self.clipping_percentile / 100.0)
+            )
+
         # 2. Dense 2-bit Dual-Init arm
         w_d2 = dense_wire_bits(2, d, extra_scale_bits=32)
         if w_d2 <= total_bit_budget:
             if self.clipped_2bit:
                 q_d2, c1_d2, c2_d2 = clipped_symmetric_2bit_quantize_np(
-                    r_np, clip_percentile=self.clipping_percentile
+                    r_np,
+                    clip_percentile=self.clipping_percentile,
+                    clip_threshold=full_clip_thresh,
                 )
             else:
                 q_d2, c1_d2, c2_d2 = dual_init_2bit_quantize_np(r_np)
@@ -372,6 +385,7 @@ class UnifiedRDController:
                     bit_width=b_cand,
                     clip_percentile=self.clipping_percentile,
                     clipped_2bit=self.clipped_2bit,
+                    clip_threshold=full_clip_thresh,
                 )
                 _consider_arm(
                     f"sp_{b_cand}b",

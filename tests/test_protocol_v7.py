@@ -370,6 +370,42 @@ class TestProtocolV7(unittest.TestCase):
         self.assertEqual(len(cent_payload), 6)
         self.assertTrue(all(row["status"] == "ok" for row in cent_payload))
 
+    def test_clipped_2bit_strictly_differs_on_spike_vector_k305(self) -> None:
+        import torch
+
+        from heterocomp.compression.quantizer import (
+            clipped_symmetric_2bit_quantize_np,
+            dual_init_2bit_quantize_np,
+        )
+        from heterocomp.compression.unified import UnifiedRDController
+
+        # 1. Direct subset call with k=305 (previously silent no-op via ceil(0.999*305)==305)
+        vals_k = np.full(305, 0.01, dtype=np.float32)
+        vals_k[0] = 100.0
+        q_unclip, _, c2_u = dual_init_2bit_quantize_np(vals_k)
+        q_clip, _, c2_c = clipped_symmetric_2bit_quantize_np(vals_k, clip_percentile=99.9)
+        self.assertFalse(np.allclose(q_unclip, q_clip))
+        self.assertLess(c2_c, c2_u)
+
+        # 2. Controller-level comparison on full residual d=15247 (Edge-IIoT dim)
+        r_np = np.full(15247, 0.01, dtype=np.float32)
+        r_np[0] = 100.0
+        g_t = torch.from_numpy(r_np)
+        e_t = torch.zeros_like(g_t)
+        ctrl_u = UnifiedRDController(lambda_rd=32.0, delta_min=0.05, clipped_2bit=False)
+        ctrl_c = UnifiedRDController(lambda_rd=32.0, delta_min=-1.0, clipped_2bit=True)
+        res_u, _ = ctrl_u.compress(g_t, e_t, total_bit_budget=40_000)
+        res_c, _ = ctrl_c.compress(g_t, e_t, total_bit_budget=40_000)
+        self.assertTrue(res_u.valid_update and res_c.valid_update)
+        self.assertNotEqual(res_u.realized_delta, res_c.realized_delta)
+        self.assertFalse(torch.allclose(res_u.compressed_delta, res_c.compressed_delta))
+
+        # 3. Sub-block filter schedules strictly the 9 clipped_2b rerun jobs
+        cfg = load_config(ROOT_DIR / "configs" / "p2_evidence.yaml")
+        c2b_jobs = build_p2_jobs(cfg, "audit_clipped_2b")
+        self.assertEqual(len(c2b_jobs), 9)
+        self.assertTrue(all(j.method == "heterocomp_clipped_2b" for j in c2b_jobs))
+
 
 if __name__ == "__main__":
     unittest.main()

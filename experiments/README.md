@@ -28,9 +28,9 @@ wait
 ```
 Completed runs with a valid `summary.json` are skipped automatically on restart (`auto_resume: true`), and `TimeBudgetGuard` stops launching new jobs at `11.5h` so `/kaggle/working/runs` is preserved cleanly. See [`docs/KAGGLE_GUIDE.md`](../docs/KAGGLE_GUIDE.md).
 
-## Protocol v7 P2 Evidence Archive (`765 / 765` Runs Complete)
+## Protocol v7 P2 Evidence Archive (`804 / 804` Runs Complete)
 
-- **Unified Master Summary:** [`P2_MASTER_SUMMARY.md`](P2_MASTER_SUMMARY.md) & [`p2_master_summary.json`](p2_master_summary.json) (built by [`scripts/build_p2_master_summary.py`](../scripts/build_p2_master_summary.py))
+- **Unified Master Summary:** [`P2_MASTER_SUMMARY.md`](P2_MASTER_SUMMARY.md) & [`p2_master_summary.json`](p2_master_summary.json) (built by [`scripts/build_p2_master_summary.py`](../scripts/build_p2_master_summary.py); includes primary `n=5` seed-block clustered Holm-Bonferroni inference)
 - **Pre-Test Frozen `prep_val` Artifacts (`132` Val-only runs):** [`stc_best_val_frozen.json`](stc_best_val_frozen.json), [`p2_val_anchors.json`](p2_val_anchors.json), [`p2_centralized_val_ref.json`](p2_centralized_val_ref.json)
 - **Block Reports (`633` Test runs):**
   - `main` (`240`): [`P2_MAIN_REPORT.md`](P2_MAIN_REPORT.md) / [`p2_main_report.json`](p2_main_report.json)
@@ -39,6 +39,11 @@ Completed runs with a valid `summary.json` are skipped automatically on restart 
   - `rc_non_iid` (`60`): [`P2_RC_NON_IID_REPORT.md`](P2_RC_NON_IID_REPORT.md) / [`p2_rc_non_iid_report.json`](p2_rc_non_iid_report.json)
   - `ablations` (`45`): [`P2_ABLATIONS_REPORT.md`](P2_ABLATIONS_REPORT.md) / [`p2_ablations_report.json`](p2_ablations_report.json)
   - `int8_dl` (`18`): [`P2_INT8_DL_REPORT.md`](P2_INT8_DL_REPORT.md) / [`p2_int8_dl_report.json`](p2_int8_dl_report.json)
+- **Audit Controls & Zero-Training Wire Audits (`39` control runs):**
+  - `stc_capped_gr_02_screened` (`30`): [`P2_STC02_SCREENED_REPORT.md`](P2_STC02_SCREENED_REPORT.md) / [`p2_stc02_screened_report.json`](p2_stc02_screened_report.json)
+  - Fixed `heterocomp_clipped_2b` (`9`): [`P2_CLIPPED_2B_REPORT.md`](P2_CLIPPED_2B_REPORT.md) / [`p2_clipped_2b_report.json`](p2_clipped_2b_report.json)
+  - Snapshot replay (`unclipped` vs `q99.9` clipped `2-bit`): [`CLIPPED_2B_SNAPSHOT.md`](CLIPPED_2B_SNAPSHOT.md) / [`CLIPPED_2B_SNAPSHOT.json`](CLIPPED_2B_SNAPSHOT.json)
+  - Exact Golomb-Rice & `HCP3` framing audit: [`WIRE_OVERHEAD_REPORT.md`](WIRE_OVERHEAD_REPORT.md) / [`WIRE_OVERHEAD_REPORT.json`](WIRE_OVERHEAD_REPORT.json)
 - **Preflight Audit:** [`PROTOCOL_V7_PREFLIGHT_AUDIT.md`](PROTOCOL_V7_PREFLIGHT_AUDIT.md)
 
 ## Stage P1 Golden Fixtures & Stage P3 ESP32-S3 Host-Loopback HIL Log
