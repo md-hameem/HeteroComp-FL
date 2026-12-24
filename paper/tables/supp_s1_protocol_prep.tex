@@ -1,29 +1,32 @@
 \begin{table*}[t]
 \centering
-\caption{Simulation Fleet Tiers, Radio Profiles, Frozen Controller Hyperparameters, and Run Provenance}
+\caption{Simulation Fleet Tiers, Radio Profiles, Frozen Controller Hyperparameters, and Full Provenance}
 \label{tab:s1_protocol}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}l l l@{}}
 \toprule
 Category & Parameter / Profile & Exact Specification \\
 \midrule
-Fleet Mix (60/30/10\%) & Tier 1 (ESP32-S3 class) & 50 MFLOP/s effective, 0.5 W active, $E_{\max}=3.0$ J \\
+Fleet Mix (60/30/10\%) & Tier 1 (ESP32-S3 class) & 50 MFLOP/s effective, 0.5 W active ($P_{\mathrm{cmp}}=P_{\mathrm{tx}}$), $E_{\max}=3.0$ J \\
  & Tier 2 (Pi Zero 2 W class) & 1.5 GFLOP/s effective, 1.2 W active, $E_{\max}=8.0$ J \\
  & Tier 3 (Gateway class) & 10.0 GFLOP/s effective, 8.0 W active, $E_{\max}=25.0$ J \\
+Integer Tier Counts & $(T_1,T_2,T_3)$ & $N{=}10{:}\,(6,3,1)$; $N{=}21{:}\,(13,6,2)$; $N{=}35{:}\,(21,10,4)$; $N{=}100{:}\,(60,30,10)$ \\
 Participation $(N,K)$ & Track A (natural) & UCI-HAR $(21,7)$, WISDM-W $(35,12)$, Edge-IIoTset $(10,5)$ \\
  & Track B ($\alpha\in\{0.1,0.5\}$, rc\_non\_iid) & $N=100$, $K=20$ per round; 200 rounds, seeds $\{13,29,47,71,101\}$ \\
-Radio Profiles & \texttt{50kbps\_extreme} / \texttt{100kbps\_tight} & NB-IoT, $T_{\mathrm{access}}=0.05$ s, $T_{\max}=\{1.5,2.0,2.0\}$ s (Tiers 1--3) \\
- & \texttt{250kbps\_loose} & LTE-M, $T_{\mathrm{access}}=0.02$ s, $T_{\max}=\{2.0,2.5,2.5\}$ s (Tiers 1--3) \\
+Radio Profiles & NB-IoT-like 50 / 100 kbps & $T_{\mathrm{access}}=0.05$ s, post-compute $T_{\max}=\{1.5,2.0,2.0\}$ s (Tiers 1--3) \\
+ & LTE-M-like 250 kbps & $T_{\mathrm{access}}=0.02$ s, post-compute $T_{\max}=\{2.0,2.5,2.5\}$ s (Tiers 1--3) \\
 CSI & Log-normal error & $\sigma=0.20$, backoff $\beta=0.90$ (theo.\ 50.00\% raw / 29.92\% post-backoff) \\
 Controller & Frozen operating point & $\lambda_{\mathrm{rd}}=32.0$ ($\lambda_{\mathrm{bpp}}=1.0$), $\gamma=0.9$, $\delta_{\min}=0.05$, $S=15$, batch $32$ \\
-Provenance & \texttt{prep\_val} / anchors SHA-256 & \texttt{d0663caeb4aee9a23982cb3d7ec6705d...} (132 prep + 633 test + 39 ctrl = 804 runs) \\
+Target Rule & $\tau_{d,\alpha}$ & $\lfloor 1000(A_{\mathrm{ref}}-0.01)\rfloor/1000$ (HAR/WISDM); $-0.02$ (Edge-IIoT); 2-round streak \\
+Splits & Outer vs.\ Selection Seed & \texttt{outer\_split\_seed} $=13$ (locked across all 5 FL seeds); selection seed $=13$ \\
+Provenance SHA-256 & \texttt{prep\_val} / anchors & \texttt{d0663caeb4aee9a23982cb3d7ec6705d1b1023ed4f60bb03eea9378e827f7f3d} \\
 \bottomrule
 \end{tabular}}
 \end{table*}
 
 \begin{table*}[t]
 \centering
-\caption{Dataset Specifications, Edge-IIoTset Serialization-Leakage Audit, and Centralized Non-FL Validation Ceilings}
+\caption{Dataset Specifications, Edge-IIoTset Serialization-Leakage Audit, and Centralized Final Validation References}
 \label{tab:s2_datasets}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}l l r l r r r@{}}
@@ -34,20 +37,22 @@ uci\_har & UCIHarMLP & 19,238 & sgd(lr=0.02) & 0.9630 & 0.9538 & 21/4/5 disjoint
 uci\_har & UCIHarMLP & 19,238 & adam(lr=0.001) & 0.9676 & 0.9507 & -- \\
 wisdm & DSCNN1D & 11,218 & sgd(lr=0.02) & 0.6179 & 0.6141 & 35/8/8 disjoint subjects; 20 Hz, 8 ch \\
 wisdm & DSCNN1D & 11,218 & adam(lr=0.001) & 0.6156 & 0.6120 & -- \\
-edge\_iiot & EdgeIIoTMLP & 15,247 & sgd(lr=0.05) & 0.4812 & 0.4352 & Dedup $-$333,473 rows; 1-feat canary 0.9999$\to$0.7233 \\
+edge\_iiot & EdgeIIoTMLP & 15,247 & sgd(lr=0.05) & 0.4812 & 0.4352 & Dedup $-$333,473 rows; 1-feat \texttt{dns.qry.name.len} 0.9999$\to$0.7233 \\
 edge\_iiot & EdgeIIoTMLP & 15,247 & adam(lr=0.001) & 0.5507 & 0.5251 & 46-feat NB 0.6020$\to$0.2736; mixed abs.\ cols 7$\to$0; cross-dup=0 \\
+\midrule
+\multicolumn{7}{@{}l}{\footnotesize Edge-IIoTset splits use 10/2/3 row-order contiguous chunks of deduplicated flows (not guaranteed independent capture sessions). 17 leaky/ID/label columns removed prior to 46-feature encoding.} \\
 \bottomrule
 \end{tabular}}
 \end{table*}
 
 \begin{table*}[t]
 \centering
-\caption{Complete Validation-Only Preparation Summary (\texttt{prep\_val}, 132 Runs): Frozen \texttt{fedavg\_ref} Targets and Selected STC-Best-Val Arms}
+\caption{Validation-Only Preparation Summary (132 Runs): Frozen \texttt{fedavg\_ref} Targets and Terminal-Validation-Selected STC-Best-Val Arms (Seed 13, 100~kbps)}
 \label{tab:s3_prep_val}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}l r r | l l r r r@{}}
 \toprule
-\multicolumn{3}{c|}{\texttt{fedavg\_ref} Anchors (60 runs, 5 seeds)} & \multicolumn{5}{c}{STC-Best-Val Validation Selection (72 grid runs, seed 13)} \\
+\multicolumn{3}{c|}{\texttt{fedavg\_ref} Anchors (60 runs, 5 seeds)} & \multicolumn{5}{c}{STC-Best-Val Terminal-Val Selection (72 grid runs, seed 13)} \\
 Stratum & Mean $A_{\mathrm{ref}}$ & Frozen $\tau_{d,\alpha}$ & Dataset $|$ Track & Arm & $(k/d, b)$ & Final Val & Sim KB \\
 \midrule
 rc\_non\_iid|alpha=0.1|edge\_iiot & 0.3664 & 0.3464 & edge\_iiot|track\_a & r02\_b4 & (2\%, 4b) & 0.4201 & 452.9 \\
@@ -62,6 +67,8 @@ track\_b|alpha=0.1|wisdm & 0.4822 & 0.4716 & & & & & \\
 track\_b|alpha=0.5|edge\_iiot & 0.3902 & 0.3701 & & & & & \\
 track\_b|alpha=0.5|uci\_har & 0.9575 & 0.9468 & & & & & \\
 track\_b|alpha=0.5|wisdm & 0.5769 & 0.5664 & & & & & \\
+\midrule
+\multicolumn{8}{@{}l}{\footnotesize Note: STC-Best-Val selects max terminal validation EMA on single seed 13 (100~kbps), not a matched-budget validation objective; raw 72-run trajectories are archived externally.} \\
 \bottomrule
 \end{tabular}}
 \end{table*}

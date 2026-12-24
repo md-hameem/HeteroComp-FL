@@ -1,21 +1,22 @@
 \begin{table}[t]
 \centering
-\caption{Exact \texttt{HCP3} TCP Envelope (28~B) and Sparse Codec Frame Byte Layout}
+\caption{Exact \texttt{HCP3} TCP Envelope (28~B, Big-Endian) and Sparse Codec Frame Byte Layout (Joint Bit Packing)}
 \label{tab:s14_hcp3}
 \resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}l r l@{}}
 \toprule
-Layer / Field & Size (B) & Purpose \\
+Layer / Field & Size (B) & Purpose / Encoding \\
 \midrule
 TCP Prefix & 4 & Big-endian frame length (bytes) \\
 \texttt{HCP3} Magic \& Version & 5 & \texttt{0x48435033} (4 B) + version (1 B) \\
-Round / Client / Replay IDs & 11 & Replay-idempotent server admission \\
-Payload Len + CRC-32 & 8 & Integrity verification (4 B len + 4 B CRC) \\
+Round / Client / Replay & 11 & \texttt{uint32} round, \texttt{uint16} client, \texttt{uint32} replay, 1 B flags \\
+Payload Len + CRC-32 & 8 & 4 B length + 4 B IEEE CRC-32 (\texttt{0xEDB88320}) \\
 \midrule
 Codec Header & 48 & Fixed 384-bit metadata (arm, $d$, $k$, flags) \\
-Scales ($s_a$, optional $s_b$) & 4 / 8 & FP32 scale (+ centroid for Dual-Init 2b) \\
-Index Stream & $\lceil\min(\text{GR}, d)/8\rceil$ & Lossless Golomb-Rice or raw bitmask \\
-Value Stream + Pad & $\lceil kb/8\rceil$ & Packed $b$-bit codes; zero-padded to byte \\
+Scales ($s_a$, opt.\ $s_b$, guard) & 4 / 8 / 12 & FP32 scale (+ $s_b$ Dual-2b, + guard $\alpha_i$) \\
+Packed Index + Value Bits & $\lceil(\min(\mathrm{GR},d)+kb)/8\rceil$ & Joint byte-padded; Rice $p=\max(0,\lfloor\log_2(0.69d/k)\rfloor)$ \\
+\midrule
+\multicolumn{3}{@{}l}{\footnotesize \texttt{no\_update} sentinel: 385 logical bits = 49 B codec frame (77 B TCP). Dense: header + scale(s) + $db$ bits.} \\
 \bottomrule
 \end{tabular}}
 \end{table}

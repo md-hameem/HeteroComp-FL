@@ -14,7 +14,7 @@
 
 \begin{document}
 
-\title{Supplementary Material for HeteroComp-FL: Deadline-Constrained Mixed-Precision Golomb-Coded Compression for Non-IID Federated IoT}
+\title{Supplementary Material for HeteroComp-FL: Uplink-Deadline-Constrained Mixed-Precision Golomb-Coded Compression for Non-IID Federated IoT}
 
 \author{
   Mohammad~Hamim\,\orcidlink{0000-0002-2503-4202},
@@ -35,60 +35,59 @@
 \renewcommand{\thefigure}{S-\arabic{figure}}
 \renewcommand{\theequation}{S\arabic{equation}}
 
-This companion document provides complete numerical tables, sensitivity checks, extended analysis, wire-format specifications, host-loopback HIL records, and pending hardware-measurement placeholders supporting the main manuscript (\textit{HeteroComp-FL}, 804 total evaluation runs: 132 validation-only preparation runs, 633 test runs, and 39 audit controls). All tables are generated programmatically from committed artifacts under \texttt{experiments/}.
+This companion document provides complete numerical tables, seed-block ledgers, sensitivity checks, the corrected proof of Proposition~1, wire-format specifications, host-loopback HIL records, and pending hardware-measurement placeholders supporting the main manuscript (\textit{HeteroComp-FL}, 804 total evaluation runs: 132 validation-only preparation runs, 570 cross-regime test runs, 45 ablation runs, 18 INT8 downlink runs, and 39 audit controls). All tables are generated programmatically from committed artifacts under \texttt{experiments/}.
 
 \section{Experimental Protocol, Fleet/Radio Specs, and Leakage Controls}
 \label{sec:s1}
 
-Tables~\ref{tab:s1_protocol}--\ref{tab:s3_prep_val} document the complete simulation fleet tiers, radio profiles, frozen controller parameters, Edge-IIoTset serialization-leakage audit, centralized non-FL validation ceilings, and the 132 validation-only preparation runs (60 \texttt{fedavg\_ref} anchors + 72 static grid runs selecting STC-Best-Val).
+Tables~\ref{tab:s1_protocol}--\ref{tab:s3_prep_val} document the complete simulation fleet tiers, integer tier counts, NB-IoT-like and LTE-M-like radio profiles, frozen controller parameters, full SHA-256 provenance digest, dataset specifications (\cite{anguita2013ucihar,weiss2019wisdm,ferrag2022edgeiiot}), Edge-IIoTset deduplication/leakage audit, centralized final validation references, and the 132 validation-only preparation runs (60 \texttt{fedavg\_ref} anchors + 72 static grid runs selecting STC-Best-Val).
 
 \input{tables/supp_s1_protocol_prep}
-\FloatBarrier
 
 \section{Complete Cross-Regime Results and Screened Static Control}
 \label{sec:s2}
 
-Tables~\ref{tab:s4_clustered}--\ref{tab:s9_escalation} report the complete 570-run cross-regime evaluation across all 7 Holm-tested baselines (primary $n=5$ seed-block clustered inference, LOSO/LODO sensitivity, and every individual stratum), the 30-run screened static control (\texttt{stc\_capped\_gr\_02\_screened}), the 24-row WISDM-W delivered-update and cutoff-waste ledger, and the online precision mix across all six regimes. Across the 90 HeteroComp test runs, empirical CSI overestimation rates ($50.05\%$ raw, $29.95\%$ post-backoff) closely match the analytical log-normal calibration ($50.00\%$ raw, $29.92\%$ post-backoff at $\sigma=0.20, \beta=0.90$). On the sole convolutional architecture (\texttt{DSCNN1D+GN+Stats} on WISDM-W), per-layer selection telemetry confirms zero convolutional starvation (\texttt{conv\_selection\_ratio} $= 0.5959 \ge 0.50$, \texttt{zero\_conv\_rate} $= 1.26\times10^{-4} \ll 0.25$).
+Tables~\ref{tab:s4_clustered}--\ref{tab:s9_escalation} report the complete 570-run cross-regime evaluation across all 7 Holm-tested baselines. We distinguish two matched-byte estimands explicitly: (1)~\textbf{pairwise matched-byte} (Tables~\ref{tab:s4_clustered} and~\ref{tab:s5_seed_ledger}), evaluated per $(\text{stratum},\text{seed})$ at $B_{\mathrm{pair}}=\min(B_{\mathrm{HC}}, B_{\mathrm{base}})$ using the last round $\le B_{\mathrm{pair}}$ with zero-order hold and no extrapolation on \texttt{sim\_cum\_bytes}; and (2)~\textbf{stratum-wide common-budget} (Tables~\ref{tab:s6a_main}--\ref{tab:s6d_rc}), evaluated at $B_{\mathrm{stratum}}=\min_{m\in\text{block}} B_m$. Empirical CSI overestimation rates across the 90 HeteroComp test runs ($50.05\%$ raw, $29.95\%$ post-backoff) closely match the analytical log-normal calibration ($50.00\%$ raw, $29.92\%$ post-backoff at $\sigma=0.20, \beta=0.90$). On the sole convolutional architecture (\texttt{DSCNN1D+GN+Stats} on WISDM-W), convolutional selection remained above the $0.50$ floor ($0.5959$) and zero-conv rate stayed well below the $0.25$ cap ($1.26\times10^{-4}$).
 
 \input{tables/supp_s2_cross_regime}
-\FloatBarrier
 
 \section{Component Ablations, Clipped 2-Bit Control, and INT8 Downlink}
 \label{sec:s3}
 
-Tables~\ref{tab:s10_ablations}--\ref{tab:s13_int8dl} present the 45-run component ablation suite (pooled 9-pair summary plus per-dataset breakdowns for \texttt{rd\_lam10}, \texttt{rd\_lam32\_noef}, and \texttt{greedy\_mse\_lam0}), all 9 paired runs of the fixed \texttt{heterocomp\_clipped\_2b} control, the identical-residual snapshot replays, and bidirectional symmetric per-tensor INT8 downlink results (9 pairs, 18 runs).
+Tables~\ref{tab:s10_ablations}--\ref{tab:s13_int8dl} present the 45-run component ablation suite (\texttt{greedy\_mse\_lam0}, \texttt{rd\_lam10}, \texttt{rd\_lam32\_noef}, \texttt{rd\_lam32\_nodecay}, and \texttt{rd\_lam32\_noguard} alongside exact paired 3-seed \texttt{Full} means), all 9 paired exploratory runs of the fixed \texttt{heterocomp\_clipped\_2b} control (with 3-seed-block clustered sensitivity), identical-residual snapshot replays, and bidirectional symmetric per-tensor INT8 downlink results (paired against FP32-DL Up+Down KB totals; simulated lossless downlink).
 
 \input{tables/supp_s3_ablations}
-\FloatBarrier
 
-\section{Extended Proposition~1 Proof and \texttt{HCP3}/Golomb-Rice Wire Format}
+\section{Corrected Proposition~1 Proof and \texttt{HCP3}/Golomb-Rice Wire Format}
 \label{sec:s4}
 
-\subsection{Extended Proof of Proposition~1 and Truncation Decomposition}
-Consider an arbitrary vector $r \in \mathbb{R}^d$ and its deterministic Top-$k$ support $\mathcal{I}_k$ with retained entries $v = r[\mathcal{I}_k] \in \mathbb{R}^k$ and complement $\bar{\mathcal{I}}_k = \{0,\dots,d-1\} \setminus \mathcal{I}_k$. The total squared reconstruction error decomposes orthogonally into truncation error and quantization error on $\mathcal{I}_k$:
+\subsection{Proof of Proposition~1 (Init-A Singleton Preservation and Selector Optimality)}
+Consider $r \in \mathbb{R}^d$, its deterministic Top-$k$ support $\mathcal{I}_k$, retained entries $v = r[\mathcal{I}_k] \in \mathbb{R}^k$, and complement $\bar{\mathcal{I}}_k = \{0,\dots,d-1\} \setminus \mathcal{I}_k$. Squared reconstruction error decomposes orthogonally:
 \begin{equation}
   \|r - \hat{g}\|_2^2 = \underbrace{\sum_{j \in \bar{\mathcal{I}}_k} r_j^2}_{\text{Top-}k\text{ truncation}} + \underbrace{\sum_{i \in \mathcal{I}_k} (r_i - \hat{g}_i)^2}_{\text{retained-support quant.}}.
   \label{eq:s_decomp}
 \end{equation}
-Dual-Init 2-bit quantization acts strictly on magnitudes $a_i = |v_i|$ with unclipped maximum $M = \max_i a_i$, fitting two symmetric positive centroids $(c_1, c_2)$ ($0 \le c_1 \le c_2$) corresponding to reconstruction levels $\{-c_2, -c_1, +c_1, +c_2\}$~\cite{lloyd1982}:
+Dual-Init 2-bit quantization acts strictly on magnitudes $a_i = |v_i|$ with unclipped maximum $M = \max_i a_i > 0$. Edge cases are explicit: if $k=1$, both centroids collapse to $c_1=c_2=|v_0|$; if either cluster is empty after assignment, its prior centroid is retained. For $k \ge 2$, one Lloyd-Max step~\cite{lloyd1982} executes from:
 \begin{itemize}
   \item \textbf{Initialization~A (uniform range):} $(c_1^{(0)}, c_2^{(0)}) = (0.25M, 0.75M)$, midpoint threshold $\theta_A = 0.50M$.
-  \item \textbf{Initialization~B (heavy-tail split):} $(c_1^{(0)}, c_2^{(0)}) = (\max(\epsilon, 0.5\bar{a}), \min(M, \bar{a} + 1.5s_a))$, from the sample mean $\bar{a}$ and standard deviation $s_a$.
+  \item \textbf{Initialization~B (heavy-tail split):} $(c_1^{(0)}, c_2^{(0)}) = (\max(\epsilon, 0.5\bar{a}), \min(M, \bar{a} + 1.5s_a))$, from sample mean $\bar{a}$ and standard deviation $s_a$.
 \end{itemize}
-For each initialization, one exact Lloyd-Max assignment-and-update step forms $\mathcal{C}_1 = \{i : a_i \le \theta\}$ and $\mathcal{C}_2 = \{i : a_i > \theta\}$ ($\theta = 0.5(c_1^{(0)} + c_2^{(0)})$) and updates $c_\ell = \operatorname{mean}(\{a_i : i \in \mathcal{C}_\ell\})$. Whenever $v$ contains a unique isolated maximum $|v_0| = M$ with $m = \max_{j \ge 1} |v_j| \le 0.5M$, Init~A sets $\mathcal{C}_2 = \{0\}$ and $\mathcal{C}_1 = \{1,\dots,k-1\}$, yielding $c_2 = M$ and zero quantization error on $v_0$. Because the selector returns $\arg\min\{\text{SSE}_A, \text{SSE}_B\}$, retained-support squared error never exceeds Init~A. When multiple unequal spikes share $\mathcal{C}_2$, they collapse to their cluster mean $c_2 < M$; under full-vector 99.9\% clipping ($\tilde{M} < M$), the spike incurs error at least $(M - \tilde{M})^2$ (Table~\ref{tab:s12_snapshot}).
+Assign $\mathcal{C}_1 = \{i : a_i \le \theta\}$ and $\mathcal{C}_2 = \{i : a_i > \theta\}$ (lower-cluster tie-breaking), then update $c_\ell = \operatorname{mean}(\{a_i : i \in \mathcal{C}_\ell\})$. Whenever $|v_0| = M$ is unique and $\max_{j \ge 1} |v_j| \le 0.5M$, Init~A sets $\mathcal{C}_2 = \{0\}$ and $\mathcal{C}_1 = \{1,\dots,k-1\}$, giving $c_2^{(A)} = M$ and zero quantization error on $v_0$. Because the selector returns $\arg\min\{\mathrm{SSE}_A, \mathrm{SSE}_B\}$, it satisfies $\mathrm{SSE}^\star \le \mathrm{SSE}_A$. Note that the selector does \emph{not} unconditionally preserve $c_2 = M$: for example, on $v = (1, 0.49, 0.49, 0.01\times 17)$, Init~A keeps $c_2^{(A)}=1$ ($\mathrm{SSE}_A=0.4123$) while Init~B merges $\{1,0.49,0.49\}$ to $c_2^{(B)}=0.66$ ($\mathrm{SSE}_B=0.1734 < \mathrm{SSE}_A$), strictly reducing total quantization error.
 
-Tables~\ref{tab:s14_hcp3}--\ref{tab:s16_supports} specify the exact 28~B \texttt{HCP3} TCP envelope and 48~B codec header, all 15 frozen golden vectors (bit-exact in C11), and representative Golomb-Rice sparse support savings ($27$ rows). At 2\% sparsity on random supports, upgrading 1-bit to 2-bit adds only $+32$~B ($d=11{,}218$), $+43$~B ($d=15{,}247$), and $+52$~B ($d=19{,}238$).
+Tables~\ref{tab:s14_hcp3}--\ref{tab:s16_supports} specify the exact 28~B \texttt{HCP3} TCP envelope and 48~B codec header (joint byte padding), all 15 frozen golden vectors (bit-exact in C11), and 27 representative Golomb-Rice sparse supports.
 
 \input{tables/supp_s4_wire}
-\FloatBarrier
 
 \section{Portable C11 Core, 20-Round HIL Ledger, and Pending ESP32-S3 Slots}
 \label{sec:s5}
 
-Tables~\ref{tab:s17_c11}--\ref{tab:s19_pending} summarize host-side C11 verification, the complete 20-round host-loopback HIL event ledger (17 ACK commits, round-3 bad-CRC rejection, rounds 5 and 12 injected NACK decays, round-9 replay idempotency), and reserved \PENDING{} slots for physical \texttt{ESP32-S3-DevKitC-1 N8R8} measurements.
+Tables~\ref{tab:s17_c11}--\ref{tab:s19_pending} summarize host-side C11 verification, the complete 20-round host-loopback HIL ledger (17 committed rounds summing to 19,929~B plus 3 rejected/decay rounds at rounds 3, 5, and 12 with 0 committed bytes), and reserved \PENDING{} slots for physical \texttt{ESP32-S3-DevKitC-1 N8R8} measurements.
 
 \input{tables/supp_s5_embedded_hil}
 \FloatBarrier
+
+\section*{Acknowledgment}
+AI-assisted coding and editorial tools (Gemini and Antigravity IDE assistant) were used for test scaffolding, plotting/table generation scripts, and prose editing. All experimental runs, \texttt{pytest} checks, bit-exact golden checks, and JSON-to-table reconciliations were verified directly by the authors.
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}

@@ -1,4 +1,4 @@
-"""Generate crisp single-column IEEEtran vector architecture diagram (fig0_architecture.pdf + .png)."""
+"""Generate double-column IEEEtran vector architecture diagram (fig0_architecture.pdf + color/gray PNG)."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.patches import FancyArrowPatch, FancyBboxPatch  # noqa: E402
+from PIL import Image  # noqa: E402
 
 FIG_DIR = Path(__file__).resolve().parent.parent / "paper" / "figures"
 
@@ -21,19 +22,21 @@ def _box(
     h: float,
     text: str,
     fc: str,
-    ec: str = "#333333",
-    fontsize: float = 5.4,
-    lw: float = 0.7,
+    ec: str = "#222222",
+    fontsize: float = 8.0,
+    lw: float = 0.9,
+    ls: str = "-",
     bold: bool = False,
 ) -> None:
     patch = FancyBboxPatch(
         (x, y),
         w,
         h,
-        boxstyle="round,pad=0.01,rounding_size=0.025",
+        boxstyle="round,pad=0.008,rounding_size=0.018",
         facecolor=fc,
         edgecolor=ec,
         linewidth=lw,
+        linestyle=ls,
         zorder=3,
     )
     ax.add_patch(patch)
@@ -57,16 +60,14 @@ def _arrow(
     y0: float,
     x1: float,
     y1: float,
-    color: str = "#333333",
-    lw: float = 0.8,
-    rad: float = 0.0,
+    color: str = "#222222",
+    lw: float = 1.0,
     ls: str = "-",
 ) -> None:
     arr = FancyArrowPatch(
         (x0, y0),
         (x1, y1),
-        arrowstyle="-|>,head_length=3.0,head_width=1.8",
-        connectionstyle=f"arc3,rad={rad}",
+        arrowstyle="-|>,head_length=4.2,head_width=2.5",
         color=color,
         linewidth=lw,
         linestyle=ls,
@@ -84,29 +85,30 @@ def generate_fig0_architecture() -> None:
             "ps.fonttype": 42,
         }
     )
-    fig, ax = plt.subplots(figsize=(3.5, 2.08))
+    # Double-column IEEEtran width: 7.16 x 2.25 in -> every label >= 8 pt at print size
+    fig, ax = plt.subplots(figsize=(7.16, 2.25))
     ax.set_xlim(0, 1.0)
     ax.set_ylim(0, 1.0)
     ax.axis("off")
 
-    # Background group frames
+    # Background group frames (distinct dash patterns for grayscale clarity)
     client_bg = FancyBboxPatch(
         (0.012, 0.255),
-        0.635,
-        0.71,
-        boxstyle="round,pad=0.008,rounding_size=0.025",
+        0.655,
+        0.715,
+        boxstyle="round,pad=0.008,rounding_size=0.02",
         facecolor="#F4F8FB",
         edgecolor="#0072B2",
-        linewidth=0.7,
+        linewidth=1.0,
         linestyle="--",
         zorder=1,
     )
     ax.add_patch(client_bg)
     ax.text(
-        0.028,
+        0.026,
         0.935,
         "Client-Local Loop (Zero-malloc C11)",
-        fontsize=5.2,
+        fontsize=8.3,
         fontweight="bold",
         color="#0072B2",
         va="center",
@@ -116,12 +118,12 @@ def generate_fig0_architecture() -> None:
     srv_bg = FancyBboxPatch(
         (0.755, 0.255),
         0.233,
-        0.71,
-        boxstyle="round,pad=0.008,rounding_size=0.025",
-        facecolor="#F9F6F2",
+        0.715,
+        boxstyle="round,pad=0.008,rounding_size=0.02",
+        facecolor="#FAF4EE",
         edgecolor="#D55E00",
-        linewidth=0.7,
-        linestyle="--",
+        linewidth=1.0,
+        linestyle="-.",
         zorder=1,
     )
     ax.add_patch(srv_bg)
@@ -129,7 +131,7 @@ def generate_fig0_architecture() -> None:
         0.871,
         0.935,
         "Server",
-        fontsize=5.2,
+        fontsize=8.3,
         fontweight="bold",
         color="#D55E00",
         ha="center",
@@ -138,89 +140,128 @@ def generate_fig0_architecture() -> None:
     )
 
     # Top row inside client
-    _box(ax, 0.032, 0.64, 0.145, 0.23, "15-step\nSGD\n$g_i^t$", "#FFFFFF", ec="#0072B2", fontsize=5.2)
-    _box(ax, 0.215, 0.64, 0.155, 0.23, "EF Res.\n$r = g + e$", "#FFFFFF", ec="#0072B2", fontsize=5.2)
+    _box(ax, 0.032, 0.625, 0.145, 0.245, "15-step SGD\n$g_i^t$", "#FFFFFF", ec="#0072B2", fontsize=8.2)
+    _box(ax, 0.215, 0.625, 0.155, 0.245, "EF Residual\n$r = g + e$", "#FFFFFF", ec="#0072B2", fontsize=8.2)
     _box(
         ax,
         0.410,
-        0.64,
-        0.218,
-        0.23,
-        "RD Arm Search\n$\\{1,2,4\\}$b, Dual-2b\nGate $\\delta_{\\min}=0.05$",
-        "#DCEBF5",
+        0.625,
+        0.238,
+        0.245,
+        "RD Arm Search $\\{1,2,4\\}$b\nDual-2b, Gate $\\delta_{\\min}{=}0.05$",
+        "#D8E9F5",
         ec="#0072B2",
+        fontsize=8.0,
+        lw=1.1,
         bold=True,
-        fontsize=4.8,
     )
 
-    # Bottom row inside client (CSI Budget | Abstain | GR + HCP3)
-    _box(ax, 0.032, 0.30, 0.175, 0.22, "CSI Budget\n$\\hat{R}_i\\to B_i^{\\max}$\n($T_{\\max}, E_{\\max}$)", "#FFF2CC", ec="#B78900", fontsize=4.8)
-    _box(ax, 0.245, 0.30, 0.130, 0.22, "Abstain\n77 B\n(0 pay.)", "#EAEAEA", ec="#666666", fontsize=4.8)
-    _box(ax, 0.410, 0.30, 0.218, 0.22, "GR / Bitmask\n+ HCP3 Frame\n(CRC-32)", "#E2F0E9", ec="#009E73", fontsize=5.0)
-
-    # Server boxes
-    _box(ax, 0.778, 0.64, 0.188, 0.23, "Decode\nCRC-32 &\nReplay", "#FDE8DC", ec="#D55E00", fontsize=5.0)
-    _box(ax, 0.778, 0.30, 0.188, 0.22, "Agg. /\nACK or\nNACK", "#FDE8DC", ec="#D55E00", fontsize=5.0)
-
-    # Bottom feedback bar (Damped EF) — wide enough to comfortably contain math text
+    # Bottom row inside client
     _box(
         ax,
-        0.06,
-        0.035,
-        0.82,
-        0.145,
-        "ACK: $e_i^t \\leftarrow r - \\hat{g}^\\star$   |   Non-ACK / Abstain: $e_i^t \\leftarrow \\gamma e_i^{t-1}$ ($\\gamma = 0.9$)",
+        0.032,
+        0.295,
+        0.178,
+        0.225,
+        "CSI Budget\n$\\hat{R}_i \\to B_i^{\\max}$",
+        "#FFF3CD",
+        ec="#8C6D00",
+        fontsize=8.0,
+        ls="--",
+    )
+    _box(
+        ax,
+        0.245,
+        0.295,
+        0.135,
+        0.225,
+        "Abstain\n49 B (77 B*)",
+        "#E9E9E9",
+        ec="#555555",
+        fontsize=7.9,
+        ls=":",
+    )
+    _box(
+        ax,
+        0.410,
+        0.295,
+        0.238,
+        0.225,
+        "GR / Bitmask Codec\n+ HCP3 Frame (CRC-32)",
+        "#DFF2E8",
+        ec="#009E73",
+        fontsize=8.0,
+    )
+
+    # Server boxes
+    _box(ax, 0.778, 0.625, 0.188, 0.245, "Decode\nCRC-32 & Replay", "#FDE7D9", ec="#D55E00", fontsize=8.0)
+    _box(ax, 0.778, 0.295, 0.188, 0.225, "Aggregate /\nACK or NACK", "#FDE7D9", ec="#D55E00", fontsize=8.0)
+
+    # Bottom feedback bar (Damped EF) — clear below both client & server dashed boxes
+    _box(
+        ax,
+        0.08,
+        0.045,
+        0.84,
+        0.135,
+        "ACK: $e_i^t \\leftarrow r - \\hat{g}^\\star$     |     Non-ACK / Abstain: $e_i^t \\leftarrow \\gamma e_i^{t-1}$ ($\\gamma = 0.9$)",
         "#FFFFFF",
         ec="#0072B2",
-        fontsize=4.9,
+        fontsize=8.2,
     )
 
     # Top horizontal arrows inside client
-    _arrow(ax, 0.187, 0.755, 0.205, 0.755)
-    _arrow(ax, 0.380, 0.755, 0.400, 0.755)
+    _arrow(ax, 0.186, 0.747, 0.207, 0.747)
+    _arrow(ax, 0.379, 0.747, 0.402, 0.747)
 
-    # CSI Budget -> RD Arm Search (routed cleanly up-right through middle gap)
-    _arrow(ax, 0.195, 0.530, 0.402, 0.695, color="#B78900", lw=0.7)
+    # CSI Budget -> RD Arm Search (routed cleanly up-right in the gap below EF Residual)
+    ax.plot([0.121, 0.121, 0.398], [0.530, 0.578, 0.578], color="#8C6D00", lw=0.95, ls="--", zorder=4)
+    _arrow(ax, 0.398, 0.578, 0.440, 0.618, color="#8C6D00", lw=0.95, ls="--")
 
     # RD Arm Search -> GR/Bitmask (feasible) & Abstain (infeasible)
-    _arrow(ax, 0.519, 0.630, 0.519, 0.530, color="#009E73", lw=0.75)
-    _arrow(ax, 0.435, 0.630, 0.330, 0.530, color="#666666", lw=0.65, ls="--")
+    _arrow(ax, 0.529, 0.617, 0.529, 0.528, color="#009E73", lw=1.0)
+    _arrow(ax, 0.425, 0.617, 0.335, 0.528, color="#555555", lw=0.9, ls=":")
 
-    # Uplink arrow (GR/Bitmask -> Server Decode, clean gap with zero overlap)
-    _arrow(ax, 0.638, 0.415, 0.768, 0.740, color="#D55E00", lw=0.85)
+    # Uplink arrow (GR/Bitmask -> Server Decode)
+    _arrow(ax, 0.656, 0.408, 0.770, 0.735, color="#D55E00", lw=1.15)
     ax.text(
-        0.701,
+        0.710,
         0.650,
         "Fading\nUplink",
-        fontsize=4.7,
+        fontsize=8.0,
         color="#D55E00",
         ha="center",
         va="center",
         fontweight="bold",
-        bbox={"boxstyle": "round,pad=0.12", "fc": "white", "ec": "none", "alpha": 0.85},
+        bbox={"boxstyle": "round,pad=0.14", "fc": "white", "ec": "none", "alpha": 0.92},
         zorder=6,
     )
 
     # Server internal arrow
-    _arrow(ax, 0.872, 0.630, 0.872, 0.530, color="#D55E00", lw=0.8)
+    _arrow(ax, 0.872, 0.617, 0.872, 0.528, color="#D55E00", lw=1.0)
 
-    # Downlink ACK/NACK arrow -> Damped EF box
-    _arrow(ax, 0.872, 0.290, 0.805, 0.190, color="#D55E00", lw=0.75)
-    ax.text(0.892, 0.228, "ACK / NACK", fontsize=4.6, color="#D55E00", ha="center", va="center")
+    # Downlink ACK/NACK arrow routed cleanly BELOW dashed server frame
+    ax.plot([0.872, 0.872, 0.830], [0.287, 0.215, 0.215], color="#D55E00", lw=1.0, zorder=4)
+    _arrow(ax, 0.830, 0.215, 0.830, 0.188, color="#D55E00", lw=1.0)
+    ax.text(0.892, 0.215, "ACK / NACK", fontsize=7.9, color="#D55E00", ha="left", va="center")
 
-    # Abstain -> Damped EF box (dashed gray)
-    _arrow(ax, 0.310, 0.290, 0.310, 0.190, color="#666666", lw=0.65, ls="--")
+    # Abstain -> Damped EF box
+    _arrow(ax, 0.312, 0.287, 0.312, 0.188, color="#555555", lw=0.9, ls=":")
 
     # Damped EF -> EF Residual (routed cleanly up the far-left edge outside CSI Budget)
-    ax.plot([0.050, 0.008, 0.008, 0.220], [0.107, 0.107, 0.585, 0.585], color="#0072B2", lw=0.7, linestyle="--", zorder=2)
-    _arrow(ax, 0.220, 0.585, 0.255, 0.632, color="#0072B2", lw=0.7, ls="--")
+    ax.plot([0.072, 0.008, 0.008, 0.200], [0.112, 0.112, 0.596, 0.596], color="#0072B2", lw=0.95, ls="--", zorder=2)
+    _arrow(ax, 0.200, 0.596, 0.245, 0.618, color="#0072B2", lw=0.95, ls="--")
 
     plt.subplots_adjust(left=0.0, right=1.0, top=1.0, bottom=0.0)
     FIG_DIR.mkdir(parents=True, exist_ok=True)
-    for ext in ("pdf", "png"):
-        fig.savefig(FIG_DIR / f"fig0_architecture.{ext}", dpi=300)
+    pdf_path = FIG_DIR / "fig0_architecture.pdf"
+    png_path = FIG_DIR / "fig0_architecture.png"
+    gray_path = FIG_DIR / "fig0_architecture_gray.png"
+    fig.savefig(pdf_path, dpi=300)
+    fig.savefig(png_path, dpi=300)
     plt.close(fig)
-    print("Generated fig0_architecture.{pdf,png} under", FIG_DIR)
+    Image.open(png_path).convert("L").save(gray_path)
+    print("Generated fig0_architecture.{pdf,png} + _gray.png under", FIG_DIR)
 
 
 if __name__ == "__main__":

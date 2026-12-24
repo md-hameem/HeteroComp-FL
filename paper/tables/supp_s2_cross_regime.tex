@@ -1,6 +1,6 @@
 \begin{table*}[t]
 \centering
-\caption{Primary $n=5$ Seed-Block Clustered Inference (All 7 Baselines, Holm-Bonferroni Adjusted; \texttt{HeteroComp} $-$ Baseline)}
+\caption{Primary $n=5$ Seed-Block Clustered Inference (Pairwise $B_{\mathrm{pair}}=\min(B_{\mathrm{HC}}, B_{\mathrm{base}})$, Holm-Bonferroni Adjusted Across 7 Baselines)}
 \label{tab:s4_clustered}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}l r c r r c r r r r@{}}
@@ -22,7 +22,29 @@ fedsparq & 45 & $+30.17\pm2.32$ & $[+27.29,+33.05]$ & $5.80e-05$ & 0.059$\times$
 
 \begin{table*}[t]
 \centering
-\caption{Leave-One-Seed-Out (LOSO) and Leave-One-Dataset-Out (LODO) Sensitivity (Matched-Byte Val EMA)}
+\caption{Complete 5-Seed-Block Ledger for Pairwise Matched-Byte Val EMA (\texttt{HeteroComp} $-$ Baseline, pp) and Holm-Bonferroni Step-Down Audit}
+\label{tab:s5_seed_ledger}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l r r r r r r r r r r@{}}
+\toprule
+Baseline & s13 & s29 & s47 & s71 & s101 & Mean (pp) & $t$ (df=4) & Raw $p$ & Rank & Holm $p$ \\
+\midrule
+stc\_best\_val & $+2.84$ & $+2.18$ & $+2.68$ & $+3.09$ & $+3.30$ & $+2.82$ & $+14.77$ & 0.0001 & 5 & 0.0005 \\
+topk2\_capped\_gr\_05 & $+2.65$ & $+2.35$ & $+2.36$ & $+2.96$ & $+2.55$ & $+2.57$ & $+23.06$ & $2.10e-05$ & 3 & 0.0001 \\
+stc\_capped\_gr\_02 & $-0.20$ & $-0.36$ & $-0.74$ & $-0.84$ & $-0.62$ & $-0.55$ & $-4.69$ & 0.0094 & 7 & 0.0094 \\
+stc\_capped\_gr & $+2.39$ & $+2.07$ & $+2.02$ & $+1.66$ & $+1.72$ & $+1.97$ & $+14.77$ & 0.0001 & 4 & 0.0005 \\
+dense\_sign\_ef & $+9.78$ & $+7.25$ & $+7.36$ & $+10.15$ & $+6.23$ & $+8.16$ & $+10.64$ & 0.0004 & 6 & 0.0009 \\
+anycost\_rate\_map & $+11.10$ & $+10.78$ & $+9.79$ & $+11.90$ & $+9.66$ & $+10.65$ & $+25.44$ & $1.42e-05$ & 2 & $8.50e-05$ \\
+fedsparq & $+29.03$ & $+28.70$ & $+30.05$ & $+34.21$ & $+28.87$ & $+30.17$ & $+29.11$ & $8.29e-06$ & 1 & $5.80e-05$ \\
+\midrule
+\multicolumn{11}{@{}l}{\footnotesize Pairwise $B_{\mathrm{pair}}=\min(B_{\mathrm{HC}}, B_{\mathrm{base}})$ using \texttt{sim\_cum\_bytes}, last round $\le B_{\mathrm{pair}}$ (zero-order hold, no extrapolation). Regret uses finite set $S_{\mathrm{ref}}=\{\text{HC},\text{STC-Best-Val},\text{TopK2-5\%},\text{STC-2\%}\}$ at $B_{\mathrm{stratum}}=\min_{m\in S_{\mathrm{ref}}} B_m$.} \\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{Leave-One-Seed-Out (LOSO) and Leave-One-Dataset-Out (LODO) Sensitivity (Pairwise Matched-Byte Val EMA)}
 \label{tab:s5_sensitivity}
 \begin{tabular}{@{}l l r r r | l l r r r@{}}
 \toprule
@@ -44,7 +66,7 @@ LODO & wisdm & 5 & $+1.45$ & 0.0066 & LODO & wisdm & 5 & $-0.55$ & 0.0287 \\
 
 \begin{table*}[t]
 \centering
-\caption{Complete Per-Stratum Results: \texttt{main} Block (240 Runs, 100~kbps, All 8 Methods)}
+\caption{Complete Per-Stratum Results: \texttt{main} Block (240 Runs, 100~kbps; MB Val at $B_{\mathrm{stratum}}$)}
 \label{tab:s6a_main}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}l l l l r r r r r r r r r@{}}
@@ -105,7 +127,7 @@ Radio & Track & Dataset & Method & Reach & B2T (KB) & Val EMA & MB Val & Test & 
 
 \begin{table*}[t]
 \centering
-\caption{Complete Per-Stratum Results: \texttt{radios} Block (150 Runs, 50 \& 250~kbps, All 5 Methods)}
+\caption{Complete Per-Stratum Results: \texttt{radios} Block (150 Runs, 50 \& 250~kbps; MB Val at $B_{\mathrm{stratum}}$)}
 \label{tab:s6b_radios}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}l l l l r r r r r r r r r@{}}
@@ -148,7 +170,7 @@ Radio & Track & Dataset & Method & Reach & B2T (KB) & Val EMA & MB Val & Test & 
 
 \begin{table*}[t]
 \centering
-\caption{Complete Per-Stratum Results: \texttt{alpha05} Block (120 Runs, $\alpha=0.5$, All 8 Methods)}
+\caption{Complete Per-Stratum Results: \texttt{alpha05} Block (120 Runs, $\alpha=0.5$; MB Val at $B_{\mathrm{stratum}}$)}
 \label{tab:s6c_alpha05}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}l l l l r r r r r r r r r@{}}
@@ -185,7 +207,7 @@ Radio & Track & Dataset & Method & Reach & B2T (KB) & Val EMA & MB Val & Test & 
 
 \begin{table*}[t]
 \centering
-\caption{Complete Per-Stratum Results: \texttt{rc\_non\_iid} Block (60 Runs, All 4 Methods)}
+\caption{Complete Per-Stratum Results: \texttt{rc\_non\_iid} Block (60 Runs; MB Val at $B_{\mathrm{stratum}}$)}
 \label{tab:s6d_rc}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}l l l l r r r r r r r r r@{}}
@@ -213,30 +235,30 @@ Radio & Track & Dataset & Method & Reach & B2T (KB) & Val EMA & MB Val & Test & 
 \caption{Complete 30-Run Screened Static Control (\texttt{stc\_capped\_gr\_02\_screened}) vs.\ STC-2\% and HeteroComp (Track~B $\alpha=0.1$, 50 \& 100~kbps)}
 \label{tab:s7_screened}
 \resizebox{\textwidth}{!}{%
-\begin{tabular}{@{}l l l r r r r r r r r r r r@{}}
+\begin{tabular}{@{}l l l r r r r r r r r@{}}
 \toprule
-Radio & Dataset & Method & Val EMA & Test & Deliv.\ (\%) & Abst\% & Lost\% & $E$-Drop\% & Legacy KB & TxTot KB & Payload KB & Ctrl KB & Waste KB \\
+Radio & Dataset & Method & Val EMA & Test & Deliv.\ (\%) & Abst\% & Lost\% & $E$-Drop\% & Legacy KB & Waste KB \\
 \midrule
-50kbps\_extreme & uci\_har & stc\_capped\_gr\_02 & 0.9376 & 0.9001 & 98.19 & 0.00 & 1.80 & 0.00 & 1691.0 & -- & -- & -- & 19.1 \\
-50kbps\_extreme & uci\_har & stc\_capped\_gr\_02\_screened & 0.9408 & 0.9114 & 95.53 & 2.83 & 1.65 & 0.00 & 1654.6 & -- & -- & -- & 17.8 \\
-50kbps\_extreme & uci\_har & heterocomp & 0.9440 & 0.9051 & 96.78 & 1.55 & 1.66 & 0.00 & 1777.2 & -- & -- & -- & 20.8 \\
-50kbps\_extreme & wisdm & stc\_capped\_gr\_02 & 0.4544 & 0.4842 & 95.79 & 0.00 & 1.88 & 2.33 & 1038.0 & -- & -- & -- & 14.6 \\
-50kbps\_extreme & wisdm & stc\_capped\_gr\_02\_screened & 0.4526 & 0.4799 & 94.98 & 1.25 & 1.88 & 1.89 & 1037.0 & -- & -- & -- & 14.6 \\
-50kbps\_extreme & wisdm & heterocomp & 0.4471 & 0.4874 & 94.38 & 3.40 & 0.39 & 1.83 & 1082.5 & -- & -- & -- & 3.9 \\
-50kbps\_extreme & edge\_iiot & stc\_capped\_gr\_02 & 0.3618 & 0.3751 & 98.58 & 0.00 & 1.42 & 0.00 & 1387.8 & -- & -- & -- & 13.1 \\
-50kbps\_extreme & edge\_iiot & stc\_capped\_gr\_02\_screened & 0.3618 & 0.3751 & 98.58 & 0.00 & 1.42 & 0.00 & 1387.8 & -- & -- & -- & 13.1 \\
-50kbps\_extreme & edge\_iiot & heterocomp & 0.3681 & 0.3755 & 98.38 & 0.03 & 1.59 & 0.00 & 1472.4 & -- & -- & -- & 15.9 \\
-100kbps\_tight & uci\_har & stc\_capped\_gr\_02 & 0.9426 & 0.9037 & 99.11 & 0.00 & 0.89 & 0.00 & 1723.8 & -- & -- & -- & 9.8 \\
-100kbps\_tight & uci\_har & stc\_capped\_gr\_02\_screened & 0.9389 & 0.8992 & 97.70 & 1.47 & 0.82 & 0.00 & 1704.6 & -- & -- & -- & 9.2 \\
-100kbps\_tight & uci\_har & heterocomp & 0.9449 & 0.9064 & 98.45 & 0.70 & 0.85 & 0.00 & 1823.5 & -- & -- & -- & 11.7 \\
-100kbps\_tight & wisdm & stc\_capped\_gr\_02 & 0.4511 & 0.4866 & 97.86 & 0.00 & 0.88 & 1.26 & 1069.2 & -- & -- & -- & 6.8 \\
-100kbps\_tight & wisdm & stc\_capped\_gr\_02\_screened & 0.4488 & 0.4844 & 97.46 & 0.65 & 0.88 & 1.01 & 1068.6 & -- & -- & -- & 6.8 \\
-100kbps\_tight & wisdm & heterocomp & 0.4541 & 0.4856 & 97.15 & 1.67 & 0.17 & 1.02 & 1116.0 & -- & -- & -- & 1.7 \\
-100kbps\_tight & edge\_iiot & stc\_capped\_gr\_02 & 0.3633 & 0.3714 & 99.31 & 0.00 & 0.69 & 0.00 & 1408.0 & -- & -- & -- & 6.5 \\
-100kbps\_tight & edge\_iiot & stc\_capped\_gr\_02\_screened & 0.3633 & 0.3714 & 99.31 & 0.00 & 0.69 & 0.00 & 1408.0 & -- & -- & -- & 6.5 \\
-100kbps\_tight & edge\_iiot & heterocomp & 0.3704 & 0.3839 & 99.25 & 0.02 & 0.74 & 0.00 & 1494.6 & -- & -- & -- & 7.4 \\
+50kbps\_extreme & uci\_har & stc\_capped\_gr\_02 & 0.9376 & 0.9001 & 98.19 & 0.00 & 1.80 & 0.00 & 1691.0 & 19.1 \\
+50kbps\_extreme & uci\_har & stc\_capped\_gr\_02\_screened & 0.9408 & 0.9114 & 95.53 & 2.83 & 1.65 & 0.00 & 1654.6 & 17.8 \\
+50kbps\_extreme & uci\_har & heterocomp & 0.9440 & 0.9051 & 96.78 & 1.55 & 1.66 & 0.00 & 1777.2 & 20.8 \\
+50kbps\_extreme & wisdm & stc\_capped\_gr\_02 & 0.4544 & 0.4842 & 95.79 & 0.00 & 1.88 & 2.33 & 1038.0 & 14.6 \\
+50kbps\_extreme & wisdm & stc\_capped\_gr\_02\_screened & 0.4526 & 0.4799 & 94.98 & 1.25 & 1.88 & 1.89 & 1037.0 & 14.6 \\
+50kbps\_extreme & wisdm & heterocomp & 0.4471 & 0.4874 & 94.38 & 3.40 & 0.39 & 1.83 & 1082.5 & 3.9 \\
+50kbps\_extreme & edge\_iiot & stc\_capped\_gr\_02 & 0.3618 & 0.3751 & 98.58 & 0.00 & 1.42 & 0.00 & 1387.8 & 13.1 \\
+50kbps\_extreme & edge\_iiot & stc\_capped\_gr\_02\_screened & 0.3618 & 0.3751 & 98.58 & 0.00 & 1.42 & 0.00 & 1387.8 & 13.1 \\
+50kbps\_extreme & edge\_iiot & heterocomp & 0.3681 & 0.3755 & 98.38 & 0.03 & 1.59 & 0.00 & 1472.4 & 15.9 \\
+100kbps\_tight & uci\_har & stc\_capped\_gr\_02 & 0.9426 & 0.9037 & 99.11 & 0.00 & 0.89 & 0.00 & 1723.8 & 9.8 \\
+100kbps\_tight & uci\_har & stc\_capped\_gr\_02\_screened & 0.9389 & 0.8992 & 97.70 & 1.47 & 0.82 & 0.00 & 1704.6 & 9.2 \\
+100kbps\_tight & uci\_har & heterocomp & 0.9449 & 0.9064 & 98.45 & 0.70 & 0.85 & 0.00 & 1823.5 & 11.7 \\
+100kbps\_tight & wisdm & stc\_capped\_gr\_02 & 0.4511 & 0.4866 & 97.86 & 0.00 & 0.88 & 1.26 & 1069.2 & 6.8 \\
+100kbps\_tight & wisdm & stc\_capped\_gr\_02\_screened & 0.4488 & 0.4844 & 97.46 & 0.65 & 0.88 & 1.01 & 1068.6 & 6.8 \\
+100kbps\_tight & wisdm & heterocomp & 0.4541 & 0.4856 & 97.15 & 1.67 & 0.17 & 1.02 & 1116.0 & 1.7 \\
+100kbps\_tight & edge\_iiot & stc\_capped\_gr\_02 & 0.3633 & 0.3714 & 99.31 & 0.00 & 0.69 & 0.00 & 1408.0 & 6.5 \\
+100kbps\_tight & edge\_iiot & stc\_capped\_gr\_02\_screened & 0.3633 & 0.3714 & 99.31 & 0.00 & 0.69 & 0.00 & 1408.0 & 6.5 \\
+100kbps\_tight & edge\_iiot & heterocomp & 0.3704 & 0.3839 & 99.25 & 0.02 & 0.74 & 0.00 & 1494.6 & 7.4 \\
 \midrule
-\multicolumn{14}{@{}l}{\footnotesize Paired (30 cells, unadj.): HeteroComp $-$ STC-2\%-Scr: MB 12/30 ($-0.37$~pp, $p=0.2090$); Test 21/30 ($+0.38$~pp, $p=0.1795$). ``--'' marks legacy summary rows predating split-ledger logging.} \\
+\multicolumn{11}{@{}l}{\footnotesize Paired (30 cells, unadj.): HeteroComp $-$ STC-2\%-Scr: MB 12/30 ($-0.37$~pp, $p=0.2090$); Test 21/30 ($+0.38$~pp, $p=0.1795$).} \\
 \bottomrule
 \end{tabular}}
 \end{table*}
@@ -283,16 +305,16 @@ rc\_non\_iid (100kbps) & 100kbps\_tight & topk2\_capped\_gr\_05 & 96.31 & 0.00 &
 \caption{Online Precision Mix Across All Six Regimes (\texttt{HeteroComp}, 5-Seed Means)}
 \label{tab:s9_escalation}
 \resizebox{\columnwidth}{!}{%
-\begin{tabular}{@{}l l r r r r r@{}}
+\begin{tabular}{@{}l l r r r r r r@{}}
 \toprule
-Regime & Radio & 1b (\%) & 2b (\%) & 4b (\%) & 2b+4b (\%) & KB \\
+Regime & Radio & 1b (\%) & 2b (\%) & 4b (\%) & No-Upd (\%) & Multi-bit (\% act.) & KB \\
 \midrule
-Track A (100kbps) & 100kbps\_tight & 91.42 & 6.18 & 0.32 & 6.64 & 535.8 \\
-alpha=0.5 (100kbps) & 100kbps\_tight & 78.17 & 18.76 & 1.32 & 20.43 & 1450.3 \\
-alpha=0.1 (100kbps) & 100kbps\_tight & 74.84 & 20.96 & 2.48 & 23.85 & 1478.0 \\
-rc\_non\_iid (100kbps) & 100kbps\_tight & 77.42 & 18.57 & 2.21 & 21.16 & 1474.2 \\
-50kbps\_extreme (alpha=0.1) & 50kbps\_extreme & 72.25 & 21.57 & 2.69 & 25.14 & 1444.1 \\
-250kbps\_loose (alpha=0.1) & 250kbps\_loose & 75.44 & 21.67 & 2.34 & 24.14 & 1499.2 \\
+Track A (100kbps) & 100kbps\_tight & 91.42 & 6.18 & 0.32 & 2.07 & 6.64 & 535.8 \\
+alpha=0.5 (100kbps) & 100kbps\_tight & 78.17 & 18.76 & 1.32 & 1.75 & 20.43 & 1450.3 \\
+alpha=0.1 (100kbps) & 100kbps\_tight & 74.84 & 20.96 & 2.48 & 1.72 & 23.85 & 1478.0 \\
+rc\_non\_iid (100kbps) & 100kbps\_tight & 77.42 & 18.57 & 2.21 & 1.80 & 21.16 & 1474.2 \\
+50kbps\_extreme (alpha=0.1) & 50kbps\_extreme & 72.25 & 21.57 & 2.69 & 3.48 & 25.14 & 1444.1 \\
+250kbps\_loose (alpha=0.1) & 250kbps\_loose & 75.44 & 21.67 & 2.34 & 0.55 & 24.14 & 1499.2 \\
 \bottomrule
 \end{tabular}}
 \end{table}
