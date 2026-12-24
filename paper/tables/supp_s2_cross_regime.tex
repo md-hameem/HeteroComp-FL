@@ -10,9 +10,9 @@ Baseline & Cells & MB $\Delta\pm$SD (pp) & MB 95\% CI & MB Holm $p$ & Bytes Rati
 stc\_best\_val & 90 & $+2.82\pm0.43$ & $[+2.29,+3.35]$ & 0.0005 & 0.635$\times$ & +0.0886 & $-1.02\pm0.22$ & $[-1.30,-0.75]$ & 0.0030 \\
 topk2\_capped\_gr\_05 & 90 & $+2.57\pm0.25$ & $[+2.26,+2.88]$ & 0.0001 & 0.482$\times$ & +0.0703 & $-1.01\pm0.13$ & $[-1.18,-0.85]$ & 0.0005 \\
 stc\_capped\_gr\_02 & 90 & $-0.55\pm0.26$ & $[-0.88,-0.23]$ & 0.0094 & 1.044$\times$ & +0.0281 & $+0.17\pm0.51$ & $[-0.46,+0.80]$ & 0.9877 \\
-stc\_capped\_gr & 45 & $+1.97\pm0.30$ & $[+1.60,+2.34]$ & 0.0005 & -- & -- & $-0.73\pm0.59$ & $[-1.46,-0.00]$ & 0.1990 \\
+stc\_capped\_gr & 45 & $+1.97\pm0.30$ & $[+1.60,+2.34]$ & 0.0005 & 0.539$\times$ & -- & $-0.73\pm0.59$ & $[-1.46,-0.00]$ & 0.1990 \\
 dense\_sign\_ef & 75 & $+8.16\pm1.71$ & $[+6.03,+10.28]$ & 0.0009 & 0.236$\times$ & -- & $+0.02\pm0.79$ & $[-0.95,+1.00]$ & 0.9877 \\
-anycost\_rate\_map & 45 & $+10.65\pm0.94$ & $[+9.48,+11.81]$ & $8.50e-05$ & -- & -- & $-0.61\pm0.63$ & $[-1.39,+0.17]$ & 0.2819 \\
+anycost\_rate\_map & 45 & $+10.65\pm0.94$ & $[+9.48,+11.81]$ & $8.50e-05$ & 0.125$\times$ & -- & $-0.61\pm0.63$ & $[-1.39,+0.17]$ & 0.2819 \\
 fedsparq & 45 & $+30.17\pm2.32$ & $[+27.29,+33.05]$ & $5.80e-05$ & 0.059$\times$ & -- & $+4.93\pm2.34$ & $[+2.03,+7.83]$ & 0.0458 \\
 \midrule
 \emph{HeteroComp (ours) regret} & 90 & -- & -- & -- & -- & +0.0376 & -- & -- & -- \\
@@ -213,30 +213,30 @@ Radio & Track & Dataset & Method & Reach & B2T (KB) & Val EMA & MB Val & Test & 
 \caption{Complete 30-Run Screened Static Control (\texttt{stc\_capped\_gr\_02\_screened}) vs.\ STC-2\% and HeteroComp (Track~B $\alpha=0.1$, 50 \& 100~kbps)}
 \label{tab:s7_screened}
 \resizebox{\textwidth}{!}{%
-\begin{tabular}{@{}l l l r r r r r r r@{}}
+\begin{tabular}{@{}l l l r r r r r r r r r r r@{}}
 \toprule
-Radio & Dataset & Method & Val EMA & Test & Total KB & Abst\% & Lost\% & $E$-Drop\% & Waste KB \\
+Radio & Dataset & Method & Val EMA & Test & Deliv.\ (\%) & Abst\% & Lost\% & $E$-Drop\% & Legacy KB & TxTot KB & Payload KB & Ctrl KB & Waste KB \\
 \midrule
-50kbps\_extreme & uci\_har & stc\_capped\_gr\_02 & 0.9376 & 0.9001 & 1691.0 & 0.00 & 1.80 & 0.00 & 19.1 \\
-50kbps\_extreme & uci\_har & stc\_capped\_gr\_02\_screened & 0.9408 & 0.9114 & 1654.6 & 2.83 & 1.65 & 0.00 & 17.8 \\
-50kbps\_extreme & uci\_har & heterocomp & 0.9440 & 0.9051 & 1777.2 & 1.55 & 1.66 & 0.00 & 20.8 \\
-50kbps\_extreme & wisdm & stc\_capped\_gr\_02 & 0.4544 & 0.4842 & 1038.0 & 0.00 & 1.88 & 2.33 & 14.6 \\
-50kbps\_extreme & wisdm & stc\_capped\_gr\_02\_screened & 0.4526 & 0.4799 & 1037.0 & 1.25 & 1.88 & 1.89 & 14.6 \\
-50kbps\_extreme & wisdm & heterocomp & 0.4471 & 0.4874 & 1082.5 & 3.40 & 0.39 & 1.83 & 3.9 \\
-50kbps\_extreme & edge\_iiot & stc\_capped\_gr\_02 & 0.3618 & 0.3751 & 1387.8 & 0.00 & 1.42 & 0.00 & 13.1 \\
-50kbps\_extreme & edge\_iiot & stc\_capped\_gr\_02\_screened & 0.3618 & 0.3751 & 1387.8 & 0.00 & 1.42 & 0.00 & 13.1 \\
-50kbps\_extreme & edge\_iiot & heterocomp & 0.3681 & 0.3755 & 1472.4 & 0.03 & 1.59 & 0.00 & 15.9 \\
-100kbps\_tight & uci\_har & stc\_capped\_gr\_02 & 0.9426 & 0.9037 & 1723.8 & 0.00 & 0.89 & 0.00 & 9.8 \\
-100kbps\_tight & uci\_har & stc\_capped\_gr\_02\_screened & 0.9389 & 0.8992 & 1704.6 & 1.47 & 0.82 & 0.00 & 9.2 \\
-100kbps\_tight & uci\_har & heterocomp & 0.9449 & 0.9064 & 1823.5 & 0.70 & 0.85 & 0.00 & 11.7 \\
-100kbps\_tight & wisdm & stc\_capped\_gr\_02 & 0.4511 & 0.4866 & 1069.2 & 0.00 & 0.88 & 1.26 & 6.8 \\
-100kbps\_tight & wisdm & stc\_capped\_gr\_02\_screened & 0.4488 & 0.4844 & 1068.6 & 0.65 & 0.88 & 1.01 & 6.8 \\
-100kbps\_tight & wisdm & heterocomp & 0.4541 & 0.4856 & 1116.0 & 1.67 & 0.17 & 1.02 & 1.7 \\
-100kbps\_tight & edge\_iiot & stc\_capped\_gr\_02 & 0.3633 & 0.3714 & 1408.0 & 0.00 & 0.69 & 0.00 & 6.5 \\
-100kbps\_tight & edge\_iiot & stc\_capped\_gr\_02\_screened & 0.3633 & 0.3714 & 1408.0 & 0.00 & 0.69 & 0.00 & 6.5 \\
-100kbps\_tight & edge\_iiot & heterocomp & 0.3704 & 0.3839 & 1494.6 & 0.02 & 0.74 & 0.00 & 7.4 \\
+50kbps\_extreme & uci\_har & stc\_capped\_gr\_02 & 0.9376 & 0.9001 & 98.19 & 0.00 & 1.80 & 0.00 & 1691.0 & -- & -- & -- & 19.1 \\
+50kbps\_extreme & uci\_har & stc\_capped\_gr\_02\_screened & 0.9408 & 0.9114 & 95.53 & 2.83 & 1.65 & 0.00 & 1654.6 & -- & -- & -- & 17.8 \\
+50kbps\_extreme & uci\_har & heterocomp & 0.9440 & 0.9051 & 96.78 & 1.55 & 1.66 & 0.00 & 1777.2 & -- & -- & -- & 20.8 \\
+50kbps\_extreme & wisdm & stc\_capped\_gr\_02 & 0.4544 & 0.4842 & 95.79 & 0.00 & 1.88 & 2.33 & 1038.0 & -- & -- & -- & 14.6 \\
+50kbps\_extreme & wisdm & stc\_capped\_gr\_02\_screened & 0.4526 & 0.4799 & 94.98 & 1.25 & 1.88 & 1.89 & 1037.0 & -- & -- & -- & 14.6 \\
+50kbps\_extreme & wisdm & heterocomp & 0.4471 & 0.4874 & 94.38 & 3.40 & 0.39 & 1.83 & 1082.5 & -- & -- & -- & 3.9 \\
+50kbps\_extreme & edge\_iiot & stc\_capped\_gr\_02 & 0.3618 & 0.3751 & 98.58 & 0.00 & 1.42 & 0.00 & 1387.8 & -- & -- & -- & 13.1 \\
+50kbps\_extreme & edge\_iiot & stc\_capped\_gr\_02\_screened & 0.3618 & 0.3751 & 98.58 & 0.00 & 1.42 & 0.00 & 1387.8 & -- & -- & -- & 13.1 \\
+50kbps\_extreme & edge\_iiot & heterocomp & 0.3681 & 0.3755 & 98.38 & 0.03 & 1.59 & 0.00 & 1472.4 & -- & -- & -- & 15.9 \\
+100kbps\_tight & uci\_har & stc\_capped\_gr\_02 & 0.9426 & 0.9037 & 99.11 & 0.00 & 0.89 & 0.00 & 1723.8 & -- & -- & -- & 9.8 \\
+100kbps\_tight & uci\_har & stc\_capped\_gr\_02\_screened & 0.9389 & 0.8992 & 97.70 & 1.47 & 0.82 & 0.00 & 1704.6 & -- & -- & -- & 9.2 \\
+100kbps\_tight & uci\_har & heterocomp & 0.9449 & 0.9064 & 98.45 & 0.70 & 0.85 & 0.00 & 1823.5 & -- & -- & -- & 11.7 \\
+100kbps\_tight & wisdm & stc\_capped\_gr\_02 & 0.4511 & 0.4866 & 97.86 & 0.00 & 0.88 & 1.26 & 1069.2 & -- & -- & -- & 6.8 \\
+100kbps\_tight & wisdm & stc\_capped\_gr\_02\_screened & 0.4488 & 0.4844 & 97.46 & 0.65 & 0.88 & 1.01 & 1068.6 & -- & -- & -- & 6.8 \\
+100kbps\_tight & wisdm & heterocomp & 0.4541 & 0.4856 & 97.15 & 1.67 & 0.17 & 1.02 & 1116.0 & -- & -- & -- & 1.7 \\
+100kbps\_tight & edge\_iiot & stc\_capped\_gr\_02 & 0.3633 & 0.3714 & 99.31 & 0.00 & 0.69 & 0.00 & 1408.0 & -- & -- & -- & 6.5 \\
+100kbps\_tight & edge\_iiot & stc\_capped\_gr\_02\_screened & 0.3633 & 0.3714 & 99.31 & 0.00 & 0.69 & 0.00 & 1408.0 & -- & -- & -- & 6.5 \\
+100kbps\_tight & edge\_iiot & heterocomp & 0.3704 & 0.3839 & 99.25 & 0.02 & 0.74 & 0.00 & 1494.6 & -- & -- & -- & 7.4 \\
 \midrule
-\multicolumn{10}{@{}l}{\footnotesize Paired (30 cells, unadj.): HeteroComp $-$ STC-2\%-Scr: MB 12/30 ($-0.37$~pp, $p=0.2090$); Test 21/30 ($+0.38$~pp, $p=0.1795$).} \\
+\multicolumn{14}{@{}l}{\footnotesize Paired (30 cells, unadj.): HeteroComp $-$ STC-2\%-Scr: MB 12/30 ($-0.37$~pp, $p=0.2090$); Test 21/30 ($+0.38$~pp, $p=0.1795$). ``--'' marks legacy summary rows predating split-ledger logging.} \\
 \bottomrule
 \end{tabular}}
 \end{table*}

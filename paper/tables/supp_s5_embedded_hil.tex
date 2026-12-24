@@ -18,33 +18,33 @@ PSRAM arena & 3.66 MiB & Static, zero \texttt{malloc} \\
 
 \begin{table*}[t]
 \centering
-\caption{Complete 20-Round Host-Loopback HIL Event Ledger (\texttt{client\_kind=host\_loopback\_c11\_core}, \texttt{physical\_hardware\_verified=false})}
+\caption{Complete 20-Round Host-Loopback HIL Event Ledger (\texttt{client\_kind=host\_loopback\_c11\_core}, \texttt{physical\_hardware\_verified=false}; 17 Commits + 3 Decays = 20 Rounds)}
 \label{tab:s18_hil}
 \resizebox{\textwidth}{!}{%
-\begin{tabular}{@{}r l r r l l@{}}
+\begin{tabular}{@{}r l r l l l@{}}
 \toprule
-Round & Physical Client Outcome & Frame B & Replay / Injected Event & EF Update & Server Action \\
+Round & Physical Client Outcome & Accepted B & Replay / Injected Event & EF Update & Server Action \\
 \midrule
-1 & ok & 604 & normal & update $r - \hat{g}$ & commit \\
-2 & ok & 2737 & normal & update $r - \hat{g}$ & commit \\
-3 & ok & 0 & bad-CRC frame & decay $\gamma e$ & reject / idempotent \\
-4 & ok & 601 & normal & update $r - \hat{g}$ & commit \\
-5 & ok & 601 & injected NACK & decay $\gamma e$ & reject / idempotent \\
-6 & ok & 3245 & normal & update $r - \hat{g}$ & commit \\
-7 & ok & 511 & normal & update $r - \hat{g}$ & commit \\
-8 & ok & 602 & normal & update $r - \hat{g}$ & commit \\
-9 & ok & 604 & replay duplicate & idempotent (no dup) & reject / idempotent \\
-10 & ok & 512 & normal & update $r - \hat{g}$ & commit \\
-11 & ok & 598 & normal & update $r - \hat{g}$ & commit \\
-12 & ok & 3242 & injected NACK & decay $\gamma e$ & reject / idempotent \\
-13 & ok & 3239 & normal & update $r - \hat{g}$ & commit \\
-14 & ok & 603 & normal & update $r - \hat{g}$ & commit \\
-15 & ok & 511 & normal & update $r - \hat{g}$ & commit \\
-16 & ok & 600 & normal & update $r - \hat{g}$ & commit \\
-17 & ok & 3244 & normal & update $r - \hat{g}$ & commit \\
-18 & ok & 602 & normal & update $r - \hat{g}$ & commit \\
-19 & ok & 604 & normal & update $r - \hat{g}$ & commit \\
-20 & ok & 512 & normal & update $r - \hat{g}$ & commit \\
+1 & commit (ACK) & 604 & normal & commit $r - \hat{g}$ & commit \\
+2 & commit (ACK) & 2737 & normal & commit $r - \hat{g}$ & commit \\
+3 & bad-CRC (corrupted) & 0 & bad-CRC frame & decay $\gamma e$ & reject (decay) \\
+4 & commit (ACK) & 601 & normal & commit $r - \hat{g}$ & commit \\
+5 & NACK decay & 601 & injected NACK & decay $\gamma e$ & reject (decay) \\
+6 & commit (ACK) & 3245 & normal & commit $r - \hat{g}$ & commit \\
+7 & commit (ACK) & 511 & normal & commit $r - \hat{g}$ & commit \\
+8 & commit (ACK) & 602 & normal & commit $r - \hat{g}$ & commit \\
+9 & commit + dup replay & 604 & replay duplicate & commit $r - \hat{g}$ (no dup) & commit + dup rejected \\
+10 & commit (ACK) & 512 & normal & commit $r - \hat{g}$ & commit \\
+11 & commit (ACK) & 598 & normal & commit $r - \hat{g}$ & commit \\
+12 & NACK decay & 3242 & injected NACK & decay $\gamma e$ & reject (decay) \\
+13 & commit (ACK) & 3239 & normal & commit $r - \hat{g}$ & commit \\
+14 & commit (ACK) & 603 & normal & commit $r - \hat{g}$ & commit \\
+15 & commit (ACK) & 511 & normal & commit $r - \hat{g}$ & commit \\
+16 & commit (ACK) & 600 & normal & commit $r - \hat{g}$ & commit \\
+17 & commit (ACK) & 3244 & normal & commit $r - \hat{g}$ & commit \\
+18 & commit (ACK) & 602 & normal & commit $r - \hat{g}$ & commit \\
+19 & commit (ACK) & 604 & normal & commit $r - \hat{g}$ & commit \\
+20 & commit (ACK) & 512 & normal & commit $r - \hat{g}$ & commit \\
 \bottomrule
 \end{tabular}}
 \end{table*}

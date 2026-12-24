@@ -85,10 +85,14 @@ def build_s1_protocol_prep() -> str:
         if r["dataset"] == "edge_iiot" and "SGD" in r["optimizer"].upper():
             note = (
                 f"Dedup $-${ela['dedup_removed']:,} rows; "
-                f"canary {ela['canary_gnb_46f_before']:.4f}$\\to${ela['canary_gnb_46f_after']:.4f}"
+                f"1-feat canary {ela['top5_before'][0]['nb_acc_before']:.4f}$\\to${ela['top5_before'][0]['nb_acc_after']:.4f}"
             )
         elif r["dataset"] == "edge_iiot":
-            note = f"Mixed abs.\\ cols {ela['mixed_absence_cols_before_count']}$\\to${ela['mixed_absence_cols_after_count']}; cross-dup={ela['cross_split_exact_duplicates_after']}"
+            note = (
+                f"46-feat NB {ela['canary_gnb_46f_before']:.4f}$\\to${ela['canary_gnb_46f_after']:.4f}; "
+                f"mixed abs.\\ cols {ela['mixed_absence_cols_before_count']}$\\to${ela['mixed_absence_cols_after_count']}; "
+                f"cross-dup={ela['cross_split_exact_duplicates_after']}"
+            )
         elif r["dataset"] == "uci_har" and "SGD" in r["optimizer"].upper():
             note = "21/4/5 disjoint subjects; 561 features"
         elif r["dataset"] == "wisdm" and "SGD" in r["optimizer"].upper():
@@ -144,9 +148,9 @@ def build_s2_cross_regime() -> str:
         "stc_best_val": r"0.635$\times$",
         "topk2_capped_gr_05": r"0.482$\times$",
         "stc_capped_gr_02": r"1.044$\times$",
-        "stc_capped_gr": "--",
+        "stc_capped_gr": r"0.539$\times$",
         "dense_sign_ef": r"0.236$\times$",
-        "anycost_rate_map": "--",
+        "anycost_rate_map": r"0.125$\times$",
         "fedsparq": r"0.059$\times$",
     }
     reg_map = ms["grand_90_cell_minimax_regret"]
@@ -257,22 +261,27 @@ def build_s2_cross_regime() -> str:
         r"\caption{Complete 30-Run Screened Static Control (\texttt{stc\_capped\_gr\_02\_screened}) vs.\ STC-2\% and HeteroComp (Track~B $\alpha=0.1$, 50 \& 100~kbps)}",
         r"\label{tab:s7_screened}",
         r"\resizebox{\textwidth}{!}{%",
-        r"\begin{tabular}{@{}l l l r r r r r r r@{}}",
+        r"\begin{tabular}{@{}l l l r r r r r r r r r r r@{}}",
         r"\toprule",
-        r"Radio & Dataset & Method & Val EMA & Test & Total KB & Abst\% & Lost\% & $E$-Drop\% & Waste KB \\",
+        r"Radio & Dataset & Method & Val EMA & Test & Deliv.\ (\%) & Abst\% & Lost\% & $E$-Drop\% & Legacy KB & TxTot KB & Payload KB & Ctrl KB & Waste KB \\",
         r"\midrule",
     ])
     for r in scr["rows"]:
+        deliv = max(0.0, 100.0 - r["abstain_pct"] - r["lost_pct"] - r["edrop_pct"])
+        tx_s = f"{r['tx_total_kb']:.1f}" if "tx_total_kb" in r else "--"
+        pl_s = f"{r['payload_kb']:.1f}" if "payload_kb" in r else "--"
+        ct_s = f"{r['control_kb']:.1f}" if "control_kb" in r else "--"
         lines.append(
             f"{_tex_esc(r['radio'])} & {_tex_esc(r['dataset'])} & {_tex_esc(r['method'])} & "
-            f"{r['val_ema']:.4f} & {r['test']:.4f} & {r['kb']:.1f} & "
-            f"{r['abstain_pct']:.2f} & {r['lost_pct']:.2f} & {r['edrop_pct']:.2f} & {r['wasted_kb']:.1f} \\\\"
+            f"{r['val_ema']:.4f} & {r['test']:.4f} & {deliv:.2f} & "
+            f"{r['abstain_pct']:.2f} & {r['lost_pct']:.2f} & {r['edrop_pct']:.2f} & "
+            f"{r['kb']:.1f} & {tx_s} & {pl_s} & {ct_s} & {r['wasted_kb']:.1f} \\\\"
         )
     hv = scr["hc_vs_screened_val"]
     ht = scr["hc_vs_screened_test"]
     lines.extend([
         r"\midrule",
-        f"\\multicolumn{{10}}{{@{{}}l}}{{\\footnotesize Paired (30 cells, unadj.): HeteroComp $-$ STC-2\\%-Scr: MB {hv['wins']}/30 (${hv['mean']*100:+.2f}$~pp, $p={hv['p_value']:.4f}$); Test {ht['wins']}/30 (${ht['mean']*100:+.2f}$~pp, $p={ht['p_value']:.4f}$).}} \\\\",
+        f"\\multicolumn{{14}}{{@{{}}l}}{{\\footnotesize Paired (30 cells, unadj.): HeteroComp $-$ STC-2\\%-Scr: MB {hv['wins']}/30 (${hv['mean']*100:+.2f}$~pp, $p={hv['p_value']:.4f}$); Test {ht['wins']}/30 (${ht['mean']*100:+.2f}$~pp, $p={ht['p_value']:.4f}$). ``--'' marks legacy summary rows predating split-ledger logging.}} \\\\",
         r"\bottomrule",
         r"\end{tabular}}",
         r"\end{table*}",
@@ -350,14 +359,27 @@ def build_s3_ablations() -> str:
             f"{r['variant_bit_1_pct_mean']:.1f} ({r['variant_bit_1_pct_min']:.1f}--{r['variant_bit_1_pct_max']:.1f}) & "
             f"{r['variant_kb_mean']:.1f} & {r['variant_abstained_pct_mean']:.2f} \\\\"
         )
+    mr_main = _load("p2_main_report.json")
+    hc_ref = {
+        r["dataset"]: r
+        for r in mr_main["rows"]
+        if r["track"] == "track_b" and r["variant"] == "heterocomp"
+    }
     lines.extend([
         r"\midrule",
-        r"\multicolumn{8}{@{}l}{\textbf{Per-dataset \texttt{rd\_lam10} vs.\ \texttt{rd\_lam32\_noef} (3-seed means from \texttt{p2\_ablations\_report.json}):}} \\",
+        r"\multicolumn{8}{@{}l}{\textbf{Per-dataset all-6-variant breakdown (ablation 3-seed means + 5-seed \texttt{Full} reference):}} \\",
         r"Dataset & Variant & Val EMA & MB Val & Final Test & Total KB & Abst\% & Lost\% \\",
         r"\midrule",
     ])
-    for r in ab["rows"]:
-        if r["variant"] in {"rd_lam10", "rd_lam32_noef", "greedy_mse_lam0"}:
+    for ds in ("uci_har", "wisdm", "edge_iiot"):
+        ref = hc_ref[ds]
+        mb_r = "--" if ref["matched_val_ema_mean"] is None else f"{ref['matched_val_ema_mean']:.4f}"
+        lines.append(
+            f"{_tex_esc(ds)} & Full (5-seed ref.) & {ref['val_ema_mean']:.4f} & "
+            f"{mb_r} & {ref['test_mean']:.4f} & {ref['total_kb_mean']:.1f} & "
+            f"{ref['abstained_pct']:.2f} & {ref['lost_pct']:.2f} \\\\"
+        )
+        for r in sorted((x for x in ab["rows"] if x["dataset"] == ds), key=lambda z: z["variant"]):
             mb = "--" if r["matched_val_ema_mean"] is None else f"{r['matched_val_ema_mean']:.4f}"
             lines.append(
                 f"{_tex_esc(r['dataset'])} & {_tex_esc(r['variant'])} & {r['val_ema_mean']:.4f} & "
@@ -550,36 +572,53 @@ def build_s5_embedded_hil() -> str:
         "",
     ])
 
-    # Table S-XVIII: 20-round host-loopback HIL event summary
+    # Table S-XXI: 20-round host-loopback HIL event summary
     lines.extend([
         r"\begin{table*}[t]",
         r"\centering",
-        r"\caption{Complete 20-Round Host-Loopback HIL Event Ledger (\texttt{client\_kind=host\_loopback\_c11\_core}, \texttt{physical\_hardware\_verified=false})}",
+        r"\caption{Complete 20-Round Host-Loopback HIL Event Ledger (\texttt{client\_kind=host\_loopback\_c11\_core}, \texttt{physical\_hardware\_verified=false}; 17 Commits + 3 Decays = 20 Rounds)}",
         r"\label{tab:s18_hil}",
         r"\resizebox{\textwidth}{!}{%",
-        r"\begin{tabular}{@{}r l r r l l@{}}",
+        r"\begin{tabular}{@{}r l r l l l@{}}",
         r"\toprule",
-        r"Round & Physical Client Outcome & Frame B & Replay / Injected Event & EF Update & Server Action \\",
+        r"Round & Physical Client Outcome & Accepted B & Replay / Injected Event & EF Update & Server Action \\",
         r"\midrule",
     ])
     for r in hil["rounds"]:
         rnd = r["round"]
         pc = r["physical_client"]
-        status = pc.get("status", pc.get("ack_status", "ok"))
-        fb = pc.get("frame_bytes", pc.get("wire_bytes", "--"))
-        ev = "normal"
-        if rnd == 3:
+        accepted = bool(pc.get("accepted", False))
+        bad_crc = bool(pc.get("bad_crc", False))
+        inj_nack = bool(pc.get("injected_nack", False))
+        rep_att = bool(pc.get("telemetry", {}).get("replay_attempted", 0))
+        fb = pc.get("wire_bytes", 0)
+        if bad_crc:
+            outcome = "bad-CRC (corrupted)"
             ev = "bad-CRC frame"
-        elif rnd in (5, 12):
+            ef_act = "decay $\\gamma e$"
+            srv_act = "reject (decay)"
+        elif inj_nack:
+            outcome = "NACK decay"
             ev = "injected NACK"
-        elif rnd == 9:
+            ef_act = "decay $\\gamma e$"
+            srv_act = "reject (decay)"
+        elif rep_att:
+            outcome = "commit + dup replay"
             ev = "replay duplicate"
-        ef_act = "update $r - \\hat{g}$" if status in ("accepted", "ok", "ack") and ev == "normal" else "decay $\\gamma e$"
-        srv_act = "commit" if ev == "normal" else "reject / idempotent"
-        if ev == "replay duplicate":
-            ef_act = "idempotent (no dup)"
+            ef_act = "commit $r - \\hat{g}$ (no dup)"
+            srv_act = "commit + dup rejected"
+        elif accepted:
+            outcome = "commit (ACK)"
+            ev = "normal"
+            ef_act = "commit $r - \\hat{g}$"
+            srv_act = "commit"
+        else:
+            outcome = "reject"
+            ev = "other"
+            ef_act = "decay $\\gamma e$"
+            srv_act = "reject"
         lines.append(
-            f"{rnd} & {_tex_esc(status)} & {fb} & {ev} & {ef_act} & {srv_act} \\\\"
+            f"{rnd} & {outcome} & {fb} & {ev} & {ef_act} & {srv_act} \\\\"
         )
     lines.extend([r"\bottomrule", r"\end{tabular}}", r"\end{table*}", ""])
 

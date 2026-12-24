@@ -110,9 +110,9 @@ def generate_tab2_main_results() -> None:
         "stc_best_val": "0.635$\\times$",
         "topk2_capped_gr_05": "0.482$\\times$",
         "stc_capped_gr_02": "1.044$\\times$",
-        "stc_capped_gr": "--",
+        "stc_capped_gr": "0.539$\\times$",
         "dense_sign_ef": "0.236$\\times$",
-        "anycost_rate_map": "--",
+        "anycost_rate_map": "0.125$\\times$",
         "fedsparq": "0.059$\\times$",
     }
     order = [
@@ -164,7 +164,7 @@ def generate_tab2_main_results() -> None:
     lines.append(r"\midrule")
     lines.append(
         f"STC-2\\%-Scr (ctrl)$^\\dagger$ & 30 & {hv['wins']}/30 & "
-        f"{hv['mean'] * 100:+.2f} & {_fmt_p(float(hv['p_value']))} (unadj.) & -- & -- & "
+        f"{hv['mean'] * 100:+.2f} & {_fmt_p(float(hv['p_value']))} (unadj.) & 1.059$\\times$ & -- & "
         f"{ht['mean'] * 100:+.2f} & {_fmt_p(float(ht['p_value']))} (unadj.) \\\\"
     )
     lines.append(
@@ -189,7 +189,7 @@ def generate_tab3_embedded_bench() -> None:
     lines = [
         r"\begin{table}[t]",
         r"\centering",
-        r"\caption{Stage P1 Portable C11 Host Core Verification and Stage P3 Physical ESP32-S3-DevKitC-1 N8R8 Benchmark Slots (15 Local SGD Steps, Batch 32)}",
+        r"\caption{Portable C11 Host Core Verification and Physical ESP32-S3-DevKitC-1 N8R8 Benchmark Slots (15 Local SGD Steps, Batch 32)}",
         r"\label{tab:embedded_bench}",
         r"\setlength{\tabcolsep}{3.5pt}",
         r"\renewcommand{\arraystretch}{1.12}",
