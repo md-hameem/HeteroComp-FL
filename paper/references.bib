@@ -1,6 +1,5 @@
-% HeteroComp-FL Bibliography (Stage 1: 26 core entries; <= 30 IEEE IoT-J budget)
-% Entries verified against docs/LITERATURE_EVIDENCE_REVIEW.md or standard proceedings.
-% Any DOI/page field not confirmed locally is marked "% TODO verify" instead of guessing.
+% HeteroComp-FL Bibliography (Stage 3: 26 verified core entries; <= 30 IEEE IoT-J budget)
+% 11 entries updated from primary-source metadata; 15 foundational entries audited below.
 
 @inproceedings{mcmahan2017fedavg,
   author    = {McMahan, Brendan and Moore, Eider and Ramage, Daniel and Hampson, Seth and y Arcas, Blaise Aguera},
@@ -80,12 +79,15 @@
   year      = {2020}
 }
 
-% TODO verify peer-reviewed venue/pages for li2022fedef
-@article{li2022fedef,
-  author  = {Li, Xiaoyun and Li, Ping},
-  title   = {Analysis of Error Feedback in Federated Non-Convex Optimization with Biased Compression: Fast Convergence and Partial Participation},
-  journal = {arXiv preprint arXiv:2211.14292},
-  year    = {2022}
+@inproceedings{li2022fedef,
+  author    = {Li, Xiaoyun and Li, Ping},
+  title     = {Analysis of Error Feedback in Federated Non-Convex Optimization with Biased Compression: Fast Convergence and Partial Participation},
+  booktitle = {Proc. 40th Int. Conf. Mach. Learn. (ICML)},
+  series    = {Proc. Mach. Learn. Res.},
+  volume    = {202},
+  pages     = {19638--19688},
+  month     = jul,
+  year      = {2023}
 }
 
 @article{golomb1966,
@@ -138,97 +140,113 @@
   doi     = {10.1109/ACCESS.2022.3165809}
 }
 
-% TODO verify exact pages for li2023anycostfl
 @inproceedings{li2023anycostfl,
-  author    = {Li, Ang and Sun, Jingwei and Zeng, Xiao and Zhang, Mi and Li, Hai and Chen, Yiran},
+  author    = {Li, Peichun and Cheng, Guoliang and Huang, Xumin and Kang, Jiawen and Yu, Rong and Wu, Yuan and Pan, Miao},
   title     = {{AnycostFL}: Efficient On-Demand Federated Learning over Heterogeneous Edge Devices},
   booktitle = {Proc. IEEE Conf. Comput. Commun. (INFOCOM)},
+  pages     = {1--10},
+  month     = may,
   year      = {2023},
   doi       = {10.1109/INFOCOM53939.2023.10229017}
 }
 
-% TODO verify full author list and DOI for marnissi2024sqfl
 @article{marnissi2024sqfl,
-  author  = {Marnissi, M. and others},
-  title   = {{SQFL}: Sparsified and Quantized Federated Learning over Wireless Networks},
+  author  = {Marnissi, Ouiame and El Hammouti, Hajar and Bergou, El Houcine},
+  title   = {Adaptive Sparsification and Quantization for Enhanced Energy Efficiency in Federated Learning},
   journal = {IEEE Open J. Commun. Soc.},
   volume  = {5},
   pages   = {4307--4321},
-  year    = {2024}
+  year    = {2024},
+  doi     = {10.1109/OJCOMS.2024.3425531}
 }
 
-% TODO verify full author list and pages for xie2024jointsq
 @inproceedings{xie2024jointsq,
-  author    = {Xie, X. and others},
-  title     = {{JointSQ}: Joint Sparsification and Quantization for Communication-Efficient Federated Learning},
+  author    = {Xie, Weiying and Li, Haowei and Ma, Jitao and Li, Yunsong and Lei, Jie and Liu, Donglai and Fang, Leyuan},
+  title     = {{JointSQ}: Joint Sparsification-Quantization for Distributed Learning},
   booktitle = {Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR)},
+  pages     = {5778--5787},
+  month     = jun,
   year      = {2024},
   doi       = {10.1109/CVPR52733.2024.00552}
 }
 
-% TODO verify full author list, volume, issue, pages for anc2024
 @article{anc2024,
-  author  = {Wang, Y. and others},
-  title   = {Adaptive {N}-ary Compression and Resource Allocation for Wireless Federated Learning},
+  author  = {Yang, Yang and Dang, Shuping and Zhang, Zhenrong},
+  title   = {An Adaptive Compression and Communication Framework for Wireless Federated Learning},
   journal = {IEEE Trans. Mobile Comput.},
+  volume  = {23},
+  number  = {12},
+  pages   = {10835--10854},
+  month   = dec,
   year    = {2024},
   doi     = {10.1109/TMC.2024.3382776}
 }
 
-% TODO verify full author list for fedsparq2025
 @inproceedings{fedsparq2025,
-  author    = {{FedSparQ Authors}},
-  title     = {{FedSparQ}: {EMA} Threshold Sparsification and {FP16} Quantization for Federated Learning},
+  author    = {Medjadji, Chaimaa and Alawadi, Sadi and Awaysheh, Feras M. and Leduc, Guilain and Kubler, Sylvain and Le Traon, Yves},
+  title     = {{FedSparQ}: Adaptive Sparse Quantization with Error Feedback for Robust \& Efficient Federated Learning},
   booktitle = {Proc. 3rd IEEE Int. Conf. Federated Learn. Technol. Appl. (FLTA)},
   pages     = {364--372},
+  month     = oct,
   year      = {2025},
   doi       = {10.1109/FLTA67013.2025.11336403}
 }
 
-% TODO verify full author list, pages, and DOI for adamc2025
 @article{adamc2025,
-  author  = {{adaMC Authors}},
-  title   = {{adaMC}: Adaptive Model Compression for Federated Learning in {IoT}},
+  author  = {Zhu, Xi and Wang, Junbo and Sato, Kento and Zheng, Zibin},
+  title   = {Adaptive Model Compression for Efficient Federated Learning in {IoT} Systems},
   journal = {IEEE Internet Things J.},
   volume  = {12},
   number  = {14},
-  year    = {2025}
-}
-
-% TODO verify full author list, volume, issue, pages, and DOI for vaishnav2025flcate
-@article{vaishnav2025flcate,
-  author  = {Vaishnav, A. and others},
-  title   = {{FL-CATE}: Cost-Aware Top-{B} Gradient Compression for {IoT} Federated Learning},
-  journal = {IEEE Internet Things J.},
-  year    = {2025}
-}
-
-% TODO verify full author list, volume, issue, pages for thakur2025gracefl
-@article{thakur2025gracefl,
-  author  = {Thakur, S. and others},
-  title   = {{GRACE-FL}: Gradient-Aware Adaptive Compression for Edge Federated Learning},
-  journal = {IEEE Trans. Artif. Intell.},
+  pages   = {26155--26168},
+  month   = jul,
   year    = {2025},
+  doi     = {10.1109/JIOT.2025.3557861}
+}
+
+@article{vaishnav2025flcate,
+  author  = {Vaishnav, Shubham and Khirirat, Sarit and Magn{\'u}sson, Sindri},
+  title   = {Communication-Adaptive Gradient Sparsification for Federated Learning With Error Compensation},
+  journal = {IEEE Internet Things J.},
+  volume  = {12},
+  number  = {2},
+  pages   = {1137--1152},
+  month   = jan,
+  year    = {2025},
+  doi     = {10.1109/JIOT.2024.3490855}
+}
+
+@article{thakur2025gracefl,
+  author  = {Thakur, Dipanwita and Guzzo, Antonella and Fortino, Giancarlo and Das, Sajal K.},
+  title   = {{GRACE-FL}: Green Resource-Aware Communication-Efficient Federated Learning},
+  journal = {IEEE Trans. Artif. Intell.},
+  volume  = {7},
+  number  = {6},
+  pages   = {3221--3236},
+  month   = jun,
+  year    = {2026},
   doi     = {10.1109/TAI.2025.3636489}
 }
 
-% TODO verify full author list and pages for bao2025efskip
 @inproceedings{bao2025efskip,
-  author    = {Bao, W. and others},
-  title     = {{EFSkip}: Error-Feedback Skip Compression for Federated Learning},
+  author    = {Bao, Hongyan and Chen, Pengwen and Sun, Ying and Li, Zhize},
+  title     = {{EFSkip}: A New Error Feedback with Linear Speedup for Compressed Federated Learning with Arbitrary Data Heterogeneity},
   booktitle = {Proc. AAAI Conf. Artif. Intell.},
   volume    = {39},
   number    = {15},
+  pages     = {15489--15497},
+  month     = apr,
   year      = {2025},
   doi       = {10.1609/aaai.v39i15.33700}
 }
 
-% TODO verify exact DCHPC 2026 citation, authors, pages, and DOI for hemmati2026fedadaptq
-@article{hemmati2026fedadaptq,
-  author  = {Hemmati, A. and others},
-  title   = {{FedAdaptQ}: Variance- and Loss-Adaptive Quantization for Federated Learning},
-  journal = {arXiv preprint},
-  year    = {2026}
+@inproceedings{hemmati2026fedadaptq,
+  author    = {Hemmati, Atefeh and Abbasi, Shirin and Rahmani, Amir Masoud},
+  title     = {{FedAdaptQ}: Adaptive Communication-Efficient Federated Learning for {IoT} and Edge Devices},
+  booktitle = {Proc. 4th Int. Conf. Distrib. Comput. High Perform. Comput. (DCHPC)},
+  month     = may,
+  year      = {2026},
+  doi       = {10.1109/DCHPC69296.2026.11517260}
 }
 
 @article{lloyd1982,

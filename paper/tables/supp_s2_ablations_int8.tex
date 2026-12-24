@@ -1,0 +1,76 @@
+\begin{table*}[t]
+\centering
+\caption{S-II.1: Paired Component Ablations (9 Pairs, Track~B $\alpha=0.1$, Seeds $\{13,29,47\}$; \texttt{Full} $-$ Variant)}
+\label{tab:supp_ablations}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l r r r r r r r}
+\toprule
+Variant & Test $\Delta$ (pp) & $p$ & 95\% Boot CI (pp) & Val $\Delta$ (pp) & 1b\% (Var) & Var KB & Abst\% \\
+\midrule
+greedy\_mse\_lam0 & $-0.70$ & 0.5769 & $[-2.88,+1.58]$ & $+0.00$ & 1.0 (0.1--2.2) & 10525.0 & 0.26 \\
+rd\_lam10 & $-1.08$ & 0.3073 & $[-2.95,+0.67]$ & $-0.68$ & 18.3 (9.5--32.5) & 4790.8 & 0.30 \\
+rd\_lam32\_nodecay & $+0.73$ & 0.2385 & $[-0.22,+1.87]$ & $+0.60$ & 75.0 (59.1--87.0) & 1475.0 & 0.83 \\
+rd\_lam32\_noguard & $-0.05$ & 0.8283 & $[-0.46,+0.31]$ & $+0.11$ & 75.4 (58.0--87.4) & 1475.5 & 0.23 \\
+rd\_lam32\_noef & $+1.04$ & 0.4125 & $[-1.01,+3.45]$ & $+1.90$ & 2.5 (0.0--7.7) & 1749.5 & 0.26 \\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{S-II.2: Fixed \texttt{heterocomp\_clipped\_2b} Control vs.\ Unclipped Dual-Init 2-Bit (9 Pairs, \texttt{Unclip} $-$ \texttt{Clip})}
+\label{tab:supp_clipped2b}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l r r r r r r r r r}
+\toprule
+Dataset & Seed & 2b\% (U) & 2b\% (C) & 4b\% (U) & 4b\% (C) & $\Delta$Val (pp) & $\Delta$MB$_{\text{sim}}$ (pp) & $\Delta$Test (pp) & Clip KB \\
+\midrule
+uci\_har & 13 & 11.5 & 1.6 & 2.4 & 8.4 & $-0.02$ & $-0.05$ & $-0.68$ & 1989.4 \\
+uci\_har & 29 & 14.3 & 1.8 & 2.0 & 7.8 & $-0.22$ & $+0.65$ & $-0.28$ & 2013.1 \\
+uci\_har & 47 & 9.7 & 1.5 & 1.7 & 7.8 & $+0.02$ & $-1.79$ & $-0.51$ & 2025.3 \\
+wisdm & 13 & 19.6 & 2.4 & 2.8 & 13.2 & $+0.33$ & $+0.66$ & $+0.18$ & 1348.5 \\
+wisdm & 29 & 14.9 & 2.1 & 1.1 & 7.0 & $+0.31$ & $+0.84$ & $-0.35$ & 1289.5 \\
+wisdm & 47 & 15.8 & 3.2 & 1.2 & 7.6 & $+0.68$ & $+2.78$ & $-0.29$ & 1304.9 \\
+edge\_iiot & 13 & 37.1 & 4.3 & 4.2 & 18.8 & $+1.96$ & $+3.32$ & $+2.83$ & 1707.4 \\
+edge\_iiot & 29 & 30.4 & 4.0 & 3.6 & 14.4 & $+0.74$ & $+0.32$ & $-0.32$ & 1679.1 \\
+edge\_iiot & 47 & 32.5 & 5.0 & 3.3 & 14.4 & $+0.99$ & $+2.78$ & $+0.15$ & 1677.1 \\
+\midrule
+Pooled (9) & all & 20.66 & 2.87 & 2.50 & 11.04 & $+0.53$ ($p=0.0432$) & $+1.06$ (7/9) & $+0.08$ & -- \\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\begin{table}[t]
+\centering
+\caption{S-II.3: Identical-Residual Snapshot Replay (\texttt{CLIPPED\_2B\_SNAPSHOT})}
+\label{tab:supp_snapshot}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{l r r r r r}
+\toprule
+Snapshot & $k$ & $n_{\text{clip}}$ & $\delta_{\text{unclip}}$ & $\delta_{\text{full}}$ & $\Delta\delta$ \\
+\midrule
+edge\_single\_spike\_100 & 305 & 1 & 1.00000 & 0.00020 & $-0.99980$ \\
+edge\_multi\_spike\_20 & 305 & 16 & 0.82260 & 0.56180 & $-0.26080$ \\
+uci\_student\_t\_df2p5 & 385 & 20 & 0.86442 & 0.81656 & $-0.04786$ \\
+wisdm\_student\_t\_df2p5 & 224 & 12 & 0.91743 & 0.89889 & $-0.01855$ \\
+edge\_gaussian\_smooth & 305 & 16 & 0.98621 & 0.98619 & $-0.00002$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{S-II.4: Bidirectional INT8 Downlink Summary (9 Pairs)}
+\label{tab:supp_int8dl}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{l r r r}
+\toprule
+Comparison & Wins & Mean $\Delta$ (pp) & $p$-value \\
+\midrule
+INT8 $-$ FP32 DL (Final Test) & -- & $-0.01$ & 0.9478 \\
+Matched Uplink vs.\ \texttt{stc\_best\_val} & 6/9 & $+2.62$ & 0.0436 \\
+Matched Up+Down vs.\ \texttt{stc\_best\_val} & 6/9 & $+0.68$ & 0.2657 \\
+Up+Down Reduction Factor & \multicolumn{3}{r}{3.00$\times$ (2.97$\times$--3.03$\times$)} \\
+\bottomrule
+\end{tabular}}
+\end{table}
