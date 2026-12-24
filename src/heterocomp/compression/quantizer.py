@@ -103,22 +103,31 @@ def dual_init_2bit_quantize_np(
 def clipped_symmetric_2bit_quantize_np(
     values: np.ndarray,
     clip_percentile: float = 99.9,
+    clip_threshold: float | None = None,
 ) -> tuple[np.ndarray, float, float]:
     """99.9%-quantile clipped Dual-Init 2-bit quantizer (Proposition 1 control).
 
-    Mirrors :func:`dual_init_2bit_quantize_np` but clips the input magnitudes at the
-    requested percentile before fitting the symmetric two-level magnitude codebook,
-    replacing the unclipped ``M = max(|v|)`` range used by the canonical controller.
+    Mirrors :func:`dual_init_2bit_quantize_np` but clips magnitudes symmetrically
+    before fitting the two-level magnitude codebook, replacing the unclipped
+    ``M = max(|v|)`` range used by the canonical controller.
+
+    - If ``clip_threshold`` is provided (e.g., the full-vector 99.9% quantile computed
+      over ``|r_np|`` by :class:`UnifiedRDController`), magnitudes are clipped at
+      ``clip_threshold``.
+    - Otherwise, uses linear-interpolated ``np.quantile(|values|, clip_percentile/100)``
+      so clipping remains strictly active even on sparse Top-k subsets with ``k <= 1000``
+      (fixing the prior ``ceil(0.999 * k) == k`` silent no-op bug).
     """
     vals = np.asarray(values, dtype=np.float32)
     if vals.size == 0:
         return vals.copy(), 0.0, 0.0
     abs_vals = np.abs(vals)
-    if clip_percentile >= 100.0 or vals.size == 1:
+    if clip_threshold is not None:
+        clip_a = float(clip_threshold)
+    elif clip_percentile >= 100.0 or vals.size == 1:
         clip_a = float(abs_vals.max())
     else:
-        k_pos = max(1, min(vals.size, int(math.ceil((clip_percentile / 100.0) * vals.size))))
-        clip_a = float(np.partition(abs_vals, k_pos - 1)[k_pos - 1])
+        clip_a = float(np.quantile(abs_vals.astype(np.float64), clip_percentile / 100.0))
     if clip_a <= 1e-12:
         return np.zeros_like(vals, dtype=np.float32), 0.0, 0.0
     clipped = np.clip(vals, -clip_a, clip_a)

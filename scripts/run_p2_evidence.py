@@ -42,6 +42,7 @@ VALID_BLOCKS = (
     "ablations",
     "int8_dl",
     "audit_controls",
+    "audit_clipped_2b",
     "all",
 )
 TEST_BLOCKS = ("main", "alpha05", "rc_non_iid", "radios", "ablations", "int8_dl")
@@ -333,6 +334,28 @@ def build_p2_jobs(cfg: dict[str, Any], block: str) -> list[P2Job]:
                                 lambda_rd=0.0,
                             )
                         )
+            clipped_method = str(ac.get("clipped_variant", "heterocomp_clipped_2b"))
+            clipped_radio = str(ac.get("clipped_radio_speed", main_radio))
+            clipped_seeds = [int(s) for s in ac.get("clipped_seeds", ab_seeds)]
+            for ds in datasets:
+                for seed in clipped_seeds:
+                    jobs.append(
+                        P2Job(
+                            block="audit_controls",
+                            variant_name=clipped_method,
+                            track="track_b",
+                            alpha=0.1,
+                            dataset=ds,
+                            method=clipped_method,
+                            seed=seed,
+                            radio_speed=clipped_radio,
+                            csi_sigma=sigma,
+                            csi_backoff=backoff,
+                            lambda_rd=lam,
+                        )
+                    )
+        elif blk == "audit_clipped_2b":
+            ac = p2.get("audit_controls") or {}
             clipped_method = str(ac.get("clipped_variant", "heterocomp_clipped_2b"))
             clipped_radio = str(ac.get("clipped_radio_speed", main_radio))
             clipped_seeds = [int(s) for s in ac.get("clipped_seeds", ab_seeds)]
