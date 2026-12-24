@@ -175,10 +175,10 @@ def generate_fig0_architecture() -> None:
         0.295,
         0.135,
         0.225,
-        "Abstain\n49 B (77 B*)",
+        "Abstain\n49 B* / 77 B",
         "#E9E9E9",
         ec="#555555",
-        fontsize=7.9,
+        fontsize=8.0,
         ls=":",
     )
     _box(
@@ -241,10 +241,10 @@ def generate_fig0_architecture() -> None:
     # Server internal arrow
     _arrow(ax, 0.872, 0.617, 0.872, 0.528, color="#D55E00", lw=1.0)
 
-    # Downlink ACK/NACK arrow routed cleanly BELOW dashed server frame
-    ax.plot([0.872, 0.872, 0.830], [0.287, 0.215, 0.215], color="#D55E00", lw=1.0, zorder=4)
-    _arrow(ax, 0.830, 0.215, 0.830, 0.188, color="#D55E00", lw=1.0)
-    ax.text(0.892, 0.215, "ACK / NACK", fontsize=8.0, color="#D55E00", ha="left", va="center")
+    # Downlink ACK/NACK arrow routed cleanly BELOW dashed server outline (zero crowding)
+    ax.plot([0.872, 0.872, 0.825], [0.287, 0.212, 0.212], color="#D55E00", lw=1.0, zorder=4)
+    _arrow(ax, 0.825, 0.212, 0.825, 0.188, color="#D55E00", lw=1.0)
+    ax.text(0.892, 0.205, "ACK / NACK", fontsize=8.0, color="#D55E00", ha="left", va="center")
 
     # Abstain -> Damped EF box
     _arrow(ax, 0.312, 0.287, 0.312, 0.188, color="#555555", lw=0.9, ls=":")

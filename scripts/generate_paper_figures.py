@@ -113,12 +113,12 @@ def generate_fig1_fixed_budget_curves(p2_root: Path, audit_root: Path) -> None:
         ("edge_iiot", "Edge-IIoTset (Macro-F1)", (0.0, 2600.0), (0.24, 0.415)),
     ]
     methods = [
-        ("heterocomp", "HeteroComp (ours)", OKABE_ITO["blue"], "-", 1.7, "o", 38, True),
-        ("stc_capped_gr_02", "STC-2%", OKABE_ITO["green"], "--", 1.3, "s", 40, True),
-        ("stc_capped_gr_02_screened", "STC-2%-Scr", OKABE_ITO["sky"], ":", 1.2, "^", 42, False),
-        ("stc_best_val", "STC-Best-Val", OKABE_ITO["vermilion"], "-.", 1.25, "D", 44, False),
-        ("topk2_capped_gr_05", "TopK2-5%", OKABE_ITO["purple"], (0, (3, 1, 1, 1)), 1.15, "v", 46, False),
-        ("dense_sign_ef", "Dense-Sign", OKABE_ITO["gray"], (0, (1, 1.5)), 1.05, "x", 48, False),
+        ("heterocomp", "HeteroComp (ours)", OKABE_ITO["blue"], "-", 1.7, "o", (0, 34), True),
+        ("stc_capped_gr_02", "STC-2%", OKABE_ITO["green"], "--", 1.3, "s", (11, 34), True),
+        ("stc_capped_gr_02_screened", "STC-2%-Scr", OKABE_ITO["sky"], ":", 1.2, "^", (22, 34), False),
+        ("stc_best_val", "STC-Best-Val", OKABE_ITO["vermilion"], "-.", 1.25, "D", (6, 38), False),
+        ("topk2_capped_gr_05", "TopK2-5%", OKABE_ITO["purple"], (0, (3, 1, 1, 1)), 1.15, "v", (18, 38), False),
+        ("dense_sign_ef", "Dense-Sign", OKABE_ITO["gray"], (0, (1, 1.5)), 1.05, "x", (28, 38), False),
     ]
 
     fig, axes = plt.subplots(1, 3, figsize=(7.16, 2.30), sharex=False)
@@ -158,7 +158,7 @@ def generate_fig1_fixed_budget_curves(p2_root: Path, audit_root: Path) -> None:
                     hc_b - xlim[1] * 0.02,
                     ylim[0] + (ylim[1] - ylim[0]) * 0.05,
                     f"HC:\n{hc_b:.0f} KB",
-                    fontsize=7.8,
+                    fontsize=8.0,
                     color=OKABE_ITO["blue"],
                     ha="right",
                     va="bottom",
@@ -251,26 +251,26 @@ def generate_fig2_wisdm_delivery_waste() -> None:
     ax1.bar(xa, a_v, width=bw, label="Abstained", color=OKABE_ITO["sky"], edgecolor="#222222", linewidth=0.45, hatch="///")
     ax1.bar(xa, l_v, bottom=a_v, width=bw, label="Lost (CSI)", color=OKABE_ITO["vermilion"], edgecolor="#222222", linewidth=0.45, hatch="...")
     ax1.bar(xa, e_v, bottom=a_v + l_v, width=bw, label="E-Drop", color=OKABE_ITO["orange"], edgecolor="#222222", linewidth=0.45, hatch="xxx")
-    ax1.set_ylabel("Non-Delivered (%)")
+    ax1.set_ylabel("Misses (%)", labelpad=6)
     ax1.set_ylim(0, 8.2)
     ax1.grid(True, axis="y")
     ax1.axvline(3.825, color="#888888", linestyle="--", linewidth=0.7)
-    ax1.text(1.5, 7.65, "50 kbps", ha="center", va="center", fontsize=8.0, fontweight="bold")
-    ax1.text(6.15, 7.65, "100 kbps", ha="center", va="center", fontsize=8.0, fontweight="bold")
+    ax1.text(1.5, 7.55, "50 kbps", ha="center", va="center", fontsize=8.0, fontweight="bold")
+    ax1.text(6.15, 7.55, "100 kbps", ha="center", va="center", fontsize=8.0, fontweight="bold")
 
     ax2.bar(xa, w_v, width=bw, color=OKABE_ITO["blue"], edgecolor="#222222", linewidth=0.45)
     for x, wv in zip(xa, w_v, strict=True):
-        ax2.text(x, wv + 1.0, f"{wv:.1f}", ha="center", va="bottom", fontsize=7.6)
-    ax2.set_ylabel("Waste Proxy (KB)")
-    ax2.set_ylim(0, 35.5)
+        ax2.text(x, wv + 1.1, f"{wv:.1f}", ha="center", va="bottom", fontsize=7.9)
+    ax2.set_ylabel("Proxy (KB)", labelpad=6)
+    ax2.set_ylim(0, 36.5)
     ax2.set_xticks(xa)
-    ax2.set_xticklabels(xlbl, fontsize=7.6)
+    ax2.set_xticklabels(xlbl, fontsize=8.0)
     ax2.axvline(3.825, color="#888888", linestyle="--", linewidth=0.7)
     ax2.grid(True, axis="y")
 
     handles, labels = ax1.get_legend_handles_labels()
-    fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.55, 1.00), ncol=3, frameon=False, fontsize=7.6, handlelength=1.4, columnspacing=0.6)
-    plt.subplots_adjust(hspace=0.14, top=0.86, bottom=0.16, left=0.17, right=0.98)
+    fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.55, 1.00), ncol=3, frameon=False, fontsize=8.0, handlelength=1.4, columnspacing=0.6)
+    plt.subplots_adjust(hspace=0.22, top=0.86, bottom=0.16, left=0.18, right=0.98)
     _save_fig_with_gray(fig, "fig2_wisdm_delivery_waste")
 
 

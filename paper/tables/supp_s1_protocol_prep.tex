@@ -27,6 +27,28 @@ Provenance SHA-256 & \texttt{prep\_val} / anchors & \texttt{d0663caeb4aee9a23982
 
 \begin{table*}[t]
 \centering
+\caption{Executable Specification of All Nine Evaluated Methods Under the Shared Gross Wire-Bit Budget}
+\label{tab:s1b_baselines}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l l l l l l@{}}
+\toprule
+Method & Sparsity / Cap Rule & Precision & Support Coding & EF / Decay & Pre-TX Screen \\
+\midrule
+HeteroComp (ours) & $\{2,5,10,25\}\%\cup\{k_{\mathrm{cap}}(b)\}$ (+ dense) & $\{1,2,4\}$b (Dual-2b) & GR / bitmask / dense & ACK, $\gamma=0.9$ & $\delta_{\min}=0.05$ \\
+STC-Best-Val & $\min(\lfloor r d\rfloor, k_{\mathrm{cap}})$, val-selected & $b\in\{1,2,4\}$ & GR / bitmask & ACK, $\gamma=0.9$ & None \\
+TopK2-5\% & $\min(\lfloor 0.05 d\rfloor, k_{\mathrm{cap}})$ & 2b (Dual-2b) & GR / bitmask & ACK, $\gamma=0.9$ & None \\
+STC-2\% & $\min(\lfloor 0.02 d\rfloor, k_{\mathrm{cap}})$ & 1b scaled-sign & GR / bitmask & ACK, $\gamma=0.9$ & None \\
+STC-2\%-Scr & $\min(\lfloor 0.02 d\rfloor, k_{\mathrm{cap}})$ & 1b scaled-sign & GR / bitmask & ACK, $\gamma=0.9$ & $\delta_{\min}=0.05$ + guard \\
+STC-5\% & $\min(\lfloor 0.05 d\rfloor, k_{\mathrm{cap}})$ & 1b scaled-sign & GR / bitmask & ACK, $\gamma=0.9$ & None \\
+Dense-Sign & Dense $k=d$ & 1b scaled-sign & None (0 idx bits) & ACK, $\gamma=0.9$ & None \\
+AnyCost (proxy) & First-fit ladder (25/10\% / dense) & $\{1,2,4\}$b & GR / bitmask / dense & ACK, $\gamma=0.9$ & None \\
+FedSparQ (proxy) & $|r|\ge \mathrm{EMA}(0.9/0.1)\,\overline{|r|}$ (argmax fb) & FP16 (16b) & 32b explicit index & ACK, $\gamma=0.9$ & None \\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\begin{table*}[t]
+\centering
 \caption{Dataset Specifications, Edge-IIoTset Serialization-Leakage Audit, and Centralized Final Validation References}
 \label{tab:s2_datasets}
 \resizebox{\textwidth}{!}{%
@@ -48,28 +70,46 @@ edge\_iiot & EdgeIIoTMLP & 15,247 & adam(lr=0.001) & 0.5507 & 0.5251 & 46-feat N
 
 \begin{table*}[t]
 \centering
-\caption{Validation-Only Preparation Summary (132 Runs): Frozen \texttt{fedavg\_ref} Targets and Terminal-Validation-Selected STC-Best-Val Arms (Seed 13, 100~kbps)}
+\caption{Validation-Only Preparation Part A: Frozen \texttt{fedavg\_ref} Anchors (60 Runs, 5 Seeds; Per-Seed Inputs and $\bar\tau$)}
 \label{tab:s3_prep_val}
 \resizebox{\textwidth}{!}{%
-\begin{tabular}{@{}l r r | l l r r r@{}}
+\begin{tabular}{@{}l r r r r r r r@{}}
 \toprule
-\multicolumn{3}{c|}{\texttt{fedavg\_ref} Anchors (60 runs, 5 seeds)} & \multicolumn{5}{c}{STC-Best-Val Terminal-Val Selection (72 grid runs, seed 13)} \\
-Stratum & Mean $A_{\mathrm{ref}}$ & Frozen $\tau_{d,\alpha}$ & Dataset $|$ Track & Arm & $(k/d, b)$ & Final Val & Sim KB \\
+Stratum & $A_{\mathrm{ref},13}$ & $A_{\mathrm{ref},29}$ & $A_{\mathrm{ref},47}$ & $A_{\mathrm{ref},71}$ & $A_{\mathrm{ref},101}$ & Mean $A_{\mathrm{ref}}$ & Frozen $\bar\tau$ \\
 \midrule
-rc\_non\_iid|alpha=0.1|edge\_iiot & 0.3664 & 0.3464 & edge\_iiot|track\_a & r02\_b4 & (2\%, 4b) & 0.4201 & 452.9 \\
-rc\_non\_iid|alpha=0.1|uci\_har & 0.9402 & 0.9298 & edge\_iiot|track\_b & r05\_b2 & (5\%, 2b) & 0.3816 & 3084.6 \\
-rc\_non\_iid|alpha=0.1|wisdm & 0.5037 & 0.4932 & uci\_har|track\_a & r02\_b2 & (2\%, 2b) & 0.9601 & 665.6 \\
-track\_a|alpha=natural|edge\_iiot & 0.4276 & 0.4076 & uci\_har|track\_b & r02\_b2 & (2\%, 2b) & 0.9375 & 1913.5 \\
-track\_a|alpha=natural|uci\_har & 0.9565 & 0.9462 & wisdm|track\_a & r05\_b1 & (5\%, 1b) & 0.5653 & 1194.8 \\
-track\_a|alpha=natural|wisdm & 0.5860 & 0.5754 & wisdm|track\_b & r05\_b4 & (5\%, 4b) & 0.4577 & 2683.9 \\
-track\_b|alpha=0.1|edge\_iiot & 0.3655 & 0.3455 & & & & & \\
-track\_b|alpha=0.1|uci\_har & 0.9395 & 0.9288 & & & & & \\
-track\_b|alpha=0.1|wisdm & 0.4822 & 0.4716 & & & & & \\
-track\_b|alpha=0.5|edge\_iiot & 0.3902 & 0.3701 & & & & & \\
-track\_b|alpha=0.5|uci\_har & 0.9575 & 0.9468 & & & & & \\
-track\_b|alpha=0.5|wisdm & 0.5769 & 0.5664 & & & & & \\
+rc\_non\_iid|alpha=0.1|edge\_iiot & 0.37128 & 0.36542 & 0.36305 & 0.35985 & 0.37216 & 0.36635 & 0.34636 \\
+rc\_non\_iid|alpha=0.1|uci\_har & 0.93398 & 0.96017 & 0.94022 & 0.91656 & 0.95031 & 0.94025 & 0.92980 \\
+rc\_non\_iid|alpha=0.1|wisdm & 0.48785 & 0.52260 & 0.53030 & 0.47459 & 0.50317 & 0.50370 & 0.49320 \\
+track\_a|alpha=natural|edge\_iiot & 0.41669 & 0.43914 & 0.42104 & 0.43875 & 0.42216 & 0.42755 & 0.40756 \\
+track\_a|alpha=natural|uci\_har & 0.95932 & 0.95285 & 0.95709 & 0.95716 & 0.95632 & 0.95655 & 0.94620 \\
+track\_a|alpha=natural|wisdm & 0.57696 & 0.59442 & 0.59478 & 0.58007 & 0.58380 & 0.58601 & 0.57540 \\
+track\_b|alpha=0.1|edge\_iiot & 0.37505 & 0.36007 & 0.35718 & 0.36689 & 0.36840 & 0.36552 & 0.34552 \\
+track\_b|alpha=0.1|uci\_har & 0.92920 & 0.94784 & 0.94191 & 0.92180 & 0.95670 & 0.93949 & 0.92880 \\
+track\_b|alpha=0.1|wisdm & 0.45676 & 0.47954 & 0.50613 & 0.47782 & 0.49064 & 0.48218 & 0.47160 \\
+track\_b|alpha=0.5|edge\_iiot & 0.39672 & 0.37853 & 0.38534 & 0.40394 & 0.38626 & 0.39016 & 0.37014 \\
+track\_b|alpha=0.5|uci\_har & 0.95478 & 0.96348 & 0.95470 & 0.95285 & 0.96179 & 0.95752 & 0.94680 \\
+track\_b|alpha=0.5|wisdm & 0.56708 & 0.59079 & 0.57845 & 0.57690 & 0.57123 & 0.57689 & 0.56640 \\
 \midrule
-\multicolumn{8}{@{}l}{\footnotesize Note: HAR/WISDM $\bar\tau$ matches $\frac{1}{5}\sum_s \lfloor 1000(A_{\mathrm{ref},s}-0.01)\rfloor/1000$ exactly (diff $=0$); Edge-IIoT matches unrounded $\frac{1}{5}\sum_s(A_{\mathrm{ref},s}-0.02)$ within $2\times10^{-5}$. STC-Best-Val selects max terminal validation EMA on single seed 13 (100~kbps).} \\
+\multicolumn{8}{@{}l}{\footnotesize HAR/WISDM $\bar\tau=\frac{1}{5}\sum_s \lfloor 1000(A_{\mathrm{ref},s}-0.01)\rfloor/1000$ (exact diff $=0$); Edge-IIoT $\bar\tau=\frac{1}{5}\sum_s(A_{\mathrm{ref},s}-0.02)$ (diff $\le 2\times10^{-5}$). NR when reached $<5$.} \\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{Validation-Only Preparation Part B: Terminal-Validation-Selected STC-Best-Val Arms (72 Grid Runs, Seed 13, 100~kbps)}
+\label{tab:s3b_stc_sel}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l l l r r r@{}}
+\toprule
+Dataset $|$ Track & Selected Arm & $(k/d, b)$ & Final Val EMA & Sim KB & Transfer Scope \\
+\midrule
+edge\_iiot|track\_a & r02\_b4 & (2\%, 4b) & 0.4201 & 452.9 & track\_a (100k) \\
+edge\_iiot|track\_b & r05\_b2 & (5\%, 2b) & 0.3816 & 3084.6 & track\_b, $\alpha{=}0.5$, rc, 50k/250k \\
+uci\_har|track\_a & r02\_b2 & (2\%, 2b) & 0.9601 & 665.6 & track\_a (100k) \\
+uci\_har|track\_b & r02\_b2 & (2\%, 2b) & 0.9375 & 1913.5 & track\_b, $\alpha{=}0.5$, rc, 50k/250k \\
+wisdm|track\_a & r05\_b1 & (5\%, 1b) & 0.5653 & 1194.8 & track\_a (100k) \\
+wisdm|track\_b & r05\_b4 & (5\%, 4b) & 0.4577 & 2683.9 & track\_b, $\alpha{=}0.5$, rc, 50k/250k \\
 \bottomrule
 \end{tabular}}
 \end{table*}

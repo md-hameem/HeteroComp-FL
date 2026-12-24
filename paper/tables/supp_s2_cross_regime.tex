@@ -44,6 +44,26 @@ fedsparq & $+29.03$ & $+28.70$ & $+30.05$ & $+34.21$ & $+28.87$ & $+30.17$ & $+2
 
 \begin{table*}[t]
 \centering
+\caption{Complete 5-Seed-Block Ledger for Unmatched Round-200 Final Test (\texttt{HeteroComp} $-$ Baseline, pp) and Holm-Bonferroni Audit}
+\label{tab:s5b_test_ledger}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l r r r r r r r r r@{}}
+\toprule
+Baseline & s13 & s29 & s47 & s71 & s101 & Mean (pp) & $t$ (df=4) & Raw $p$ & Holm $p$ \\
+\midrule
+stc\_best\_val & $-1.01$ & $-1.36$ & $-0.89$ & $-1.06$ & $-0.78$ & $-1.02$ & $-10.32$ & 0.0005 & 0.0030 \\
+topk2\_capped\_gr\_05 & $-0.89$ & $-1.21$ & $-1.04$ & $-1.04$ & $-0.88$ & $-1.01$ & $-17.15$ & $6.78e-05$ & 0.0005 \\
+stc\_capped\_gr\_02 & $+0.54$ & $-0.18$ & $+0.05$ & $+0.84$ & $-0.39$ & $+0.17$ & $+0.75$ & 0.4939 & 0.9877 \\
+stc\_capped\_gr & $-0.64$ & $-0.94$ & $-1.25$ & $+0.24$ & $-1.06$ & $-0.73$ & $-2.78$ & 0.0498 & 0.1990 \\
+dense\_sign\_ef & $+0.67$ & $+0.55$ & $-0.54$ & $+0.52$ & $-1.08$ & $+0.02$ & $+0.07$ & 0.9484 & 0.9877 \\
+anycost\_rate\_map & $-0.46$ & $-0.46$ & $-1.51$ & $+0.21$ & $-0.85$ & $-0.61$ & $-2.19$ & 0.0940 & 0.2819 \\
+fedsparq & $+9.02$ & $+4.58$ & $+3.33$ & $+3.63$ & $+4.11$ & $+4.93$ & $+4.72$ & 0.0092 & 0.0458 \\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\begin{table*}[t]
+\centering
 \caption{Leave-One-Seed-Out (LOSO) and Leave-One-Dataset-Out (LODO) Sensitivity (Pairwise Matched-Byte Val EMA)}
 \label{tab:s5_sensitivity}
 \begin{tabular}{@{}l l r r r | l l r r r@{}}
@@ -253,7 +273,7 @@ Radio & Dataset & Method & Val EMA & Test & Deliv.\ (\%) & Abst\% & Lost\% & $E$
 100kbps\_tight & uci\_har & heterocomp & 0.9449 & 0.9064 & 98.45 & 0.70 & 0.85 & 0.00 & 1823.5 & 11.7 & 1835.1 \\
 100kbps\_tight & wisdm & stc\_capped\_gr\_02 & 0.4511 & 0.4866 & 97.86 & 0.00 & 0.88 & 1.26 & 1069.2 & 6.8 & 1076.1 \\
 100kbps\_tight & wisdm & stc\_capped\_gr\_02\_screened & 0.4488 & 0.4844 & 97.46 & 0.65 & 0.88 & 1.01 & 1068.6 & 6.8 & 1075.5 \\
-100kbps\_tight & wisdm & heterocomp & 0.4541 & 0.4856 & 97.15 & 1.67 & 0.17 & 1.02 & 1116.0 & 1.7 & 1117.6 \\
+100kbps\_tight & wisdm & heterocomp & 0.4541 & 0.4856 & 97.16 & 1.67 & 0.17 & 1.02 & 1116.0 & 1.7 & 1117.6 \\
 100kbps\_tight & edge\_iiot & stc\_capped\_gr\_02 & 0.3633 & 0.3714 & 99.31 & 0.00 & 0.69 & 0.00 & 1408.0 & 6.5 & 1414.5 \\
 100kbps\_tight & edge\_iiot & stc\_capped\_gr\_02\_screened & 0.3633 & 0.3714 & 99.31 & 0.00 & 0.69 & 0.00 & 1408.0 & 6.5 & 1414.5 \\
 100kbps\_tight & edge\_iiot & heterocomp & 0.3704 & 0.3839 & 99.25 & 0.02 & 0.74 & 0.00 & 1494.6 & 7.4 & 1502.0 \\

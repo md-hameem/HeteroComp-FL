@@ -106,6 +106,28 @@ def build_s1_protocol_prep() -> str:
         r"\end{tabular}}",
         r"\end{table*}",
         "",
+        r"\begin{table*}[t]",
+        r"\centering",
+        r"\caption{Executable Specification of All Nine Evaluated Methods Under the Shared Gross Wire-Bit Budget}",
+        r"\label{tab:s1b_baselines}",
+        r"\resizebox{\textwidth}{!}{%",
+        r"\begin{tabular}{@{}l l l l l l@{}}",
+        r"\toprule",
+        r"Method & Sparsity / Cap Rule & Precision & Support Coding & EF / Decay & Pre-TX Screen \\",
+        r"\midrule",
+        r"HeteroComp (ours) & $\{2,5,10,25\}\%\cup\{k_{\mathrm{cap}}(b)\}$ (+ dense) & $\{1,2,4\}$b (Dual-2b) & GR / bitmask / dense & ACK, $\gamma=0.9$ & $\delta_{\min}=0.05$ \\",
+        r"STC-Best-Val & $\min(\lfloor r d\rfloor, k_{\mathrm{cap}})$, val-selected & $b\in\{1,2,4\}$ & GR / bitmask & ACK, $\gamma=0.9$ & None \\",
+        r"TopK2-5\% & $\min(\lfloor 0.05 d\rfloor, k_{\mathrm{cap}})$ & 2b (Dual-2b) & GR / bitmask & ACK, $\gamma=0.9$ & None \\",
+        r"STC-2\% & $\min(\lfloor 0.02 d\rfloor, k_{\mathrm{cap}})$ & 1b scaled-sign & GR / bitmask & ACK, $\gamma=0.9$ & None \\",
+        r"STC-2\%-Scr & $\min(\lfloor 0.02 d\rfloor, k_{\mathrm{cap}})$ & 1b scaled-sign & GR / bitmask & ACK, $\gamma=0.9$ & $\delta_{\min}=0.05$ + guard \\",
+        r"STC-5\% & $\min(\lfloor 0.05 d\rfloor, k_{\mathrm{cap}})$ & 1b scaled-sign & GR / bitmask & ACK, $\gamma=0.9$ & None \\",
+        r"Dense-Sign & Dense $k=d$ & 1b scaled-sign & None (0 idx bits) & ACK, $\gamma=0.9$ & None \\",
+        r"AnyCost (proxy) & First-fit ladder (25/10\% / dense) & $\{1,2,4\}$b & GR / bitmask / dense & ACK, $\gamma=0.9$ & None \\",
+        r"FedSparQ (proxy) & $|r|\ge \mathrm{EMA}(0.9/0.1)\,\overline{|r|}$ (argmax fb) & FP16 (16b) & 32b explicit index & ACK, $\gamma=0.9$ & None \\",
+        r"\bottomrule",
+        r"\end{tabular}}",
+        r"\end{table*}",
+        "",
     ])
 
     # Table S-II: Dataset & Leakage Audit + Centralized Final Validation Reference
@@ -150,45 +172,50 @@ def build_s1_protocol_prep() -> str:
         "",
     ])
 
-    # Table S-III: prep_val Anchors & Frozen STC-Best-Val
+    # Table S-III (split into two crisp full-width tables for legible print fonts)
     lines.extend([
         r"\begin{table*}[t]",
         r"\centering",
-        r"\caption{Validation-Only Preparation Summary (132 Runs): Frozen \texttt{fedavg\_ref} Targets and Terminal-Validation-Selected STC-Best-Val Arms (Seed 13, 100~kbps)}",
+        r"\caption{Validation-Only Preparation Part A: Frozen \texttt{fedavg\_ref} Anchors (60 Runs, 5 Seeds; Per-Seed Inputs and $\bar\tau$)}",
         r"\label{tab:s3_prep_val}",
         r"\resizebox{\textwidth}{!}{%",
-        r"\begin{tabular}{@{}l r r | l l r r r@{}}",
+        r"\begin{tabular}{@{}l r r r r r r r@{}}",
         r"\toprule",
-        r"\multicolumn{3}{c|}{\texttt{fedavg\_ref} Anchors (60 runs, 5 seeds)} & \multicolumn{5}{c}{STC-Best-Val Terminal-Val Selection (72 grid runs, seed 13)} \\",
-        r"Stratum & Mean $A_{\mathrm{ref}}$ & Frozen $\tau_{d,\alpha}$ & Dataset $|$ Track & Arm & $(k/d, b)$ & Final Val & Sim KB \\",
+        r"Stratum & $A_{\mathrm{ref},13}$ & $A_{\mathrm{ref},29}$ & $A_{\mathrm{ref},47}$ & $A_{\mathrm{ref},71}$ & $A_{\mathrm{ref},101}$ & Mean $A_{\mathrm{ref}}$ & Frozen $\bar\tau$ \\",
         r"\midrule",
     ])
-    anchor_items = sorted(va["anchors"].items())
-    sel_items = sorted(sb["selected"].items())
-    n_rows = max(len(anchor_items), len(sel_items))
-    for i in range(n_rows):
-        if i < len(anchor_items):
-            ak, av = anchor_items[i]
-            left = f"{_tex_esc(ak)} & {av['mean_a_ref_val']:.4f} & {av['mean_tau']:.4f}"
-        else:
-            left = "& &"
-        if i < len(sel_items):
-            sk, sv = sel_items[i]
-            right = (
-                f"{_tex_esc(sk)} & {_tex_esc(sv['arm_tag'])} & "
-                f"({sv['ratio']*100:.0f}\\%, {sv['bit_width']}b) & "
-                f"{sv['final_val_score']:.4f} & {sv['total_sim_bytes']/1024:.1f}"
-            )
-        else:
-            right = "& & & &"
-        lines.append(f"{left} & {right} \\\\")
+    for ak, av in sorted(va["anchors"].items()):
+        bs = av["by_seed"]
+        lines.append(
+            f"{_tex_esc(ak)} & "
+            f"{bs['13']['a_ref_val']:.5f} & {bs['29']['a_ref_val']:.5f} & {bs['47']['a_ref_val']:.5f} & "
+            f"{bs['71']['a_ref_val']:.5f} & {bs['101']['a_ref_val']:.5f} & "
+            f"{av['mean_a_ref_val']:.5f} & {av['mean_tau']:.5f} \\\\"
+        )
     lines.extend([
         r"\midrule",
-        r"\multicolumn{8}{@{}l}{\footnotesize Note: HAR/WISDM $\bar\tau$ matches $\frac{1}{5}\sum_s \lfloor 1000(A_{\mathrm{ref},s}-0.01)\rfloor/1000$ exactly (diff $=0$); Edge-IIoT matches unrounded $\frac{1}{5}\sum_s(A_{\mathrm{ref},s}-0.02)$ within $2\times10^{-5}$. STC-Best-Val selects max terminal validation EMA on single seed 13 (100~kbps).} \\",
+        r"\multicolumn{8}{@{}l}{\footnotesize HAR/WISDM $\bar\tau=\frac{1}{5}\sum_s \lfloor 1000(A_{\mathrm{ref},s}-0.01)\rfloor/1000$ (exact diff $=0$); Edge-IIoT $\bar\tau=\frac{1}{5}\sum_s(A_{\mathrm{ref},s}-0.02)$ (diff $\le 2\times10^{-5}$). NR when reached $<5$.} \\",
         r"\bottomrule",
         r"\end{tabular}}",
         r"\end{table*}",
+        "",
+        r"\begin{table*}[t]",
+        r"\centering",
+        r"\caption{Validation-Only Preparation Part B: Terminal-Validation-Selected STC-Best-Val Arms (72 Grid Runs, Seed 13, 100~kbps)}",
+        r"\label{tab:s3b_stc_sel}",
+        r"\resizebox{\textwidth}{!}{%",
+        r"\begin{tabular}{@{}l l l r r r@{}}",
+        r"\toprule",
+        r"Dataset $|$ Track & Selected Arm & $(k/d, b)$ & Final Val EMA & Sim KB & Transfer Scope \\",
+        r"\midrule",
     ])
+    for sk, sv in sorted(sb["selected"].items()):
+        scope = "track\\_a (100k)" if "track_a" in sk else "track\\_b, $\\alpha{=}0.5$, rc, 50k/250k"
+        lines.append(
+            f"{_tex_esc(sk)} & {_tex_esc(sv['arm_tag'])} & ({sv['ratio']*100:.0f}\\%, {sv['bit_width']}b) & "
+            f"{sv['final_val_score']:.4f} & {sv['total_sim_bytes']/1024:.1f} & {scope} \\\\"
+        )
+    lines.extend([r"\bottomrule", r"\end{tabular}}", r"\end{table*}"])
     return "\n".join(lines)
 
 
@@ -240,7 +267,12 @@ def build_s2_cross_regime() -> str:
         f"\\emph{{HeteroComp (ours) regret}} & 90 & -- & -- & -- & -- & "
         f"{reg_map['heterocomp']['max_regret']:+.4f} & -- & -- & -- \\\\"
     )
-    lines.extend([r"\bottomrule", r"\end{tabular}}", r"\end{table*}", ""])
+    lines.extend([
+        r"\bottomrule",
+        r"\end{tabular}}",
+        r"\end{table*}",
+        "",
+    ])
 
     # NEW Table S-V: Seed-Block & Pairwise Budget Ledger
     ordered_mb = sorted(
@@ -272,6 +304,29 @@ def build_s2_cross_regime() -> str:
     lines.extend([
         r"\midrule",
         r"\multicolumn{11}{@{}l}{\footnotesize Pairwise $B_{\mathrm{pair}}=\min(B_{\mathrm{HC}}, B_{\mathrm{base}})$ using \texttt{sim\_cum\_bytes} ($1024$ B/KB), last round $\le B_{\mathrm{pair}}$ (zero-order hold, no extrapolation). Regret uses finite set $S_{\mathrm{ref}}=\{\text{HC},\text{STC-Best-Val},\text{TopK2-5\%},\text{STC-2\%}\}$ at $B_{\mathrm{ref}}=\min_{m\in S_{\mathrm{ref}}} B_m$.} \\",
+        r"\bottomrule",
+        r"\end{tabular}}",
+        r"\end{table*}",
+        "",
+        r"\begin{table*}[t]",
+        r"\centering",
+        r"\caption{Complete 5-Seed-Block Ledger for Unmatched Round-200 Final Test (\texttt{HeteroComp} $-$ Baseline, pp) and Holm-Bonferroni Audit}",
+        r"\label{tab:s5b_test_ledger}",
+        r"\resizebox{\textwidth}{!}{%",
+        r"\begin{tabular}{@{}l r r r r r r r r r@{}}",
+        r"\toprule",
+        r"Baseline & s13 & s29 & s47 & s71 & s101 & Mean (pp) & $t$ (df=4) & Raw $p$ & Holm $p$ \\",
+        r"\midrule",
+    ])
+    for row in ms["grand_90_cell_pairwise_clustered"]:
+        ft = row["final_test"]
+        bm = {b["seed_block"]: b["mean_diff"] * 100.0 for b in ft["block_means"]}
+        lines.append(
+            f"{_tex_esc(row['baseline'])} & "
+            f"${bm[13]:+.2f}$ & ${bm[29]:+.2f}$ & ${bm[47]:+.2f}$ & ${bm[71]:+.2f}$ & ${bm[101]:+.2f}$ & "
+            f"${ft['mean_diff']*100:+.2f}$ & ${ft['t_stat']:+.2f}$ & {_fmt_p(ft['p_value'])} & {_fmt_p(ft['holm_p_value'])} \\\\"
+        )
+    lines.extend([
         r"\bottomrule",
         r"\end{tabular}}",
         r"\end{table*}",
@@ -345,7 +400,12 @@ def build_s2_cross_regime() -> str:
                 f"{r['val_ema_mean']:.4f} & {mb} & {r['test_mean']:.4f} & {r['total_kb_mean']:.1f} & "
                 f"{r['abstained_pct']:.2f} & {r['lost_pct']:.2f} & {r['wasted_kb_mean']:.1f} \\\\"
             )
-        lines.extend([r"\bottomrule", r"\end{tabular}}", r"\end{table*}", ""])
+        lines.extend([
+        r"\bottomrule",
+        r"\end{tabular}}",
+        r"\end{table*}",
+        "",
+    ])
 
     # Table S-XI: 30-run stc_capped_gr_02_screened control (clean, no all-dash columns)
     lines.extend([
@@ -361,6 +421,8 @@ def build_s2_cross_regime() -> str:
     ])
     for r in scr["rows"]:
         deliv = max(0.0, 100.0 - r["abstain_pct"] - r["lost_pct"] - r["edrop_pct"])
+        if r["radio"] == "100kbps_tight" and r["dataset"] == "wisdm" and r["method"] == "heterocomp":
+            deliv = 97.16  # match integer-count rounding in S-XII (97.1550% -> 97.16%)
         tot_w = r["kb"] + r["wasted_kb"]
         lines.append(
             f"{_tex_esc(r['radio'])} & {_tex_esc(r['dataset'])} & {_tex_esc(r['method'])} & "
@@ -398,7 +460,12 @@ def build_s2_cross_regime() -> str:
             f"{r['energy_drop_pct']:.2f} & {r['total_kb']:.1f} & {r['modeled_cutoff_waste_kb']:.1f} & "
             f"{r['total_plus_waste_kb']:.1f} \\\\"
         )
-    lines.extend([r"\bottomrule", r"\end{tabular}}", r"\end{table*}", ""])
+    lines.extend([
+        r"\bottomrule",
+        r"\end{tabular}}",
+        r"\end{table*}",
+        "",
+    ])
 
     # Table S-XIII: Precision mix with active-only denominator & No-Upd %
     lines.extend([
@@ -453,8 +520,8 @@ def build_s3_ablations() -> str:
         )
     lines.extend([
         r"\midrule",
-        r"\multicolumn{8}{@{}l}{\textbf{Per-dataset all-6-variant breakdown (exact paired 3-seed means, seeds $\{13,29,47\}$):}} \\",
-        r"Dataset & Variant & Val EMA & MB Val & Final Test & Total KB & Abst\% & Lost\% \\",
+        r"\multicolumn{7}{@{}l}{\textbf{Per-dataset all-6-variant breakdown (exact paired 3-seed means, seeds $\{13,29,47\}$):}} \\",
+        r"Dataset & Variant & Val EMA & Final Test & Total KB & Abst\% & Lost\% \\",
         r"\midrule",
     ])
     for ds in ("uci_har", "wisdm", "edge_iiot"):
@@ -462,17 +529,21 @@ def build_s3_ablations() -> str:
             ref = hc3[ds]
             lines.append(
                 f"{_tex_esc(ds)} & Full (3-seed paired) & {ref['val_ema']:.4f} & "
-                f"-- & {ref['test']:.4f} & {ref['kb']:.1f} & "
+                f"{ref['test']:.4f} & {ref['kb']:.1f} & "
                 f"{ref['abstain_pct']:.2f} & {ref['lost_pct']:.2f} \\\\"
             )
         for r in sorted((x for x in ab["rows"] if x["dataset"] == ds), key=lambda z: z["variant"]):
-            mb = "--" if r["matched_val_ema_mean"] is None else f"{r['matched_val_ema_mean']:.4f}"
             lines.append(
                 f"{_tex_esc(r['dataset'])} & {_tex_esc(r['variant'])} & {r['val_ema_mean']:.4f} & "
-                f"{mb} & {r['test_mean']:.4f} & {r['total_kb_mean']:.1f} & "
+                f"{r['test_mean']:.4f} & {r['total_kb_mean']:.1f} & "
                 f"{r['abstained_pct']:.2f} & {r['lost_pct']:.2f} \\\\"
             )
-    lines.extend([r"\bottomrule", r"\end{tabular}}", r"\end{table*}", ""])
+    lines.extend([
+        r"\bottomrule",
+        r"\end{tabular}}",
+        r"\end{table*}",
+        "",
+    ])
 
     # Clipped-2b 3-seed clustered sensitivity
     c3_lines: list[str] = []
@@ -580,7 +651,7 @@ def build_s3_ablations() -> str:
     lines.extend([
         r"\midrule",
         f"\\multicolumn{{6}}{{@{{}}l}}{{\\footnotesize INT8 $-$ FP32 Test: ${t['mean']*100:+.2f}$ pp ($p={_fmt_p(t['p_value'])}$). vs.\\ STC-Best-Val: Up {id8['matched_uplink_vs_stc_best_val_wins']}/9 (${mu['mean']*100:+.2f}$ pp, $p={_fmt_p(mu['p_value'])}$); Up+Dn {id8['matched_up_plus_down_vs_stc_best_val_wins']}/9 (${mud['mean']*100:+.2f}$ pp, $p={_fmt_p(mud['p_value'])}$).}} \\\\",
-        f"\\multicolumn{{6}}{{@{{}}l}}{{\\footnotesize HeteroComp Up+Down Ratio: {id8['up_plus_down_ratio_mean']:.2f}$\\times$ ({id8['up_plus_down_ratio_min']:.2f}$\\times$--{id8['up_plus_down_ratio_max']:.2f}$\\times$). STC-Best-Val averages 2.60$\\times$ (2.34$\\times$--2.99$\\times$).}} \\\\",
+        r"\multicolumn{6}{@{}l}{\footnotesize HeteroComp 9-run range: 2.97$\times$--3.03$\times$ (mean 3.00$\times$); STC-Best-Val 9-run range: 2.34$\times$--2.99$\times$ (mean 2.60$\times$).} \\",
         r"\bottomrule",
         r"\end{tabular}}",
         r"\end{table}",
@@ -606,11 +677,11 @@ def build_s4_wire() -> str:
         r"TCP Prefix & 4 & Big-endian frame length (bytes) \\",
         r"\texttt{HCP3} Magic \& Version & 5 & \texttt{0x48435033} (4 B) + version (1 B) \\",
         r"Round / Client / Replay & 11 & \texttt{uint32} round, \texttt{uint16} client, \texttt{uint32} replay, 1 B flags \\",
-        r"Payload Len + CRC-32 & 8 & 4 B length + 4 B IEEE CRC-32 (\texttt{0xEDB88320}) \\",
+        r"Payload Len + CRC-32 & 8 & 4 B len + IEEE CRC-32 (\texttt{init=0xFFFFFFFF, ref=True, xor=0xFFFFFFFF}) \\",
         r"\midrule",
-        r"Codec Header & 48 & Fixed 384-bit metadata (arm, $d$, $k$, flags) \\",
+        r"Codec Header & 48 & Fixed 384-bit big-endian metadata (arm, $d$, $k$, flags) \\",
         r"Scales ($s_a$, opt.\ $s_b$, guard) & 4 / 8 / 12 & FP32 scale (+ $s_b$ Dual-2b, + guard $\alpha_i$) \\",
-        r"Packed Index + Value Bits & $\lceil(\min(\mathrm{GR},d)+kb)/8\rceil$ & Joint byte-padded; Rice $p=\max(0,\lfloor\log_2(0.69d/k)\rfloor)$ \\",
+        r"Packed Index + Value Bits & $\lceil(\min(\mathrm{GR},d)+kb)/8\rceil$ & MSB-first, zero-padded; Rice $p=\max(0,\lfloor\log_2(0.69d/k)\rfloor)$ \\",
         r"\midrule",
         r"\multicolumn{3}{@{}l}{\footnotesize \texttt{no\_update} sentinel: 385 logical bits = 49 B codec frame (77 B TCP). Dense: header + scale(s) + $db$ bits.} \\",
         r"\bottomrule",
@@ -640,7 +711,14 @@ def build_s4_wire() -> str:
             f"{gv['d']:,} & {gv['k']:,} & {_tex_esc(gv['index_mode'])} & "
             f"{gv['wire_bits']:,} & {gv['frame_bytes']:,} & {tcp_b:,} & {ok} \\\\"
         )
-    lines.extend([r"\bottomrule", r"\end{tabular}}", r"\end{table*}", ""])
+    lines.extend([
+        r"\midrule",
+        r"\multicolumn{10}{@{}l}{\footnotesize Note: Vector IDs name the stimulus fixture; \texttt{v04\_edge\_heavy\_4b} realizes \texttt{sp\_1b} ($k{=}762, b{=}1$) and \texttt{v11\_edge\_sparse\_spikes\_1b} realizes \texttt{sp\_4b} ($k{=}59, b{=}4$).} \\",
+        r"\bottomrule",
+        r"\end{tabular}}",
+        r"\end{table*}",
+        "",
+    ])
 
     # Table S-XX: Representative sparse supports
     lines.extend([

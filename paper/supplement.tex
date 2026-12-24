@@ -35,7 +35,7 @@
 \renewcommand{\thefigure}{S-\arabic{figure}}
 \renewcommand{\theequation}{S\arabic{equation}}
 
-This companion document provides complete numerical tables, seed-block ledgers, sensitivity checks, the corrected proof of Proposition~1, wire-format specifications, host-loopback HIL records, and pending hardware-measurement placeholders supporting the main manuscript (\textit{HeteroComp-FL}, 804 total evaluation runs: 132 validation-only preparation runs, 570 cross-regime test runs, 45 ablation runs, 18 INT8 downlink runs, and 39 audit controls). All tables are generated programmatically from committed artifacts under \texttt{experiments/}.
+This companion document provides complete numerical tables, seed-block ledgers, sensitivity checks, the extended proof of Proposition~1, wire-format specifications, host-loopback HIL records, and pending hardware-measurement placeholders supporting the main manuscript (\textit{HeteroComp-FL}, 804 total evaluation runs: 132 validation-only preparation runs, 570 cross-regime test runs, 45 ablation runs, 18 INT8 downlink runs, and 39 audit controls). All tables are generated programmatically from committed artifacts under \texttt{experiments/}.
 
 \section{Experimental Protocol, Fleet/Radio Specs, and Leakage Controls}
 \label{sec:s1}
@@ -47,7 +47,7 @@ Tables~\ref{tab:s1_protocol}--\ref{tab:s3_prep_val} document the complete simula
 \section{Complete Cross-Regime Results and Screened Static Control}
 \label{sec:s2}
 
-Tables~\ref{tab:s4_clustered}--\ref{tab:s9_escalation} report the complete 570-run cross-regime evaluation across all 7 Holm-tested baselines. We distinguish two matched-byte estimands explicitly: (1)~\textbf{pairwise matched-byte} (Tables~\ref{tab:s4_clustered} and~\ref{tab:s5_seed_ledger}), evaluated per $(\text{stratum},\text{seed})$ at $B_{\mathrm{pair}}=\min(B_{\mathrm{HC}}, B_{\mathrm{base}})$ using the last round $\le B_{\mathrm{pair}}$ with zero-order hold and no extrapolation on \texttt{sim\_cum\_bytes}; and (2)~\textbf{stratum-wide common-budget} (Tables~\ref{tab:s6a_main}--\ref{tab:s6d_rc}), evaluated at $B_{\mathrm{stratum}}=\min_{m\in\text{block}} B_m$. Empirical CSI overestimation rates across the 90 HeteroComp test runs ($50.05\%$ raw, $29.95\%$ post-backoff) closely match the analytical log-normal calibration ($50.00\%$ raw, $29.92\%$ post-backoff at $\sigma=0.20, \beta=0.90$). On the sole convolutional architecture (\texttt{DSCNN1D+GN+Stats} on WISDM-W), convolutional selection remained above the $0.50$ floor ($0.5959$) and zero-conv rate stayed well below the $0.25$ cap ($1.26\times10^{-4}$).
+Tables~\ref{tab:s4_clustered}--\ref{tab:s9_escalation} report the complete 570-run cross-regime evaluation across all 7 Holm-tested baselines. We distinguish two matched-byte estimands explicitly: (1)~\textbf{pairwise matched-byte} (Tables~\ref{tab:s4_clustered} and~\ref{tab:s5_seed_ledger}), evaluated per $(\text{stratum},\text{seed})$ at $B_{\mathrm{pair}}=\min(B_{\mathrm{HC}}, B_{\mathrm{base}})$ using the last round $\le B_{\mathrm{pair}}$ with zero-order hold and no extrapolation on \texttt{sim\_cum\_bytes}; and (2)~\textbf{block-wide common-budget} (Tables~\ref{tab:s6a_main}--\ref{tab:s6d_rc}), evaluated at $B_{\mathrm{all}}=\min_{m\in\text{block}} B_m$. Empirical CSI overestimation rates across the 90 HeteroComp test runs ($50.05\%$ raw, $29.95\%$ post-backoff) closely match the analytical log-normal calibration ($50.00\%$ raw, $29.92\%$ post-backoff at $\sigma=0.20, \beta=0.90$). On the sole convolutional architecture (\texttt{DSCNN1D+GN+Stats} on WISDM-W), convolutional selection remained above the $0.50$ floor ($0.5959$) and zero-conv rate stayed well below the $0.25$ cap ($1.26\times10^{-4}$).
 
 \input{tables/supp_s2_cross_regime}
 
@@ -61,7 +61,7 @@ Tables~\ref{tab:s10_ablations}--\ref{tab:s13_int8dl} present the 45-run componen
 \section{Extended Proposition~1 Proof and \texttt{HCP3}/Golomb-Rice Wire Format}
 \label{sec:s4}
 
-\subsection{Proof of Proposition~1 (Init-A Singleton Preservation and Selector Optimality)}
+\subsection{Init-A Singleton Preservation and Two-Candidate SSE Bound}
 Consider $r \in \mathbb{R}^d$, its deterministic Top-$k$ support $\mathcal{I}_k$, retained entries $v = r[\mathcal{I}_k] \in \mathbb{R}^k$, and complement $\bar{\mathcal{I}}_k = \{0,\dots,d-1\} \setminus \mathcal{I}_k$. Squared reconstruction error decomposes orthogonally:
 \begin{equation}
   \|r - \hat{g}\|_2^2 = \underbrace{\sum_{j \in \bar{\mathcal{I}}_k} r_j^2}_{\text{Top-}k\text{ truncation}} + \underbrace{\sum_{i \in \mathcal{I}_k} (r_i - \hat{g}_i)^2}_{\text{retained-support quant.}}.

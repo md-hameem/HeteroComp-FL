@@ -13,27 +13,27 @@ rd\_lam32\_nodecay & $+0.73$ & 0.2385 & $[-0.22,+1.87]$ & $+0.60$ & 75.0 (59.1--
 rd\_lam32\_noguard & $-0.05$ & 0.8283 & $[-0.46,+0.31]$ & $+0.11$ & 75.4 (58.0--87.4) & 1475.5 & 0.23 \\
 rd\_lam32\_noef & $+1.04$ & 0.4125 & $[-1.01,+3.45]$ & $+1.90$ & 2.5 (0.0--7.7) & 1749.5 & 0.26 \\
 \midrule
-\multicolumn{8}{@{}l}{\textbf{Per-dataset all-6-variant breakdown (exact paired 3-seed means, seeds $\{13,29,47\}$):}} \\
-Dataset & Variant & Val EMA & MB Val & Final Test & Total KB & Abst\% & Lost\% \\
+\multicolumn{7}{@{}l}{\textbf{Per-dataset all-6-variant breakdown (exact paired 3-seed means, seeds $\{13,29,47\}$):}} \\
+Dataset & Variant & Val EMA & Final Test & Total KB & Abst\% & Lost\% \\
 \midrule
-uci\_har & Full (3-seed paired) & 0.9411 & -- & 0.8955 & 1810.6 & 0.83 & 0.80 \\
-uci\_har & greedy\_mse\_lam0 & 0.9267 & 0.7736 & 0.8940 & 13389.6 & 0.01 & 6.35 \\
-uci\_har & rd\_lam10 & 0.9370 & 0.8877 & 0.8940 & 6803.0 & 0.00 & 3.91 \\
-uci\_har & rd\_lam32\_nodecay & 0.9413 & 0.9469 & 0.8972 & 1813.8 & 0.78 & 0.80 \\
-uci\_har & rd\_lam32\_noef & 0.9210 & 0.9227 & 0.9017 & 2207.5 & 0.00 & 1.14 \\
-uci\_har & rd\_lam32\_noguard & 0.9389 & 0.9390 & 0.8945 & 1811.7 & 0.00 & 0.97 \\
-wisdm & Full (3-seed paired) & 0.4543 & -- & 0.4909 & 1118.1 & 1.62 & 0.17 \\
-wisdm & greedy\_mse\_lam0 & 0.4713 & 0.2623 & 0.5252 & 7278.1 & 0.78 & 1.63 \\
-wisdm & rd\_lam10 & 0.4798 & 0.3821 & 0.5319 & 3391.7 & 0.91 & 0.81 \\
-wisdm & rd\_lam32\_nodecay & 0.4447 & 0.4486 & 0.4785 & 1118.6 & 1.68 & 0.17 \\
-wisdm & rd\_lam32\_noef & 0.4293 & 0.4277 & 0.4675 & 1238.4 & 0.78 & 0.20 \\
-wisdm & rd\_lam32\_noguard & 0.4557 & 0.4639 & 0.4958 & 1121.2 & 0.68 & 0.17 \\
-edge\_iiot & Full (3-seed paired) & 0.3705 & -- & 0.3876 & 1493.5 & 0.03 & 0.72 \\
-edge\_iiot & greedy\_mse\_lam0 & 0.3678 & 0.2990 & 0.3759 & 10907.2 & 0.00 & 5.32 \\
-edge\_iiot & rd\_lam10 & 0.3696 & 0.3195 & 0.3805 & 4177.7 & 0.00 & 2.33 \\
-edge\_iiot & rd\_lam32\_nodecay & 0.3619 & 0.3634 & 0.3765 & 1492.6 & 0.02 & 0.74 \\
-edge\_iiot & rd\_lam32\_noef & 0.3586 & 0.3545 & 0.3736 & 1802.6 & 0.00 & 0.95 \\
-edge\_iiot & rd\_lam32\_noguard & 0.3679 & 0.3587 & 0.3851 & 1493.7 & 0.00 & 0.73 \\
+uci\_har & Full (3-seed paired) & 0.9411 & 0.8955 & 1810.6 & 0.83 & 0.80 \\
+uci\_har & greedy\_mse\_lam0 & 0.9267 & 0.8940 & 13389.6 & 0.01 & 6.35 \\
+uci\_har & rd\_lam10 & 0.9370 & 0.8940 & 6803.0 & 0.00 & 3.91 \\
+uci\_har & rd\_lam32\_nodecay & 0.9413 & 0.8972 & 1813.8 & 0.78 & 0.80 \\
+uci\_har & rd\_lam32\_noef & 0.9210 & 0.9017 & 2207.5 & 0.00 & 1.14 \\
+uci\_har & rd\_lam32\_noguard & 0.9389 & 0.8945 & 1811.7 & 0.00 & 0.97 \\
+wisdm & Full (3-seed paired) & 0.4543 & 0.4909 & 1118.1 & 1.62 & 0.17 \\
+wisdm & greedy\_mse\_lam0 & 0.4713 & 0.5252 & 7278.1 & 0.78 & 1.63 \\
+wisdm & rd\_lam10 & 0.4798 & 0.5319 & 3391.7 & 0.91 & 0.81 \\
+wisdm & rd\_lam32\_nodecay & 0.4447 & 0.4785 & 1118.6 & 1.68 & 0.17 \\
+wisdm & rd\_lam32\_noef & 0.4293 & 0.4675 & 1238.4 & 0.78 & 0.20 \\
+wisdm & rd\_lam32\_noguard & 0.4557 & 0.4958 & 1121.2 & 0.68 & 0.17 \\
+edge\_iiot & Full (3-seed paired) & 0.3705 & 0.3876 & 1493.5 & 0.03 & 0.72 \\
+edge\_iiot & greedy\_mse\_lam0 & 0.3678 & 0.3759 & 10907.2 & 0.00 & 5.32 \\
+edge\_iiot & rd\_lam10 & 0.3696 & 0.3805 & 4177.7 & 0.00 & 2.33 \\
+edge\_iiot & rd\_lam32\_nodecay & 0.3619 & 0.3765 & 1492.6 & 0.02 & 0.74 \\
+edge\_iiot & rd\_lam32\_noef & 0.3586 & 0.3736 & 1802.6 & 0.00 & 0.95 \\
+edge\_iiot & rd\_lam32\_noguard & 0.3679 & 0.3851 & 1493.7 & 0.00 & 0.73 \\
 \bottomrule
 \end{tabular}}
 \end{table*}
@@ -98,7 +98,7 @@ wisdm & heterocomp\_int8dl & 0.4882 & 9880.0 & 3311.0 & 2.98$\times$ \\
 wisdm & stc\_best\_val\_int8dl & 0.5216 & 11457.6 & 4891.6 & 2.34$\times$ \\
 \midrule
 \multicolumn{6}{@{}l}{\footnotesize INT8 $-$ FP32 Test: $-0.01$ pp ($p=0.9478$). vs.\ STC-Best-Val: Up 6/9 ($+2.62$ pp, $p=0.0436$); Up+Dn 6/9 ($+0.68$ pp, $p=0.2657$).} \\
-\multicolumn{6}{@{}l}{\footnotesize HeteroComp Up+Down Ratio: 3.00$\times$ (2.97$\times$--3.03$\times$). STC-Best-Val averages 2.60$\times$ (2.34$\times$--2.99$\times$).} \\
+\multicolumn{6}{@{}l}{\footnotesize HeteroComp 9-run range: 2.97$\times$--3.03$\times$ (mean 3.00$\times$); STC-Best-Val 9-run range: 2.34$\times$--2.99$\times$ (mean 2.60$\times$).} \\
 \bottomrule
 \end{tabular}}
 \end{table}
