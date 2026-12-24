@@ -17,7 +17,8 @@ Radio Profiles & NB-IoT-like 50 / 100 kbps & $T_{\mathrm{access}}=0.05$ s, post-
  & LTE-M-like 250 kbps & $T_{\mathrm{access}}=0.02$ s, post-compute $T_{\max}=\{2.0,2.5,2.5\}$ s (Tiers 1--3) \\
 CSI & Log-normal error & $\sigma=0.20$, backoff $\beta=0.90$ (theo.\ 50.00\% raw / 29.92\% post-backoff) \\
 Controller & Frozen operating point & $\lambda_{\mathrm{rd}}=32.0$ ($\lambda_{\mathrm{bpp}}=1.0$), $\gamma=0.9$, $\delta_{\min}=0.05$, $S=15$, batch $32$ \\
-Target Rule & $\tau_{d,\alpha}$ & $\lfloor 1000(A_{\mathrm{ref}}-0.01)\rfloor/1000$ (HAR/WISDM); $-0.02$ (Edge-IIoT); 2-round streak \\
+Target Rule & $\tau_{d,\alpha}$ & Per-seed: HAR/WISDM $\lfloor 1000(A_{\mathrm{ref},s}{-}0.01)\rfloor/1000$; Edge-IIoT $A_{\mathrm{ref},s}{-}0.02$ (averaged over 5 seeds); 2-round streak; NR if reached $<5$ \\
+Proxy Baselines & AnyCost / FedSparQ & Protocol-aligned proxies sharing the gross budget/codec: AnyCost maps tier capacity to fixed $(k,b)$; FedSparQ uses EMA threshold ($0.9/0.1$) + FP16 sparse coding \\
 Splits & Outer vs.\ Selection Seed & \texttt{outer\_split\_seed} $=13$ (locked across all 5 FL seeds); selection seed $=13$ \\
 Provenance SHA-256 & \texttt{prep\_val} / anchors & \texttt{d0663caeb4aee9a23982cb3d7ec6705d1b1023ed4f60bb03eea9378e827f7f3d} \\
 \bottomrule
@@ -68,7 +69,7 @@ track\_b|alpha=0.5|edge\_iiot & 0.3902 & 0.3701 & & & & & \\
 track\_b|alpha=0.5|uci\_har & 0.9575 & 0.9468 & & & & & \\
 track\_b|alpha=0.5|wisdm & 0.5769 & 0.5664 & & & & & \\
 \midrule
-\multicolumn{8}{@{}l}{\footnotesize Note: STC-Best-Val selects max terminal validation EMA on single seed 13 (100~kbps), not a matched-budget validation objective; raw 72-run trajectories are archived externally.} \\
+\multicolumn{8}{@{}l}{\footnotesize Note: HAR/WISDM $\bar\tau$ matches $\frac{1}{5}\sum_s \lfloor 1000(A_{\mathrm{ref},s}-0.01)\rfloor/1000$ exactly (diff $=0$); Edge-IIoT matches unrounded $\frac{1}{5}\sum_s(A_{\mathrm{ref},s}-0.02)$ within $2\times10^{-5}$. STC-Best-Val selects max terminal validation EMA on single seed 13 (100~kbps).} \\
 \bottomrule
 \end{tabular}}
 \end{table*}

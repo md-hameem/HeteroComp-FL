@@ -121,7 +121,7 @@ def generate_fig1_fixed_budget_curves(p2_root: Path, audit_root: Path) -> None:
         ("dense_sign_ef", "Dense-Sign", OKABE_ITO["gray"], (0, (1, 1.5)), 1.05, "x", 48, False),
     ]
 
-    fig, axes = plt.subplots(1, 3, figsize=(7.16, 2.65), sharex=False)
+    fig, axes = plt.subplots(1, 3, figsize=(7.16, 2.30), sharex=False)
     for ax, (ds, title, xlim, ylim) in zip(axes, datasets, strict=True):
         for mkey, label, color, ls, lw, mk, me, show_sd in methods:
             root = audit_root if mkey == "stc_capped_gr_02_screened" else (p2_root / "main")
@@ -157,12 +157,12 @@ def generate_fig1_fixed_budget_curves(p2_root: Path, audit_root: Path) -> None:
                 ax.text(
                     hc_b - xlim[1] * 0.02,
                     ylim[0] + (ylim[1] - ylim[0]) * 0.05,
-                    f"HC\n{hc_b:.0f} KB",
-                    fontsize=7.2,
+                    f"HC:\n{hc_b:.0f} KB",
+                    fontsize=7.8,
                     color=OKABE_ITO["blue"],
                     ha="right",
                     va="bottom",
-                    bbox={"boxstyle": "round,pad=0.1", "fc": "white", "ec": "none", "alpha": 0.78},
+                    bbox={"boxstyle": "round,pad=0.1", "fc": "white", "ec": "none", "alpha": 0.82},
                 )
 
         tau = float(anchors[f"track_b|alpha=0.1|{ds}"]["mean_tau"])
@@ -192,11 +192,11 @@ def generate_fig1_fixed_budget_curves(p2_root: Path, audit_root: Path) -> None:
         bbox_to_anchor=(0.5, 1.00),
         ncol=6,
         frameon=False,
-        fontsize=7.5,
-        handlelength=2.1,
-        columnspacing=0.9,
+        fontsize=8.0,
+        handlelength=1.9,
+        columnspacing=0.8,
     )
-    plt.subplots_adjust(wspace=0.26, top=0.80, bottom=0.18, left=0.095, right=0.985)
+    plt.subplots_adjust(wspace=0.26, top=0.79, bottom=0.20, left=0.095, right=0.985)
     _save_fig_with_gray(fig, "fig1_fixed_budget_curves")
 
 
@@ -246,7 +246,7 @@ def generate_fig2_wisdm_delivery_waste() -> None:
     e_v = np.asarray(edrop)
     w_v = np.asarray(waste)
 
-    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(3.5, 2.95), sharex=True, gridspec_kw={"height_ratios": [1.22, 1.0]})
+    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(3.5, 2.55), sharex=True, gridspec_kw={"height_ratios": [1.22, 1.0]})
     bw = 0.72
     ax1.bar(xa, a_v, width=bw, label="Abstained", color=OKABE_ITO["sky"], edgecolor="#222222", linewidth=0.45, hatch="///")
     ax1.bar(xa, l_v, bottom=a_v, width=bw, label="Lost (CSI)", color=OKABE_ITO["vermilion"], edgecolor="#222222", linewidth=0.45, hatch="...")
@@ -260,17 +260,17 @@ def generate_fig2_wisdm_delivery_waste() -> None:
 
     ax2.bar(xa, w_v, width=bw, color=OKABE_ITO["blue"], edgecolor="#222222", linewidth=0.45)
     for x, wv in zip(xa, w_v, strict=True):
-        ax2.text(x, wv + 0.85, f"{wv:.1f}", ha="center", va="bottom", fontsize=7.0)
-    ax2.set_ylabel("Cutoff Waste (KB)")
-    ax2.set_ylim(0, 33.5)
+        ax2.text(x, wv + 1.0, f"{wv:.1f}", ha="center", va="bottom", fontsize=7.6)
+    ax2.set_ylabel("Waste Proxy (KB)")
+    ax2.set_ylim(0, 35.5)
     ax2.set_xticks(xa)
-    ax2.set_xticklabels(xlbl, fontsize=7.2)
+    ax2.set_xticklabels(xlbl, fontsize=7.6)
     ax2.axvline(3.825, color="#888888", linestyle="--", linewidth=0.7)
     ax2.grid(True, axis="y")
 
     handles, labels = ax1.get_legend_handles_labels()
-    fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.55, 0.995), ncol=3, frameon=False, fontsize=7.2, handlelength=1.4, columnspacing=0.65)
-    plt.subplots_adjust(hspace=0.14, top=0.87, bottom=0.14, left=0.17, right=0.98)
+    fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.55, 1.00), ncol=3, frameon=False, fontsize=7.6, handlelength=1.4, columnspacing=0.6)
+    plt.subplots_adjust(hspace=0.14, top=0.86, bottom=0.16, left=0.17, right=0.98)
     _save_fig_with_gray(fig, "fig2_wisdm_delivery_waste")
 
 
@@ -302,7 +302,7 @@ def generate_fig3_mechanistic_collapses(p2_root: Path) -> None:
     }
     clip_arms["no"] = max(0.0, 100.0 - clip_arms["1b"] - clip_arms["2b"] - clip_arms["4b"])
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(3.5, 2.55), sharey=True)
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(3.5, 2.25), sharey=True)
 
     def _draw_panel(ax: plt.Axes, left_label: str, right_label: str, a_l: dict[str, float], a_r: dict[str, float], title: str) -> None:
         xs = np.array([0.0, 1.0])
@@ -326,28 +326,28 @@ def generate_fig3_mechanistic_collapses(p2_root: Path) -> None:
     ax1.set_ylabel("Arm Share (% Client-Rounds)")
 
     # Crisp legible callouts with leader arrow for the thin 2.5% strip
-    ax1.text(0, u_arms["1b"] / 2, f"{u_arms['1b']:.1f}%", ha="center", va="center", color="white", fontsize=7.4, fontweight="bold",
-             bbox={"boxstyle": "round,pad=0.08", "fc": OKABE_ITO["blue"], "ec": "none", "alpha": 0.9})
+    ax1.text(0, u_arms["1b"] / 2, f"{u_arms['1b']:.1f}%", ha="center", va="center", color="white", fontsize=8.0, fontweight="bold",
+             bbox={"boxstyle": "round,pad=0.08", "fc": OKABE_ITO["blue"], "ec": "none", "alpha": 0.92})
     ax1.annotate(
         f"{noef_arms['1b']:.1f}%",
         xy=(1.0, noef_arms["1b"] * 0.55),
-        xytext=(0.56, 12.0),
+        xytext=(0.53, 13.5),
         ha="center",
         va="center",
-        fontsize=7.2,
+        fontsize=8.0,
         fontweight="bold",
         color="#111111",
         bbox={"boxstyle": "round,pad=0.10", "fc": "white", "ec": "#333333", "lw": 0.5},
-        arrowprops={"arrowstyle": "->", "color": "#111111", "lw": 0.7},
+        arrowprops={"arrowstyle": "->", "color": "#111111", "lw": 0.75},
     )
-    ax2.text(0, u_arms["1b"] + u_arms["2b"] / 2, f"{u_arms['2b']:.1f}%", ha="center", va="center", color="white", fontsize=7.2, fontweight="bold",
-             bbox={"boxstyle": "round,pad=0.08", "fc": OKABE_ITO["green"], "ec": "none", "alpha": 0.9})
-    ax2.text(1, clip_arms["1b"] + clip_arms["2b"] + clip_arms["4b"] / 2, f"{clip_arms['4b']:.1f}%", ha="center", va="center", color="white", fontsize=7.2, fontweight="bold",
-             bbox={"boxstyle": "round,pad=0.08", "fc": OKABE_ITO["vermilion"], "ec": "none", "alpha": 0.9})
+    ax2.text(0, u_arms["1b"] + u_arms["2b"] / 2, f"{u_arms['2b']:.1f}%", ha="center", va="center", color="white", fontsize=7.8, fontweight="bold",
+             bbox={"boxstyle": "round,pad=0.08", "fc": OKABE_ITO["green"], "ec": "none", "alpha": 0.92})
+    ax2.text(1, clip_arms["1b"] + clip_arms["2b"] + clip_arms["4b"] / 2, f"{clip_arms['4b']:.1f}%", ha="center", va="center", color="white", fontsize=7.8, fontweight="bold",
+             bbox={"boxstyle": "round,pad=0.08", "fc": OKABE_ITO["vermilion"], "ec": "none", "alpha": 0.92})
 
     handles, labels = ax1.get_legend_handles_labels()
-    fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, 1.01), ncol=4, frameon=False, fontsize=7.4, handlelength=1.4, columnspacing=0.8)
-    plt.subplots_adjust(wspace=0.12, top=0.80, bottom=0.19, left=0.17, right=0.98)
+    fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, 1.01), ncol=4, frameon=False, fontsize=7.8, handlelength=1.4, columnspacing=0.7)
+    plt.subplots_adjust(wspace=0.12, top=0.79, bottom=0.22, left=0.17, right=0.98)
     _save_fig_with_gray(fig, "fig3_mechanistic_collapses")
 
 

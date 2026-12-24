@@ -58,7 +58,7 @@ Tables~\ref{tab:s10_ablations}--\ref{tab:s13_int8dl} present the 45-run componen
 
 \input{tables/supp_s3_ablations}
 
-\section{Corrected Proposition~1 Proof and \texttt{HCP3}/Golomb-Rice Wire Format}
+\section{Extended Proposition~1 Proof and \texttt{HCP3}/Golomb-Rice Wire Format}
 \label{sec:s4}
 
 \subsection{Proof of Proposition~1 (Init-A Singleton Preservation and Selector Optimality)}
@@ -72,7 +72,7 @@ Dual-Init 2-bit quantization acts strictly on magnitudes $a_i = |v_i|$ with uncl
   \item \textbf{Initialization~A (uniform range):} $(c_1^{(0)}, c_2^{(0)}) = (0.25M, 0.75M)$, midpoint threshold $\theta_A = 0.50M$.
   \item \textbf{Initialization~B (heavy-tail split):} $(c_1^{(0)}, c_2^{(0)}) = (\max(\epsilon, 0.5\bar{a}), \min(M, \bar{a} + 1.5s_a))$, from sample mean $\bar{a}$ and standard deviation $s_a$.
 \end{itemize}
-Assign $\mathcal{C}_1 = \{i : a_i \le \theta\}$ and $\mathcal{C}_2 = \{i : a_i > \theta\}$ (lower-cluster tie-breaking), then update $c_\ell = \operatorname{mean}(\{a_i : i \in \mathcal{C}_\ell\})$. Whenever $|v_0| = M$ is unique and $\max_{j \ge 1} |v_j| \le 0.5M$, Init~A sets $\mathcal{C}_2 = \{0\}$ and $\mathcal{C}_1 = \{1,\dots,k-1\}$, giving $c_2^{(A)} = M$ and zero quantization error on $v_0$. Because the selector returns $\arg\min\{\mathrm{SSE}_A, \mathrm{SSE}_B\}$, it satisfies $\mathrm{SSE}^\star \le \mathrm{SSE}_A$. Note that the selector does \emph{not} unconditionally preserve $c_2 = M$: for example, on $v = (1, 0.49, 0.49, 0.01\times 17)$, Init~A keeps $c_2^{(A)}=1$ ($\mathrm{SSE}_A=0.4123$) while Init~B merges $\{1,0.49,0.49\}$ to $c_2^{(B)}=0.66$ ($\mathrm{SSE}_B=0.1734 < \mathrm{SSE}_A$), strictly reducing total quantization error.
+Assign $\mathcal{C}_1 = \{i : a_i \le \theta\}$ and $\mathcal{C}_2 = \{i : a_i > \theta\}$ (lower-cluster tie-breaking), then update $c_\ell = \operatorname{mean}(\{a_i : i \in \mathcal{C}_\ell\})$. Whenever $|v_0| = M$ is unique and $\max_{j \ge 1} |v_j| \le 0.5M$, Init~A sets $\mathcal{C}_2 = \{0\}$ and $\mathcal{C}_1 = \{1,\dots,k-1\}$, giving $c_2^{(A)} = M$ and zero quantization error on $v_0$. Because the selector returns $\arg\min\{\mathrm{SSE}_A, \mathrm{SSE}_B\}$, it satisfies $\mathrm{SSE}^\star \le \mathrm{SSE}_A$, with strict inequality iff $\mathrm{SSE}_B < \mathrm{SSE}_A$; the selected reconstruction need not preserve the maximum. For example, on $v = (1, 0.49, 0.49, 0.01\times 17)$, Init~A keeps $c_2^{(A)}=1$ ($\mathrm{SSE}_A=0.4123$) while Init~B merges $\{1,0.49,0.49\}$ to $c_2^{(B)}=0.66$ ($\mathrm{SSE}_B=0.1734 < \mathrm{SSE}_A$); conversely, on $v = (1.0, 0.36, 0.01\times 18)$, Init~A yields $\mathrm{SSE}_A=0.1161$ while Init~B merges $\{1.0,0.36\}$ to $c_2^{(B)}=0.68$ ($\mathrm{SSE}_B=0.2048 > \mathrm{SSE}_A$).
 
 Tables~\ref{tab:s14_hcp3}--\ref{tab:s16_supports} specify the exact 28~B \texttt{HCP3} TCP envelope and 48~B codec header (joint byte padding), all 15 frozen golden vectors (bit-exact in C11), and 27 representative Golomb-Rice sparse supports.
 
@@ -87,7 +87,7 @@ Tables~\ref{tab:s17_c11}--\ref{tab:s19_pending} summarize host-side C11 verifica
 \FloatBarrier
 
 \section*{Acknowledgment}
-AI-assisted coding and editorial tools (Gemini and Antigravity IDE assistant) were used for test scaffolding, plotting/table generation scripts, and prose editing. All experimental runs, \texttt{pytest} checks, bit-exact golden checks, and JSON-to-table reconciliations were verified directly by the authors.
+Gemini and the Antigravity IDE assistant were used to draft unit-test scaffolding, figure/table generation scripts under \texttt{scripts/}, and copy-editing of Sections~I--VI and Supplement Sections~S-I--S-V; all experiments, \texttt{pytest} suites, bit-exact checks, and numeric reconciliations were executed and verified by the authors.
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}

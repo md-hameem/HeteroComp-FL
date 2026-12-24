@@ -98,7 +98,8 @@ def build_s1_protocol_prep() -> str:
         r" & LTE-M-like 250 kbps & $T_{\mathrm{access}}=0.02$ s, post-compute $T_{\max}=\{2.0,2.5,2.5\}$ s (Tiers 1--3) \\",
         r"CSI & Log-normal error & $\sigma=0.20$, backoff $\beta=0.90$ (theo.\ 50.00\% raw / 29.92\% post-backoff) \\",
         r"Controller & Frozen operating point & $\lambda_{\mathrm{rd}}=32.0$ ($\lambda_{\mathrm{bpp}}=1.0$), $\gamma=0.9$, $\delta_{\min}=0.05$, $S=15$, batch $32$ \\",
-        r"Target Rule & $\tau_{d,\alpha}$ & $\lfloor 1000(A_{\mathrm{ref}}-0.01)\rfloor/1000$ (HAR/WISDM); $-0.02$ (Edge-IIoT); 2-round streak \\",
+        r"Target Rule & $\tau_{d,\alpha}$ & Per-seed: HAR/WISDM $\lfloor 1000(A_{\mathrm{ref},s}{-}0.01)\rfloor/1000$; Edge-IIoT $A_{\mathrm{ref},s}{-}0.02$ (averaged over 5 seeds); 2-round streak; NR if reached $<5$ \\",
+        r"Proxy Baselines & AnyCost / FedSparQ & Protocol-aligned proxies sharing the gross budget/codec: AnyCost maps tier capacity to fixed $(k,b)$; FedSparQ uses EMA threshold ($0.9/0.1$) + FP16 sparse coding \\",
         r"Splits & Outer vs.\ Selection Seed & \texttt{outer\_split\_seed} $=13$ (locked across all 5 FL seeds); selection seed $=13$ \\",
         r"Provenance SHA-256 & \texttt{prep\_val} / anchors & \texttt{" + va["protocol_sha256"] + r"} \\",
         r"\bottomrule",
@@ -183,7 +184,7 @@ def build_s1_protocol_prep() -> str:
         lines.append(f"{left} & {right} \\\\")
     lines.extend([
         r"\midrule",
-        r"\multicolumn{8}{@{}l}{\footnotesize Note: STC-Best-Val selects max terminal validation EMA on single seed 13 (100~kbps), not a matched-budget validation objective; raw 72-run trajectories are archived externally.} \\",
+        r"\multicolumn{8}{@{}l}{\footnotesize Note: HAR/WISDM $\bar\tau$ matches $\frac{1}{5}\sum_s \lfloor 1000(A_{\mathrm{ref},s}-0.01)\rfloor/1000$ exactly (diff $=0$); Edge-IIoT matches unrounded $\frac{1}{5}\sum_s(A_{\mathrm{ref},s}-0.02)$ within $2\times10^{-5}$. STC-Best-Val selects max terminal validation EMA on single seed 13 (100~kbps).} \\",
         r"\bottomrule",
         r"\end{tabular}}",
         r"\end{table*}",
@@ -270,7 +271,7 @@ def build_s2_cross_regime() -> str:
         )
     lines.extend([
         r"\midrule",
-        r"\multicolumn{11}{@{}l}{\footnotesize Pairwise $B_{\mathrm{pair}}=\min(B_{\mathrm{HC}}, B_{\mathrm{base}})$ using \texttt{sim\_cum\_bytes}, last round $\le B_{\mathrm{pair}}$ (zero-order hold, no extrapolation). Regret uses finite set $S_{\mathrm{ref}}=\{\text{HC},\text{STC-Best-Val},\text{TopK2-5\%},\text{STC-2\%}\}$ at $B_{\mathrm{stratum}}=\min_{m\in S_{\mathrm{ref}}} B_m$.} \\",
+        r"\multicolumn{11}{@{}l}{\footnotesize Pairwise $B_{\mathrm{pair}}=\min(B_{\mathrm{HC}}, B_{\mathrm{base}})$ using \texttt{sim\_cum\_bytes} ($1024$ B/KB), last round $\le B_{\mathrm{pair}}$ (zero-order hold, no extrapolation). Regret uses finite set $S_{\mathrm{ref}}=\{\text{HC},\text{STC-Best-Val},\text{TopK2-5\%},\text{STC-2\%}\}$ at $B_{\mathrm{ref}}=\min_{m\in S_{\mathrm{ref}}} B_m$.} \\",
         r"\bottomrule",
         r"\end{tabular}}",
         r"\end{table*}",
@@ -319,6 +320,7 @@ def build_s2_cross_regime() -> str:
         ("rc_non_iid", "p2_rc_non_iid_report.json", "tab:s6d_rc", "Complete Per-Stratum Results: \\texttt{rc\\_non\\_iid} Block (60 Runs; MB Val at $B_{\\mathrm{stratum}}$)"),
     ]
     for _bname, fname, lbl, cap in block_defs:
+        cap = cap.replace("B_{\\mathrm{stratum}}", "B_{\\mathrm{all}}")
         data = _load(fname)
         lines.extend([
             r"\begin{table*}[t]",
@@ -328,15 +330,18 @@ def build_s2_cross_regime() -> str:
             r"\resizebox{\textwidth}{!}{%",
             r"\begin{tabular}{@{}l l l l r r r r r r r r r@{}}",
             r"\toprule",
-            r"Radio & Track & Dataset & Method & Reach & B2T (KB) & Val EMA & MB Val & Test & Total KB & Abst\% & Lost\% & Waste KB \\",
+            r"Radio & Track & Dataset & Method & Reach & B2T (KB) & Val EMA & MB Val & Test & Total KB & Abst\% & Lost\% & Waste Proxy KB \\",
             r"\midrule",
         ])
         for r in data["rows"]:
             b2t = "NR" if r["b2t_median_kb"] is None else f"{r['b2t_median_kb']:.0f}"
             mb = "--" if r["matched_val_ema_mean"] is None else f"{r['matched_val_ema_mean']:.4f}"
+            v_lbl = _tex_esc(r["variant"])
+            if r["variant"] in ("anycost_rate_map", "fedsparq"):
+                v_lbl += " (proxy)"
             lines.append(
                 f"{_tex_esc(r['radio_speed'])} & {_tex_esc(r['track'])} & {_tex_esc(r['dataset'])} & "
-                f"{_tex_esc(r['variant'])} & {r['reached_count']}/{r['n_completed']} & {b2t} & "
+                f"{v_lbl} & {r['reached_count']}/{r['n_completed']} & {b2t} & "
                 f"{r['val_ema_mean']:.4f} & {mb} & {r['test_mean']:.4f} & {r['total_kb_mean']:.1f} & "
                 f"{r['abstained_pct']:.2f} & {r['lost_pct']:.2f} & {r['wasted_kb_mean']:.1f} \\\\"
             )
@@ -349,24 +354,25 @@ def build_s2_cross_regime() -> str:
         r"\caption{Complete 30-Run Screened Static Control (\texttt{stc\_capped\_gr\_02\_screened}) vs.\ STC-2\% and HeteroComp (Track~B $\alpha=0.1$, 50 \& 100~kbps)}",
         r"\label{tab:s7_screened}",
         r"\resizebox{\textwidth}{!}{%",
-        r"\begin{tabular}{@{}l l l r r r r r r r r@{}}",
+        r"\begin{tabular}{@{}l l l r r r r r r r r r@{}}",
         r"\toprule",
-        r"Radio & Dataset & Method & Val EMA & Test & Deliv.\ (\%) & Abst\% & Lost\% & $E$-Drop\% & Legacy KB & Waste KB \\",
+        r"Radio & Dataset & Method & Val EMA & Test & Deliv.\ (\%) & Abst\% & Lost\% & $E$-Drop\% & Legacy KB & Waste Proxy KB & Total+Waste KB \\",
         r"\midrule",
     ])
     for r in scr["rows"]:
         deliv = max(0.0, 100.0 - r["abstain_pct"] - r["lost_pct"] - r["edrop_pct"])
+        tot_w = r["kb"] + r["wasted_kb"]
         lines.append(
             f"{_tex_esc(r['radio'])} & {_tex_esc(r['dataset'])} & {_tex_esc(r['method'])} & "
             f"{r['val_ema']:.4f} & {r['test']:.4f} & {deliv:.2f} & "
             f"{r['abstain_pct']:.2f} & {r['lost_pct']:.2f} & {r['edrop_pct']:.2f} & "
-            f"{r['kb']:.1f} & {r['wasted_kb']:.1f} \\\\"
+            f"{r['kb']:.1f} & {r['wasted_kb']:.1f} & {tot_w:.1f} \\\\"
         )
     hv = scr["hc_vs_screened_val"]
     ht = scr["hc_vs_screened_test"]
     lines.extend([
         r"\midrule",
-        f"\\multicolumn{{11}}{{@{{}}l}}{{\\footnotesize Paired (30 cells, unadj.): HeteroComp $-$ STC-2\\%-Scr: MB {hv['wins']}/30 (${hv['mean']*100:+.2f}$~pp, $p={hv['p_value']:.4f}$); Test {ht['wins']}/30 (${ht['mean']*100:+.2f}$~pp, $p={ht['p_value']:.4f}$).}} \\\\",
+        f"\\multicolumn{{12}}{{@{{}}l}}{{\\footnotesize Paired (30 cells, unadj.): HeteroComp $-$ STC-2\\%-Scr: MB {hv['wins']}/30 (${hv['mean']*100:+.2f}$~pp, $p={hv['p_value']:.4f}$); Test {ht['wins']}/30 (${ht['mean']*100:+.2f}$~pp, $p={ht['p_value']:.4f}$). Only WISDM-W cuts deadline-cutoff waste proxy.}} \\\\",
         r"\bottomrule",
         r"\end{tabular}}",
         r"\end{table*}",
@@ -382,7 +388,7 @@ def build_s2_cross_regime() -> str:
         r"\resizebox{\textwidth}{!}{%",
         r"\begin{tabular}{@{}l l l r r r r r r r@{}}",
         r"\toprule",
-        r"Regime & Radio & Method & Deliv.\ (\%) & Abst.\ (\%) & Lost (\%) & $E$-Drop (\%) & Total KB & Waste KB & Total+Waste KB \\",
+        r"Regime & Radio & Method & Deliv.\ (\%) & Abst.\ (\%) & Lost (\%) & $E$-Drop (\%) & Total KB & Waste Proxy KB & Total+Waste KB \\",
         r"\midrule",
     ])
     for r in ms["wisdm_delivered_update_ledger"]:
@@ -574,7 +580,7 @@ def build_s3_ablations() -> str:
     lines.extend([
         r"\midrule",
         f"\\multicolumn{{6}}{{@{{}}l}}{{\\footnotesize INT8 $-$ FP32 Test: ${t['mean']*100:+.2f}$ pp ($p={_fmt_p(t['p_value'])}$). vs.\\ STC-Best-Val: Up {id8['matched_uplink_vs_stc_best_val_wins']}/9 (${mu['mean']*100:+.2f}$ pp, $p={_fmt_p(mu['p_value'])}$); Up+Dn {id8['matched_up_plus_down_vs_stc_best_val_wins']}/9 (${mud['mean']*100:+.2f}$ pp, $p={_fmt_p(mud['p_value'])}$).}} \\\\",
-        f"\\multicolumn{{6}}{{@{{}}l}}{{\\footnotesize Pooled Up+Down Ratio: {id8['up_plus_down_ratio_mean']:.2f}$\\times$ ({id8['up_plus_down_ratio_min']:.2f}$\\times$--{id8['up_plus_down_ratio_max']:.2f}$\\times$).}} \\\\",
+        f"\\multicolumn{{6}}{{@{{}}l}}{{\\footnotesize HeteroComp Up+Down Ratio: {id8['up_plus_down_ratio_mean']:.2f}$\\times$ ({id8['up_plus_down_ratio_min']:.2f}$\\times$--{id8['up_plus_down_ratio_max']:.2f}$\\times$). STC-Best-Val averages 2.60$\\times$ (2.34$\\times$--2.99$\\times$).}} \\\\",
         r"\bottomrule",
         r"\end{tabular}}",
         r"\end{table}",
@@ -717,7 +723,14 @@ def build_s5_embedded_hil() -> str:
         else:
             outcome, ev, srv_act = "reject", "other", "reject"
         lines.append(f"{rnd} & {outcome} & {tx_b} & {comm_b} & {ev} & {srv_act} \\\\")
-    lines.extend([r"\bottomrule", r"\end{tabular}}", r"\end{table*}", ""])
+    lines.extend([
+        r"\midrule",
+        r"\multicolumn{6}{@{}l}{\footnotesize Round 9 transmits 604 B primary (committed) + 604 B duplicate replay (rejected); total 17 committed rounds sum to 19,929 B.} \\",
+        r"\bottomrule",
+        r"\end{tabular}}",
+        r"\end{table*}",
+        "",
+    ])
 
     # Table S-XXIII: Pending ESP32-S3 silicon slots
     lines.extend([

@@ -121,8 +121,8 @@ def generate_tab2_main_results() -> None:
         ("stc_capped_gr_02", "STC-2\\%"),
         ("stc_capped_gr", "STC-5\\%"),
         ("dense_sign_ef", "Dense-Sign"),
-        ("anycost_rate_map", "AnyCost"),
-        ("fedsparq", "FedSparQ"),
+        ("anycost_rate_map", "AnyCost (proxy)"),
+        ("fedsparq", "FedSparQ (proxy)"),
     ]
     lines = [
         r"\begin{table*}[t]",

@@ -85,8 +85,8 @@ def generate_fig0_architecture() -> None:
             "ps.fonttype": 42,
         }
     )
-    # Double-column IEEEtran width: 7.16 x 2.25 in -> every label >= 8 pt at print size
-    fig, ax = plt.subplots(figsize=(7.16, 2.25))
+    # Double-column IEEEtran width: 7.16 x 1.90 in -> compact, >= 8 pt print labels, non-crossing arrows
+    fig, ax = plt.subplots(figsize=(7.16, 1.90))
     ax.set_xlim(0, 1.0)
     ax.set_ylim(0, 1.0)
     ax.axis("off")
@@ -214,13 +214,14 @@ def generate_fig0_architecture() -> None:
     _arrow(ax, 0.186, 0.747, 0.207, 0.747)
     _arrow(ax, 0.379, 0.747, 0.402, 0.747)
 
-    # CSI Budget -> RD Arm Search (routed cleanly up-right in the gap below EF Residual)
-    ax.plot([0.121, 0.121, 0.398], [0.530, 0.578, 0.578], color="#8C6D00", lw=0.95, ls="--", zorder=4)
-    _arrow(ax, 0.398, 0.578, 0.440, 0.618, color="#8C6D00", lw=0.95, ls="--")
+    # CSI Budget -> RD Arm Search (routed straight UP inside left edge of RD, zero crossing with Abstain!)
+    ax.plot([0.121, 0.121, 0.455], [0.530, 0.578, 0.578], color="#8C6D00", lw=0.95, ls="--", zorder=4)
+    _arrow(ax, 0.455, 0.578, 0.455, 0.618, color="#8C6D00", lw=0.95, ls="--")
 
-    # RD Arm Search -> GR/Bitmask (feasible) & Abstain (infeasible)
-    _arrow(ax, 0.529, 0.617, 0.529, 0.528, color="#009E73", lw=1.0)
-    _arrow(ax, 0.425, 0.617, 0.335, 0.528, color="#555555", lw=0.9, ls=":")
+    # RD Arm Search -> GR/Bitmask (feasible) & Abstain (infeasible, routed right-of-CSI cleanly!)
+    _arrow(ax, 0.555, 0.617, 0.555, 0.528, color="#009E73", lw=1.0)
+    ax.plot([0.425, 0.425, 0.312], [0.617, 0.555, 0.555], color="#555555", lw=0.9, ls=":", zorder=4)
+    _arrow(ax, 0.312, 0.555, 0.312, 0.528, color="#555555", lw=0.9, ls=":")
 
     # Uplink arrow (GR/Bitmask -> Server Decode)
     _arrow(ax, 0.656, 0.408, 0.770, 0.735, color="#D55E00", lw=1.15)
@@ -243,7 +244,7 @@ def generate_fig0_architecture() -> None:
     # Downlink ACK/NACK arrow routed cleanly BELOW dashed server frame
     ax.plot([0.872, 0.872, 0.830], [0.287, 0.215, 0.215], color="#D55E00", lw=1.0, zorder=4)
     _arrow(ax, 0.830, 0.215, 0.830, 0.188, color="#D55E00", lw=1.0)
-    ax.text(0.892, 0.215, "ACK / NACK", fontsize=7.9, color="#D55E00", ha="left", va="center")
+    ax.text(0.892, 0.215, "ACK / NACK", fontsize=8.0, color="#D55E00", ha="left", va="center")
 
     # Abstain -> Damped EF box
     _arrow(ax, 0.312, 0.287, 0.312, 0.188, color="#555555", lw=0.9, ls=":")
