@@ -1,0 +1,21 @@
+\begin{table*}[t]
+\centering
+\caption{Cross-Regime Comparison (\texttt{HeteroComp} $-$ Baseline): 90-Cell Wins and Primary $n=5$ Seed-Block Clustered Inference (Holm-Bonferroni Adjusted)}
+\label{tab:main_results}
+\setlength{\tabcolsep}{4.2pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}l c c c c c c c@{}}
+\toprule
+Comparator & Cells & MB Val Wins & MB $\Delta$Val (pp, Mean$\pm$SD) & $n=5$ $t$ / Holm $p$ & Max Regret & Test $\Delta$ (pp) & Test Holm $p$ \\
+\midrule
+\texttt{stc\_best\_val} & 90 & 72/90 & +2.82$\pm$0.43 & +14.8 / $4.89\times10^{-4}$ & +0.0886 & -1.02 & 0.003 \\
+\texttt{topk2\_05} (2b) & 90 & 79/90 & +2.57$\pm$0.25 & +23.1 / $1.05\times10^{-4}$ & +0.0703 & -1.01 & $4.75\times10^{-4}$ \\
+\texttt{stc\_02} (1b) & 90 & 34/90 & -0.55$\pm$0.26 & -4.7 / 0.009 & +0.0281 & +0.17 & 0.988 \\
+\texttt{dense\_sign\_ef} & 75 & 74/75 & +8.16$\pm$1.71 & +10.6 / $8.85\times10^{-4}$ & -- & +0.02 & 0.988 \\
+\texttt{fedsparq} & 45 & 45/45 & +30.17$\pm$2.32 & +29.1 / $5.80\times10^{-5}$ & -- & +4.93 & 0.046 \\
+\midrule
+\texttt{stc\_02\_screened} (ctrl) & 30 & 12/30 & -0.37 & 0.209 (unadj.) & -- & +0.38 & 0.179 (unadj.) \\
+\emph{HeteroComp (ours) regret} & 90 & -- & -- & -- & +0.0376 & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table*}

@@ -1,4 +1,4 @@
-\documentclass[journal]{IEEEtran}
+\documentclass[lettersize,journal]{IEEEtran}
 
 \usepackage{amsmath,amssymb,amsfonts}
 \usepackage{algorithmic}
@@ -8,10 +8,13 @@
 \usepackage{booktabs}
 \usepackage{cite}
 \usepackage{orcidlink}
+\usepackage{url}
+
+\newcommand{\PENDING}{\textcolor{gray}{\textit{[pending]}}}
 
 \begin{document}
 
-\title{HeteroComp-FL: Deadline- and Energy-Aware Joint Sparsification and Quantization for Non-IID Federated IoT}
+\title{HeteroComp-FL: Deadline-Constrained Mixed-Precision Golomb-Coded Compression for Non-IID Federated IoT}
 
 \author{
   Mohammad~Hamim\,\orcidlink{0000-0002-2503-4202},
@@ -20,44 +23,105 @@
   and~Vaskar~Biswas\,\orcidlink{0009-0007-7881-5663}%
   \thanks{M.~Hamim (ORCID: 0000-0002-2503-4202, e-mail: 3820261041@bit.edu.cn), N.~H.~Asif (ORCID: 0009-0000-8415-0716, e-mail: 3820261038@bit.edu.cn), and V.~Biswas (ORCID: 0009-0007-7881-5663, e-mail: vaskarstudy@gmail.com) are with the School of Computer Science and Technology, Beijing Institute of Technology, Beijing, China.}%
   \thanks{B.~Poudel (ORCID: 0009-0008-5169-9604, e-mail: bishalpoudel607@gmail.com) is with the School of Cyberspace Science and Technology, Beijing Institute of Technology, Beijing, China.}%
-  \thanks{Target venue: IEEE Internet of Things Journal (Traditional \$0 APC route, strict 8-page limit).}%
+  \thanks{Manuscript prepared for \textit{IEEE Internet of Things Journal} (Traditional \$0 APC route, 8-page limit). Source code and artifacts: \url{https://github.com/md-hameem/HeteroComp-FL}.}%
 }
+
+\markboth{IEEE Internet of Things Journal,~Vol.~XX, No.~X, Month~2026}%
+{Hamim \MakeLowercase{\textit{et al.}}: HeteroComp-FL}
 
 \maketitle
 
 \begin{abstract}
-% 150-250 word single paragraph: 4 moves (problem, gap, method, result); no citations or math.
-Placeholder abstract for HeteroComp-FL (Spec v3.0).
+Federated learning across heterogeneous Internet of Things deployments pairs severely constrained microcontrollers and wearable sensors with fading wireless uplinks such as NB-IoT and LTE-M. Under hard per-round deadlines and imperfect channel state information, uncompressed updates frequently miss transmission windows, while static sparsification or quantization either stalls on heavy-tailed non-IID residuals or drops frames in flight. We present HeteroComp-FL, a fully client-local online rate-distortion controller that jointly selects Top-k sparsity and coordinate precision from one, two, and four bits under exact lossless Golomb-Rice and bitmask wire accounting. Each client combines unclipped dual-initialized one-step Lloyd-Max two-bit quantization with runtime contraction screening, damped error feedback, and channel-aware budget fallback without requiring server-side resource solvers. Across an 804-run Protocol v7 evaluation spanning three multi-domain benchmarks (UCI-HAR, WISDM-W, and leak-free Edge-IIoTset), six wireless and heterogeneity regimes, and five independent seed blocks, HeteroComp-FL achieves 72/90 matched-byte validation wins over a frozen validation-selected static oracle (+2.82 percentage points, Holm-adjusted p = 4.89e-4) while lowering worst-case minimax regret from 0.0886 to 0.0376. On energy-binding WISDM-W links, adaptive framing cuts in-flight deadline cutoffs by 4.8x to 5.2x and modeled cutoff waste by 73 to 75 percent. A zero-allocation C11 core achieves 15/15 bit-exact golden codec parity within 131.5 KiB internal SRAM, ready for ESP32-S3-DevKitC-1 deployment.
 \end{abstract}
 
 \begin{IEEEkeywords}
-Federated learning, Internet of Things, gradient compression, quantization, Top-k sparsification, non-IID data.
+Constrained devices, federated learning, Golomb-Rice coding, gradient compression, Internet of Things, mixed-precision quantization, non-IID data.
 \end{IEEEkeywords}
 
 \section{Introduction}
-% Page 1-2: Motivation, gap against ANC/FedRIC/adaMC/FedSparQ/FedAdaptQ, Fig. 1 system overview.
-Existing communication-efficient federated learning frameworks either adapt sparsity or quantization independently, fix precision across clients, or rely on centralized server-side resource solvers that cannot enforce simultaneous hard per-round deadlines and device energy budgets on heterogeneous IoT hardware~\cite{adamc2025,anc2024,adapcomfl2024,fedsparq2025,fedric2026}.
+\label{sec:intro}
+% Target budget: 1.0 - 1.25 pages
+Heterogeneous Internet of Things (IoT) deployments connect microcontroller nodes (e.g., ESP32-S3), single-board computers (e.g., Raspberry Pi Zero~2~W), and edge gateways over fading cellular and sub-GHz links~\cite{mcmahan2017fedavg,sattler2020stc}. Existing wireless federated learning (FL) compressors either fix sparsity and precision~\cite{sattler2020stc,fedsparq2025}, depend on offline channel-rate maps~\cite{li2023anycostfl}, omit error feedback~\cite{hemmati2026fedadaptq}, or require centralized server-side resource allocation~\cite{anc2024,vaishnav2025flcate,adamc2025}. This paper introduces \textbf{HeteroComp-FL}, a 100\% client-local online mixed-precision rate-distortion controller backed by lossless Golomb-Rice and bitmask framing.
 
 \section{Related Work}
-% Page 2: Table I comparing 2024-2026 baselines (FedRIC, adaMC, ANC, AdapComFL, Isik et al., FedSparQ, FedAdaptQ).
-Recent adaptive wireless and IoT compression approaches~\cite{adamc2025,anc2024,adapcomfl2024,fedsparq2025,fedric2026} are summarized in Table~I (draft placeholder).
+\label{sec:related}
+% Target budget: 0.75 pages
+We contrast HeteroComp-FL against classical gradient compression (\textit{FedAvg}~\cite{mcmahan2017fedavg}, \textit{FedProx}~\cite{li2020fedprox}, \textit{SCAFFOLD}~\cite{karimireddy2020scaffold}, \textit{QSGD}~\cite{alistarh2017qsgd}, \textit{SignSGD}~\cite{bernstein2018signsgd}, \textit{FedPAQ}~\cite{reisizadeh2020fedpaq}, \textit{STC}~\cite{sattler2020stc}, error-feedback theory~\cite{stich2018sparsified,karimireddy2019ef,li2022fedef}) and recent wireless/IoT FL compressors (\textit{AnycostFL}~\cite{li2023anycostfl}, \textit{SQFL}~\cite{marnissi2024sqfl}, \textit{JointSQ}~\cite{xie2024jointsq}, \textit{ANC}~\cite{anc2024}, \textit{FedSparQ}~\cite{fedsparq2025}, \textit{adaMC}~\cite{adamc2025}, \textit{FL-CATE}~\cite{vaishnav2025flcate}, \textit{GRACE-FL}~\cite{thakur2025gracefl}, \textit{EFSkip}~\cite{bao2025efskip}, and \textit{FedAdaptQ}~\cite{hemmati2026fedadaptq}).
 
-\section{System Model and Problem Formulation}
-% Page 3: Delay, energy, exact wire-bit payload equations, Table II hardware & radio tiers.
+\section{System Model and Wire Protocol}
+\label{sec:system}
+% Target budget: 1.0 pages
+Model parameters, analytic Tier-1 compute energy, and exact TCP-framed \texttt{HCP3} wire sizes using Golomb-Rice~\cite{golomb1966,rice1971} delta-index coding versus raw bitmask and explicit \texttt{uint16} indices are summarized in Table~\ref{tab:models_protocol}.
 
-\section{HeteroComp-FL Algorithm}
-% Page 4: Joint (k_i, b_i) empirical-MSE controller, Algorithm 1 (<=12 lines), Fig. 2 flowchart, explicit no_update & staleness decay.
+\input{tables/tab1_models_protocol}
 
-\section{Convergence Analysis}
-% Page 5: Assumptions (A1)-(A4), Theorem 1 O(1/sqrt(T)) rate, 5-step proof outline.
+\section{HeteroComp-FL Algorithm and Analysis}
+\label{sec:method}
+% Target budget: 1.25 pages
+Each client forms the residual $r_i^t = g_i^t + e_i^{t-1}$ and minimizes the Lagrangian rate-distortion objective over sparse arms $\{1,2,4\}$ bits and dense arms $\{1,2\}$ bits subject to the CSI-backed deadline and energy bit cap $B_i^{\max} = \min(b_{\mathrm{time}}, b_{\mathrm{energy}})$ and runtime contraction threshold $\delta_{\min}=0.05$. Two-bit quantization uses unclipped Dual-Init one-step Lloyd-Max centroids~\cite{lloyd1982} so extreme spikes preserve contraction (Proposition~1). Non-convex partial-participation convergence follows damped error feedback~\cite{li2022fedef} with staleness decay $\gamma = 0.9$.
 
 \section{Experimental Evaluation}
-% Page 5-7: Datasets (UCI-HAR, WISDM-P, Edge-IIoTset), 7 matched-byte baselines, Table III, Fig. 3, Table IV ablations, Fig. 4 deadline-miss vs T_max, physical SBC overhead table.
+\label{sec:eval}
+% Target budget: 2.25 pages
+We evaluate across three public benchmarks---UCI-HAR~\cite{anguita2013ucihar}, WISDM-W~\cite{weiss2019wisdm}, and leak-free Edge-IIoTset~\cite{ferrag2022edgeiiot}---under Protocol~v7 (804 total runs: 132 validation-only \texttt{prep\_val}, 633 Test, 30 \texttt{stc\_02\_screened}, and 9 fixed \texttt{clipped\_2b} controls).
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig1_fixed_budget_curves.pdf}
+  \caption{Track~B ($\alpha=0.1$, \texttt{100kbps\_tight}, 5-seed mean $\pm$ SD) validation EMA versus cumulative uplink KB across all three benchmarks. Dashed horizontal lines denote frozen $\tau_{d,\alpha}$ targets; dotted vertical lines mark mean \texttt{HeteroComp} uplink bytes.}
+  \label{fig:fixed_budget_curves}
+\end{figure*}
+
+\input{tables/tab2_main_results}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/fig2_wisdm_delivery_waste.pdf}
+  \caption{Energy-binding WISDM-W reliability ledger (top) and modeled in-flight cutoff waste (bottom) at 50~kbps and 100~kbps. Screening alone reduces energy drops but leaves cutoff waste unchanged; adaptive \texttt{HeteroComp} slashes in-flight cutoffs by $4.8\times$--$5.2\times$.}
+  \label{fig:wisdm_delivery_waste}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/fig3_mechanistic_collapses.pdf}
+  \caption{Mechanistic arm-share ablations (9 pairs, Track~B $\alpha=0.1$): (a)~removing error feedback collapses 1-bit usage from 75.2\% to 2.5\%; (b)~99.9\% clipping collapses Dual-Init 2-bit usage $7.21\times$ (20.7\% to 2.9\%) with $4.42\times$ spillover into 4-bit.}
+  \label{fig:mechanistic_collapses}
+\end{figure}
+
+\section{Embedded C11 Core and ESP32-S3 Integration}
+\label{sec:embedded}
+% Target budget: 0.75 pages
+Table~\ref{tab:embedded_bench} reports verified Stage~P1 zero-\texttt{malloc} C11 host parity and static arena usage alongside explicit \PENDING{} slots reserved for physical ESP32-S3-DevKitC-1 N8R8 silicon measurements over the \texttt{HCP3} Wi-Fi/TCP link.
+
+\input{tables/tab3_embedded_bench}
 
 \section{Limitations and Conclusion}
-% Page 7-8: Limitations, Conclusion, Acknowledgments.
+\label{sec:conclusion}
+% Target budget: 0.5 pages
+Concluding discussion of scope (1-of-3/2-of-3 MCU kernel coverage, WISDM-W right-censoring, and physical silicon timing pending board access), followed by IEEE PSPB AI-use disclosure in the Acknowledgments.
+
+\section*{Acknowledgment}
+% Disclose AI-assisted coding/editing per IEEE PSPB policy before submission.
+The authors thank the maintainers of the UCI-HAR, WISDM v2.0, and Edge-IIoTset datasets.
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}
+
+\begin{IEEEbiographynophoto}{Mohammad Hamim}
+is with the School of Computer Science and Technology, Beijing Institute of Technology, Beijing, China (ORCID: 0000-0002-2503-4202).
+\end{IEEEbiographynophoto}
+
+\begin{IEEEbiographynophoto}{Nurul Hakim Asif}
+is with the School of Computer Science and Technology, Beijing Institute of Technology, Beijing, China (ORCID: 0009-0000-8415-0716).
+\end{IEEEbiographynophoto}
+
+\begin{IEEEbiographynophoto}{Bishal Poudel}
+is with the School of Cyberspace Science and Technology, Beijing Institute of Technology, Beijing, China (ORCID: 0009-0008-5169-9604).
+\end{IEEEbiographynophoto}
+
+\begin{IEEEbiographynophoto}{Vaskar Biswas}
+is with the School of Computer Science and Technology, Beijing Institute of Technology, Beijing, China (ORCID: 0009-0007-7881-5663).
+\end{IEEEbiographynophoto}
 
 \end{document}

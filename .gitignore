@@ -32,9 +32,9 @@ checkpoints/*
 !checkpoints/.gitkeep
 
 # Paper Figures & LaTeX Build Artifacts
-paper/figures/*.pdf
 paper/figures/*.png
 paper/figures/*.eps
+!paper/figures/*.pdf
 !paper/figures/.gitkeep
 paper/*.aux
 paper/*.bbl

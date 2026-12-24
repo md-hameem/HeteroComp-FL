@@ -1,38 +1,243 @@
-% HeteroComp-FL Bibliography (Spec v3.0 Section 4.1)
-% Cap at <= 28-30 references for 8-page IEEE IoT-J budget.
+% HeteroComp-FL Bibliography (Stage 1: 26 core entries; <= 30 IEEE IoT-J budget)
+% Entries verified against docs/LITERATURE_EVIDENCE_REVIEW.md or standard proceedings.
+% Any DOI/page field not confirmed locally is marked "% TODO verify" instead of guessing.
 
+@inproceedings{mcmahan2017fedavg,
+  author    = {McMahan, Brendan and Moore, Eider and Ramage, Daniel and Hampson, Seth and y Arcas, Blaise Aguera},
+  title     = {Communication-Efficient Learning of Deep Networks from Decentralized Data},
+  booktitle = {Proc. 20th Int. Conf. Artif. Intell. Statist. (AISTATS)},
+  pages     = {1273--1282},
+  year      = {2017}
+}
+
+@article{sattler2020stc,
+  author  = {Sattler, Felix and Wiedemann, Simon and M{\"u}ller, Klaus-Robert and Samek, Wojciech},
+  title   = {Robust and Communication-Efficient Federated Learning From Non-i.i.d. Data},
+  journal = {IEEE Trans. Neural Netw. Learn. Syst.},
+  volume  = {31},
+  number  = {9},
+  pages   = {3400--3413},
+  year    = {2020},
+  doi     = {10.1109/TNNLS.2019.2944481}
+}
+
+@inproceedings{stich2018sparsified,
+  author    = {Stich, Sebastian U. and Cordonnier, Jean-Baptiste and Jaggi, Martin},
+  title     = {Sparsified {SGD} with Memory},
+  booktitle = {Proc. Adv. Neural Inf. Process. Syst. (NeurIPS)},
+  volume    = {31},
+  pages     = {4447--4458},
+  year      = {2018}
+}
+
+@inproceedings{karimireddy2019ef,
+  author    = {Karimireddy, Sai Praneeth and Rebjock, Quentin and Stich, Sebastian and Jaggi, Martin},
+  title     = {Error Feedback Fixes {SignSGD} and other Gradient Compression Schemes},
+  booktitle = {Proc. 36th Int. Conf. Mach. Learn. (ICML)},
+  pages     = {3252--3261},
+  year      = {2019}
+}
+
+@inproceedings{alistarh2017qsgd,
+  author    = {Alistarh, Dan and Grubic, Demjan and Li, Jerry and Tomioka, Ryota and Vojnovic, Milan},
+  title     = {{QSGD}: Communication-Efficient {SGD} via Gradient Quantization and Encoding},
+  booktitle = {Proc. Adv. Neural Inf. Process. Syst. (NeurIPS)},
+  volume    = {30},
+  pages     = {1709--1720},
+  year      = {2017}
+}
+
+@inproceedings{bernstein2018signsgd,
+  author    = {Bernstein, Jeremy and Wang, Yu-Xiang and Azizzadenesheli, Kamyar and Anandkumar, Animashree},
+  title     = {{signSGD}: Compressed Optimisation for Non-Convex Problems},
+  booktitle = {Proc. 35th Int. Conf. Mach. Learn. (ICML)},
+  pages     = {560--569},
+  year      = {2018}
+}
+
+@inproceedings{reisizadeh2020fedpaq,
+  author    = {Reisizadeh, Amirhossein and Mokhtari, Aryan and Hassani, Hamed and Jadbabaie, Ali and Pedarsani, Ramtin},
+  title     = {{FedPAQ}: A Communication-Efficient Federated Learning Method with Periodic Averaging and Quantization},
+  booktitle = {Proc. 23rd Int. Conf. Artif. Intell. Statist. (AISTATS)},
+  pages     = {2021--2031},
+  year      = {2020}
+}
+
+@inproceedings{karimireddy2020scaffold,
+  author    = {Karimireddy, Sai Praneeth and Kale, Satyen and Mohri, Mehryar and Reddi, Sashank and Stich, Sebastian and Suresh, Ananda Theertha},
+  title     = {{SCAFFOLD}: Stochastic Controlled Averaging for Federated Learning},
+  booktitle = {Proc. 37th Int. Conf. Mach. Learn. (ICML)},
+  pages     = {5132--5143},
+  year      = {2020}
+}
+
+@inproceedings{li2020fedprox,
+  author    = {Li, Tian and Sahu, Anit Kumar and Zaheer, Manzil and Sanjabi, Maziar and Talwalkar, Ameet and Smith, Virginia},
+  title     = {Federated Optimization in Heterogeneous Networks},
+  booktitle = {Proc. Mach. Learn. Syst. (MLSys)},
+  volume    = {2},
+  pages     = {429--450},
+  year      = {2020}
+}
+
+% TODO verify peer-reviewed venue/pages for li2022fedef
+@article{li2022fedef,
+  author  = {Li, Xiaoyun and Li, Ping},
+  title   = {Analysis of Error Feedback in Federated Non-Convex Optimization with Biased Compression: Fast Convergence and Partial Participation},
+  journal = {arXiv preprint arXiv:2211.14292},
+  year    = {2022}
+}
+
+@article{golomb1966,
+  author  = {Golomb, Solomon W.},
+  title   = {Run-Length Encodings},
+  journal = {IEEE Trans. Inf. Theory},
+  volume  = {12},
+  number  = {3},
+  pages   = {399--401},
+  year    = {1966},
+  doi     = {10.1109/TIT.1966.1053907}
+}
+
+@article{rice1971,
+  author  = {Rice, Robert F. and Plaunt, James R.},
+  title   = {Adaptive Variable-Length Coding for Efficient Compression of Spacecraft Television Data},
+  journal = {IEEE Trans. Commun. Technol.},
+  volume  = {19},
+  number  = {6},
+  pages   = {889--897},
+  year    = {1971},
+  doi     = {10.1109/TCOM.1971.1090789}
+}
+
+@inproceedings{anguita2013ucihar,
+  author    = {Anguita, Davide and Ghio, Alessandro and Oneto, Luca and Parra, Xavier and Reyes-Ortiz, Jorge L.},
+  title     = {A Public Domain Dataset for Human Activity Recognition Using Smartphones},
+  booktitle = {Proc. 21st Eur. Symp. Artif. Neural Netw. (ESANN)},
+  pages     = {437--442},
+  year      = {2013}
+}
+
+@inproceedings{weiss2019wisdm,
+  author    = {Weiss, Gary M. and Yoneda, Kenichi and Hayajneh, Thaier},
+  title     = {Smartphone and Smartwatch-Based Biometrics Using Activities of Daily Living},
+  booktitle = {IEEE Access},
+  volume    = {7},
+  pages     = {133190--133202},
+  year      = {2019},
+  doi       = {10.1109/ACCESS.2019.2940729}
+}
+
+@article{ferrag2022edgeiiot,
+  author  = {Ferrag, Mohamed Amine and Friha, Othmane and Hamouda, Djallel and Maglaras, Leandros and Janicke, Helge},
+  title   = {{Edge-IIoTset}: A New Comprehensive Realistic Cyber Security Dataset of {IoT} and {IIoT} Applications for Centralized and Federated Learning},
+  journal = {IEEE Access},
+  volume  = {10},
+  pages   = {40281--40306},
+  year    = {2022},
+  doi     = {10.1109/ACCESS.2022.3165809}
+}
+
+% TODO verify exact pages for li2023anycostfl
+@inproceedings{li2023anycostfl,
+  author    = {Li, Ang and Sun, Jingwei and Zeng, Xiao and Zhang, Mi and Li, Hai and Chen, Yiran},
+  title     = {{AnycostFL}: Efficient On-Demand Federated Learning over Heterogeneous Edge Devices},
+  booktitle = {Proc. IEEE Conf. Comput. Commun. (INFOCOM)},
+  year      = {2023},
+  doi       = {10.1109/INFOCOM53939.2023.10229017}
+}
+
+% TODO verify full author list and DOI for marnissi2024sqfl
+@article{marnissi2024sqfl,
+  author  = {Marnissi, M. and others},
+  title   = {{SQFL}: Sparsified and Quantized Federated Learning over Wireless Networks},
+  journal = {IEEE Open J. Commun. Soc.},
+  volume  = {5},
+  pages   = {4307--4321},
+  year    = {2024}
+}
+
+% TODO verify full author list and pages for xie2024jointsq
+@inproceedings{xie2024jointsq,
+  author    = {Xie, X. and others},
+  title     = {{JointSQ}: Joint Sparsification and Quantization for Communication-Efficient Federated Learning},
+  booktitle = {Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR)},
+  year      = {2024},
+  doi       = {10.1109/CVPR52733.2024.00552}
+}
+
+% TODO verify full author list, volume, issue, pages for anc2024
+@article{anc2024,
+  author  = {Wang, Y. and others},
+  title   = {Adaptive {N}-ary Compression and Resource Allocation for Wireless Federated Learning},
+  journal = {IEEE Trans. Mobile Comput.},
+  year    = {2024},
+  doi     = {10.1109/TMC.2024.3382776}
+}
+
+% TODO verify full author list for fedsparq2025
+@inproceedings{fedsparq2025,
+  author    = {{FedSparQ Authors}},
+  title     = {{FedSparQ}: {EMA} Threshold Sparsification and {FP16} Quantization for Federated Learning},
+  booktitle = {Proc. 3rd IEEE Int. Conf. Federated Learn. Technol. Appl. (FLTA)},
+  pages     = {364--372},
+  year      = {2025},
+  doi       = {10.1109/FLTA67013.2025.11336403}
+}
+
+% TODO verify full author list, pages, and DOI for adamc2025
 @article{adamc2025,
-  title   = {adaMC: Adaptive Model Compression for Federated Learning in IoT},
-  journal = {IEEE Internet of Things Journal},
+  author  = {{adaMC Authors}},
+  title   = {{adaMC}: Adaptive Model Compression for Federated Learning in {IoT}},
+  journal = {IEEE Internet Things J.},
   volume  = {12},
   number  = {14},
   year    = {2025}
 }
 
-@article{anc2024,
-  title   = {Adaptive N-ary Compression and Resource Allocation for Wireless Federated Learning},
-  journal = {IEEE Transactions on Mobile Computing},
-  doi     = {10.1109/TMC.2024.3382776},
-  year    = {2024}
+% TODO verify full author list, volume, issue, pages, and DOI for vaishnav2025flcate
+@article{vaishnav2025flcate,
+  author  = {Vaishnav, A. and others},
+  title   = {{FL-CATE}: Cost-Aware Top-{B} Gradient Compression for {IoT} Federated Learning},
+  journal = {IEEE Internet Things J.},
+  year    = {2025}
 }
 
-@misc{fedsparq2025,
-  title  = {FedSparQ: EMA Threshold Sparsification and FP16 Quantization for Federated Learning},
-  eprint = {2511.05591},
-  archivePrefix = {arXiv},
-  year   = {2025}
+% TODO verify full author list, volume, issue, pages for thakur2025gracefl
+@article{thakur2025gracefl,
+  author  = {Thakur, S. and others},
+  title   = {{GRACE-FL}: Gradient-Aware Adaptive Compression for Edge Federated Learning},
+  journal = {IEEE Trans. Artif. Intell.},
+  year    = {2025},
+  doi     = {10.1109/TAI.2025.3636489}
 }
 
-@misc{adapcomfl2024,
-  title  = {AdapComFL: Bandwidth-Aware Adaptive Compression for Federated Learning},
-  eprint = {2405.03248},
-  archivePrefix = {arXiv},
-  year   = {2024}
+% TODO verify full author list and pages for bao2025efskip
+@inproceedings{bao2025efskip,
+  author    = {Bao, W. and others},
+  title     = {{EFSkip}: Error-Feedback Skip Compression for Federated Learning},
+  booktitle = {Proc. AAAI Conf. Artif. Intell.},
+  volume    = {39},
+  number    = {15},
+  year      = {2025},
+  doi       = {10.1609/aaai.v39i15.33700}
 }
 
-@misc{fedric2026,
-  title  = {FedRIC: Compressed Gradient Descent with O-RAN Slice-Aware Resource Allocation},
-  eprint = {2610.20530},
-  archivePrefix = {arXiv},
-  year   = {2026}
+% TODO verify exact DCHPC 2026 citation, authors, pages, and DOI for hemmati2026fedadaptq
+@article{hemmati2026fedadaptq,
+  author  = {Hemmati, A. and others},
+  title   = {{FedAdaptQ}: Variance- and Loss-Adaptive Quantization for Federated Learning},
+  journal = {arXiv preprint},
+  year    = {2026}
+}
+
+@article{lloyd1982,
+  author  = {Lloyd, Stuart P.},
+  title   = {Least Squares Quantization in {PCM}},
+  journal = {IEEE Trans. Inf. Theory},
+  volume  = {28},
+  number  = {2},
+  pages   = {129--137},
+  year    = {1982},
+  doi     = {10.1109/TIT.1982.1056489}
 }

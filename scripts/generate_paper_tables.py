@@ -1,0 +1,209 @@
+"""Generate compact IEEEtran booktabs LaTeX tables directly from experiments/*.json."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+ROOT_DIR = Path(__file__).resolve().parents[1]
+SRC_DIR = ROOT_DIR / "src"
+if str(SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(SRC_DIR))
+
+from heterocomp.config import load_config  # noqa: E402
+
+TAB_DIR = ROOT_DIR / "paper" / "tables"
+
+
+def _fmt_p(p: float) -> str:
+    if p < 1e-3:
+        mant, exp = f"{p:.2e}".split("e")
+        return f"${mant}\\times10^{{{int(exp)}}}$"
+    return f"{p:.3f}"
+
+
+def generate_tab1_models_protocol() -> None:
+    """Compact model, analytic Tier-1 energy, and exact wire/GR overhead table."""
+    cfg = load_config(ROOT_DIR / "configs" / "base.yaml")
+    wire = json.loads((ROOT_DIR / "experiments" / "WIRE_OVERHEAD_REPORT.json").read_text(encoding="utf-8"))
+    # Index representative random_uniform k/d=0.02 rows from WIRE_OVERHEAD_REPORT.json
+    grid = wire.get("representative_support_framing_grid", [])
+    supp = wire.get("representative_supports", [])
+
+    def _find_tcp(d: int, b: int) -> int:
+        for r in grid:
+            if (
+                int(r["d"]) == d
+                and abs(float(r["k_ratio_requested"]) - 0.02) < 1e-6
+                and r.get("support_pattern") == "random_uniform"
+                and int(r["bit_width"]) == b
+            ):
+                return int(r["framing"]["total_tcp_frame_bytes"])
+        return 0
+
+    def _find_gr(d: int) -> tuple[float, float]:
+        for r in supp:
+            if (
+                int(r["d"]) == d
+                and abs(float(r["k_ratio_requested"]) - 0.02) < 1e-6
+                and r.get("support_pattern") == "random_uniform"
+            ):
+                return (
+                    float(r["gr_savings_vs_bitmask_pct"]),
+                    float(r["gr_savings_vs_explicit_uint16_pct"]),
+                )
+        return 0.0, 0.0
+
+    specs = [
+        ("uci_har", "UCI-HAR", "UCIHarMLP", 19238, "C11 + ESP32-S3"),
+        ("wisdm", "WISDM-W", "DSCNN1D+GN", 11218, "C11 codec + Sim"),
+        ("edge_iiot", "Edge-IIoTset", "EdgeIIoTMLP", 15247, "C11 + ESP32-S3"),
+    ]
+    lines = [
+        r"\begin{table}[t]",
+        r"\centering",
+        r"\caption{Compact Models, Analytic Tier-1 Round Compute, and Exact 2\% Sparse Wire Profile (TCP-Framed \texttt{HCP3})}",
+        r"\label{tab:models_protocol}",
+        r"\setlength{\tabcolsep}{3.0pt}",
+        r"\renewcommand{\arraystretch}{1.12}",
+        r"\resizebox{\columnwidth}{!}{%",
+        r"\begin{tabular}{@{}l r r r r r l@{}}",
+        r"\toprule",
+        r"Dataset / Model & $d$ & $E_{\mathrm{cmp}}$ (J) & 2\%-1b (B) & 2\%-2b (B) & GR vs.\ Mask/u16 & Scope \\",
+        r"\midrule",
+    ]
+    for ds_key, ds_lbl, m_lbl, d, scope in specs:
+        mflops = float(cfg["models"][ds_key]["flops_per_sample_mflops"])
+        e_cmp = 0.5 * (480.0 * mflops / 50.0)
+        b1_tcp = _find_tcp(d, 1)
+        b2_tcp = _find_tcp(d, 2)
+        gm, gu = _find_gr(d)
+        fp32_b = d * 4 + 28
+        ratio_1b = fp32_b / b1_tcp if b1_tcp else 0.0
+        lines.append(
+            f"{ds_lbl} ({m_lbl}) & {d:,} & {e_cmp:.2f} & "
+            f"{b1_tcp} ({ratio_1b:.0f}$\\times$) & {b2_tcp} & "
+            f"{gm:.1f}\\% / {gu:.1f}\\% & {scope} \\\\"
+        )
+    lines.extend(
+        [
+            r"\bottomrule",
+            r"\end{tabular}%",
+            r"}",
+            r"\end{table}",
+            "",
+        ]
+    )
+    (TAB_DIR / "tab1_models_protocol.tex").write_text("\n".join(lines), encoding="utf-8")
+
+
+def generate_tab2_main_results() -> None:
+    """Main 90-cell cross-regime + n=5 seed-block clustered Holm-Bonferroni results table."""
+    ms = json.loads((ROOT_DIR / "experiments" / "p2_master_summary.json").read_text(encoding="utf-8"))
+    scr = json.loads((ROOT_DIR / "experiments" / "p2_stc02_screened_report.json").read_text(encoding="utf-8"))
+    pw_map = {r["baseline"]: r for r in ms["grand_90_cell_pairwise"]}
+    sb_map = {r["baseline"]: r for r in ms.get("grand_90_cell_pairwise_clustered", [])}
+    reg_map = ms["grand_90_cell_minimax_regret"]
+
+    order = [
+        ("stc_best_val", r"\texttt{stc\_best\_val}"),
+        ("topk2_capped_gr_05", r"\texttt{topk2\_05} (2b)"),
+        ("stc_capped_gr_02", r"\texttt{stc\_02} (1b)"),
+        ("dense_sign_ef", r"\texttt{dense\_sign\_ef}"),
+        ("fedsparq", r"\texttt{fedsparq}"),
+    ]
+    lines = [
+        r"\begin{table*}[t]",
+        r"\centering",
+        r"\caption{Cross-Regime Comparison (\texttt{HeteroComp} $-$ Baseline): 90-Cell Wins and Primary $n=5$ Seed-Block Clustered Inference (Holm-Bonferroni Adjusted)}",
+        r"\label{tab:main_results}",
+        r"\setlength{\tabcolsep}{4.2pt}",
+        r"\renewcommand{\arraystretch}{1.12}",
+        r"\begin{tabular}{@{}l c c c c c c c@{}}",
+        r"\toprule",
+        r"Comparator & Cells & MB Val Wins & MB $\Delta$Val (pp, Mean$\pm$SD) & $n=5$ $t$ / Holm $p$ & Max Regret & Test $\Delta$ (pp) & Test Holm $p$ \\",
+        r"\midrule",
+    ]
+    for key, label in order:
+        pw = pw_map[key]
+        sb = sb_map.get(key)
+        max_reg = f"{reg_map[key]['max_regret']:+.4f}" if key in reg_map else "--"
+        if sb is not None:
+            mv = sb["matched_val"]
+            ft = sb["final_test"]
+            v_str = f"{mv['mean_diff'] * 100:+.2f}$\\pm${mv['sd'] * 100:.2f}"
+            t_p = f"{mv['t_stat']:+.1f} / {_fmt_p(float(mv['holm_p_value']))}"
+            te_d = f"{ft['mean_diff'] * 100:+.2f}"
+            te_p = _fmt_p(float(ft["holm_p_value"]))
+        else:
+            v_str = f"{pw['matched_val_mean_diff'] * 100:+.2f}"
+            t_p = _fmt_p(float(pw["matched_val_p_value"]))
+            te_d = f"{pw['final_test_mean_diff'] * 100:+.2f}"
+            te_p = _fmt_p(float(pw["final_test_p_value"]))
+        lines.append(
+            f"{label} & {pw['n_cells']} & {pw['matched_val_wins']}/{pw['n_cells']} & "
+            f"{v_str} & {t_p} & {max_reg} & {te_d} & {te_p} \\\\"
+        )
+    # Append 30-cell stc_capped_gr_02_screened control row
+    hv = scr["hc_vs_screened_val"]
+    ht = scr["hc_vs_screened_test"]
+    lines.append(r"\midrule")
+    lines.append(
+        f"\\texttt{{stc\\_02\\_screened}} (ctrl) & 30 & {hv['wins']}/30 & "
+        f"{hv['mean'] * 100:+.2f} & {_fmt_p(float(hv['p_value']))} (unadj.) & -- & "
+        f"{ht['mean'] * 100:+.2f} & {_fmt_p(float(ht['p_value']))} (unadj.) \\\\"
+    )
+    lines.append(
+        f"\\emph{{HeteroComp (ours) regret}} & 90 & -- & -- & -- & "
+        f"{reg_map['heterocomp']['max_regret']:+.4f} & -- & -- \\\\"
+    )
+    lines.extend([r"\bottomrule", r"\end{tabular}", r"\end{table*}", ""])
+    (TAB_DIR / "tab2_main_results.tex").write_text("\n".join(lines), encoding="utf-8")
+
+
+def generate_tab3_embedded_bench() -> None:
+    """Embedded C11 host parity/arena table + explicit PENDING cells for physical ESP32-S3."""
+    lines = [
+        r"\begin{table}[t]",
+        r"\centering",
+        r"\caption{Stage P1 Portable C11 Host Core Verification and Stage P3 Physical ESP32-S3-DevKitC-1 N8R8 Benchmark Slots (15 Local SGD Steps, Batch 32)}",
+        r"\label{tab:embedded_bench}",
+        r"\setlength{\tabcolsep}{3.5pt}",
+        r"\renewcommand{\arraystretch}{1.12}",
+        r"\resizebox{\columnwidth}{!}{%",
+        r"\begin{tabular}{@{}l r l@{}}",
+        r"\toprule",
+        r"Metric / Measurement & Value & Verification Scope \\",
+        r"\midrule",
+        r"Golden codec/wire vectors & 15/15 bit-exact & Host GCC 13.2.0 (C11) \\",
+        r"Malformed frame rejection & 4/4 rejected & Host GCC 13.2.0 (C11) \\",
+        r"MLP single-step max $|{\Delta w}|$ & $7.45\times10^{-9}$ & \texttt{UCIHarMLP}/\texttt{EdgeIIoTMLP} \\",
+        r"Peak Internal SRAM arena & 131.5\,KiB / 180\,KiB & Zero-\texttt{malloc} (\texttt{csrc/}) \\",
+        r"Peak PSRAM arena & 3.66\,MiB & Zero-\texttt{malloc} (\texttt{csrc/}) \\",
+        r"\midrule",
+        r"Xtensa firmware binary size & \PENDING & ESP32-S3 (ESP-IDF v5.x) \\",
+        r"Static DRAM / IRAM usage & \PENDING & ESP32-S3 (ESP-IDF v5.x) \\",
+        r"Wi-Fi-active heap low-water & \PENDING & ESP32-S3 N8R8 board \\",
+        r"\texttt{train} med / p95 (ms) & \PENDING & 15 steps, \texttt{esp\_timer} \\",
+        r"\texttt{ctrl} + \texttt{encode} med / p95 (ms) & \PENDING & Core 1, \texttt{esp\_timer} \\",
+        r"TCP \texttt{ACK RTT} med / p95 (ms) & \PENDING & \texttt{HCP3} over Wi-Fi STA \\",
+        r"\bottomrule",
+        r"\end{tabular}%",
+        r"}",
+        r"\end{table}",
+        "",
+    ]
+    (TAB_DIR / "tab3_embedded_bench.tex").write_text("\n".join(lines), encoding="utf-8")
+
+
+def main() -> None:
+    TAB_DIR.mkdir(parents=True, exist_ok=True)
+    generate_tab1_models_protocol()
+    generate_tab2_main_results()
+    generate_tab3_embedded_bench()
+    print("Generated tab1, tab2, tab3 under", TAB_DIR)
+
+
+if __name__ == "__main__":
+    main()

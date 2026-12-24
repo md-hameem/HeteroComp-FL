@@ -1,0 +1,27 @@
+\begin{table}[t]
+\centering
+\caption{Stage P1 Portable C11 Host Core Verification and Stage P3 Physical ESP32-S3-DevKitC-1 N8R8 Benchmark Slots (15 Local SGD Steps, Batch 32)}
+\label{tab:embedded_bench}
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{1.12}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}l r l@{}}
+\toprule
+Metric / Measurement & Value & Verification Scope \\
+\midrule
+Golden codec/wire vectors & 15/15 bit-exact & Host GCC 13.2.0 (C11) \\
+Malformed frame rejection & 4/4 rejected & Host GCC 13.2.0 (C11) \\
+MLP single-step max $|{\Delta w}|$ & $7.45\times10^{-9}$ & \texttt{UCIHarMLP}/\texttt{EdgeIIoTMLP} \\
+Peak Internal SRAM arena & 131.5\,KiB / 180\,KiB & Zero-\texttt{malloc} (\texttt{csrc/}) \\
+Peak PSRAM arena & 3.66\,MiB & Zero-\texttt{malloc} (\texttt{csrc/}) \\
+\midrule
+Xtensa firmware binary size & \PENDING & ESP32-S3 (ESP-IDF v5.x) \\
+Static DRAM / IRAM usage & \PENDING & ESP32-S3 (ESP-IDF v5.x) \\
+Wi-Fi-active heap low-water & \PENDING & ESP32-S3 N8R8 board \\
+\texttt{train} med / p95 (ms) & \PENDING & 15 steps, \texttt{esp\_timer} \\
+\texttt{ctrl} + \texttt{encode} med / p95 (ms) & \PENDING & Core 1, \texttt{esp\_timer} \\
+TCP \texttt{ACK RTT} med / p95 (ms) & \PENDING & \texttt{HCP3} over Wi-Fi STA \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
