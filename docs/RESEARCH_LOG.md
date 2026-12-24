@@ -333,3 +333,23 @@ Executed via [`notebooks/archive/bakeoff_v2_executed.ipynb`](../notebooks/archiv
   - Verified host-side (`tests/test_esp32_tcp_protocol.py`; suite **`93/93` passed**, `3` pre-existing warnings): ACK/NACK, EF residual commit/decay (`gamma = 0.9`), identical `(round_id, client_id)` replay idempotency with no duplicate commit, bad-CRC rejection, FP32/INT8 downlinks.
   - 20-round host-loopback HIL log (`experiments/esp32s3_hil_log.json`, `schema: esp32s3_hil_log_v1`): `dataset: uci_har`, `UCIHarMLP` (`d = 19,238`), `99` simulator clients (`physical_wire_bytes = 16,833`, `simulated_wire_bytes = 170,392`, `total_uplink_wire_bytes = 187,225`); physical client rounds: `17` ACK commits (`1,2,4,6,7,8,9,10,11,13..20`), `3` decay rounds (`3` bad CRC reject, `5` and `12` injected NACK `INVALID_FIELD`), replay round `9` returned the stored response without a duplicate commit, simulated max decay ratio error `6.215501539008628e-07`.
   - **Honest hardware gate:** log records `client_kind: "host_loopback_c11_core"` and `physical_hardware_verified: false`; it is **not** physical silicon evidence. ESP-IDF v5.x / Xtensa `idf.py set-target esp32s3 && idf.py build`, flash, binary size, static RAM, and on-device Wi-Fi/TCP timing remain **pending** local ESP-IDF v5.x and `ESP32-S3-DevKitC-1 N8R8` board access; local raw UCI-HAR dataset is also absent.
+
+
+---
+
+## Phase 20–21: Audit Remediation & Completed `804/804` Protocol v7 Evidence
+
+- **PR #13 (`fa4c72e` / `ad9f810`) — Statistical & Wire-Accounting Remediation:**
+  - Added primary **`n=5` seed-block clustered inference** (Holm-Bonferroni adjusted across `7` baselines + leave-one-seed / leave-one-dataset sensitivity) in [`experiments/P2_MASTER_SUMMARY.md`](../experiments/P2_MASTER_SUMMARY.md), flagging 90-cell CIs as nominal.
+  - Added zero-training Golomb-Rice & `HCP3` framing audit ([`experiments/WIRE_OVERHEAD_REPORT.md`](../experiments/WIRE_OVERHEAD_REPORT.md), `15/15` vectors, `107/107` assertions, `81` framing rows).
+  - Added explicit pre-TX / in-flight byte ledger (`transmitted_total_bytes`, `delivered_payload_bytes`, `control_overhead_bytes`) in `src/heterocomp/fl/runner.py`.
+  - Updated Stage P3 ESP32-S3 firmware/host HIL benchmark workload to `local_steps_S = 15`.
+- **Branch `ha-audit-controls-verify` (`9219f32`+) — `39` Audit Control Runs Complete (`804` Total Protocol v7 Runs):**
+  - **Run total:** **`804 / 804`** (`132` `prep_val` + `633` Test + `30` `stc_capped_gr_02_screened` + `9` fixed `heterocomp_clipped_2b`).
+  - **`stc_capped_gr_02_screened` (`30` runs, [`experiments/P2_STC02_SCREENED_REPORT.md`](../experiments/P2_STC02_SCREENED_REPORT.md)):**
+    - On `wisdm`, screening alone cuts `E_drop` (`2.33% -> 1.89%` at `50kbps`, `1.26% -> 1.01%` at `100kbps`) with `Abst = 1.25% / 0.65%`, while leaving `Lost %` (`1.88% / 0.88%`) and `Wasted KB` (`14.6 / 6.8 KB`) **identical** to unscreened `stc_capped_gr_02` because it never shrinks its `2%` target frame.
+    - Pooled `30` cells: `heterocomp` vs. `stc_capped_gr_02_screened` wins **`21/30`** Final Test (`+0.38 pp`, `p = 0.179`), `12/30` matched-byte Val (`-0.37 pp`, `p = 0.209`).
+  - **Fixed `heterocomp_clipped_2b` (`9` runs, [`experiments/P2_CLIPPED_2B_REPORT.md`](../experiments/P2_CLIPPED_2B_REPORT.md) & [`experiments/CLIPPED_2B_SNAPSHOT.md`](../experiments/CLIPPED_2B_SNAPSHOT.md)):**
+    - Fixed the `ceil(0.999 * k) == k` silent no-op bug for `k <= 1000` in `clipped_symmetric_2bit_quantize_np` using linear `np.quantile` + full-vector `np.quantile(|r_np|, 0.999)` inside `UnifiedRDController`.
+    - **Snapshot replay:** On `edge_single_spike_100` (`k=305`), full-vector `99.9%` clipping collapses `delta` from `1.00000` -> `0.00020` (`-0.99980`); on smooth Gaussian (`edge_gaussian_smooth`), `Δdelta = -0.00002`.
+    - **9-pair FL rerun (`unclipped - clipped_2b`):** **`7.21x` `sp_2b` collapse (`20.66% -> 2.87%`)**, **`4.42x` `sp_4b` spillover (`2.50% -> 11.04%`)**, **`+0.53 pp`** Final Val EMA (`p = 0.0432`, boot 95% CI `[+0.16, +0.97]` pp), **`7/9` wins (`+1.06 pp`)** Matched-Byte Val EMA (`p = 0.0872`), **`+0.08 pp`** Final Test (`p = 0.8233`), and **`+2.14 pp` MB / `+1.23 pp` Val / `+0.89 pp` Test** on `edge_iiot`.
