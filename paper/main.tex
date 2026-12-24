@@ -1,6 +1,7 @@
 \documentclass[lettersize,journal]{IEEEtran}
 
 \usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithm}
 \usepackage{algorithmic}
 \usepackage{graphicx}
 \usepackage{textcomp}
@@ -23,7 +24,7 @@
   and~Vaskar~Biswas\,\orcidlink{0009-0007-7881-5663}%
   \thanks{M.~Hamim (ORCID: 0009-0000-9034-9027, e-mail: 3820261041@bit.edu.cn), N.~H.~Asif (ORCID: 0009-0000-8415-0716, e-mail: 3820261038@bit.edu.cn), and V.~Biswas (ORCID: 0009-0007-7881-5663, e-mail: vaskarstudy@gmail.com) are with the School of Computer Science and Technology, Beijing Institute of Technology, Beijing, China.}%
   \thanks{B.~Poudel (ORCID: 0009-0008-5169-9604, e-mail: bishalpoudel607@gmail.com) is with the School of Cyberspace Science and Technology, Beijing Institute of Technology, Beijing, China.}%
-  \thanks{Manuscript prepared for \textit{IEEE Internet of Things Journal} (Traditional \$0 APC route, 8-page limit). Source code and artifacts: \url{https://github.com/md-hameem/HeteroComp-FL}.}%
+  \thanks{Manuscript prepared for \textit{IEEE Internet of Things Journal} (Traditional \$0 APC route, 8-page limit). Source code, frozen validation artifacts, and golden vectors: \url{https://github.com/md-hameem/HeteroComp-FL}.}%
 }
 
 \markboth{IEEE Internet of Things Journal,~Vol.~XX, No.~X, Month~2026}%
@@ -32,7 +33,7 @@
 \maketitle
 
 \begin{abstract}
-Federated learning across heterogeneous Internet of Things deployments pairs severely constrained microcontrollers and wearable sensors with fading wireless uplinks such as NB-IoT and LTE-M. Under hard per-round deadlines and imperfect channel state information, uncompressed updates frequently miss transmission windows, while static sparsification or quantization either stalls on heavy-tailed non-IID residuals or drops frames in flight. We present HeteroComp-FL, a fully client-local online rate-distortion controller that jointly selects Top-k sparsity and coordinate precision from one, two, and four bits under exact lossless Golomb-Rice and bitmask wire accounting. Each client combines unclipped dual-initialized one-step Lloyd-Max two-bit quantization with runtime contraction screening, damped error feedback, and channel-aware budget fallback without requiring server-side resource solvers. Across an 804-run Protocol v7 evaluation spanning three multi-domain benchmarks (UCI-HAR, WISDM-W, and leak-free Edge-IIoTset), six wireless and heterogeneity regimes, and five independent seed blocks, HeteroComp-FL achieves 72/90 matched-byte validation wins over a frozen validation-selected static oracle (+2.82 percentage points, Holm-adjusted p = 4.89e-4) while lowering worst-case minimax regret from 0.0886 to 0.0376. On energy-binding WISDM-W links, adaptive framing cuts in-flight deadline cutoffs by 4.8x to 5.2x and modeled cutoff waste by 73 to 75 percent. A zero-allocation C11 core achieves 15/15 bit-exact golden codec parity within 131.5 KiB internal SRAM, ready for ESP32-S3-DevKitC-1 deployment.
+Federated learning over heterogeneous Internet of Things links pairs constrained edge nodes with fading narrowband uplinks and imperfect channel state information. Under hard per-round deadlines and energy caps, static compression forces a brittle trade-off: validation-selected static baselines pick different configurations across workloads, while oversized sparse frames drop in flight and waste airtime. We present HeteroComp-FL, a client-local online rate-distortion controller that jointly selects Top-k sparsity and coordinate precision from one, two, and four bits with lossless Golomb-Rice entropy coding of sparse supports, unclipped dual-initialized one-step Lloyd-Max two-bit quantization, runtime contraction screening, and damped error feedback. Across 804 Protocol v7 runs spanning UCI-HAR, WISDM-W, and leak-free Edge-IIoTset over six wireless and heterogeneity regimes with five independent seed blocks, HeteroComp-FL reaches parity with a hindsight two-percent one-bit static baseline at matched bytes (-0.55 percentage points validation, Holm-adjusted p = 0.0094; +0.17 percentage points final test, p = 0.988), beats a validation-selected static comparator by +2.82 percentage points (p = 0.00012) with 2.4x lower worst-case regret (0.0376 versus 0.0886), and cuts energy-binding WISDM-W in-flight deadline cutoffs by 4.8x to 5.2x and modeled cutoff waste by 73 to 75 percent versus screened two-percent static compression. A zero-allocation C11 core achieves 15/15 bit-exact golden codec parity within 131.5 KiB internal SRAM for two MLP models (DSCNN1D training remains simulation-only), with physical ESP32-S3 board timing pending.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -41,87 +42,225 @@ Constrained devices, federated learning, Golomb-Rice coding, gradient compressio
 
 \section{Introduction}
 \label{sec:intro}
-% Target budget: 1.0 - 1.25 pages
-Heterogeneous Internet of Things (IoT) deployments connect microcontroller nodes (e.g., ESP32-S3), single-board computers (e.g., Raspberry Pi Zero~2~W), and edge gateways over fading cellular and sub-GHz links~\cite{mcmahan2017fedavg,sattler2020stc}. Existing wireless federated learning (FL) compressors either fix sparsity and precision~\cite{sattler2020stc,fedsparq2025}, depend on offline channel-rate maps~\cite{li2023anycostfl}, omit error feedback~\cite{hemmati2026fedadaptq}, or require centralized server-side resource allocation~\cite{anc2024,vaishnav2025flcate,adamc2025}. This paper introduces \textbf{HeteroComp-FL}, a 100\% client-local online mixed-precision rate-distortion controller backed by lossless Golomb-Rice and bitmask framing.
+
+\IEEEPARstart{F}{ederated} learning (FL) enables distributed Internet of Things (IoT) nodes to train shared models without centralizing raw sensor streams~\cite{mcmahan2017fedavg}. Real deployments, however, span microcontrollers with a few hundred kilobytes of internal SRAM, single-board computers, and gateway nodes connected over fading NB-IoT, LTE-M, and sub-GHz uplinks. When local updates are transmitted in 32-bit floating point (FP32) under tight per-round transmission deadlines ($T_{\max}$) and energy caps ($E_{\max}$), most client rounds miss their deadline.
+
+Gradient compression reduces uplink payloads through sparsification~\cite{stich2018sparsified}, quantization~\cite{alistarh2017qsgd,bernstein2018signsgd,reisizadeh2020fedpaq}, or combined schemes such as Sparse Ternary Compression (STC)~\cite{sattler2020stc}. Yet static compression introduces a practical deployment failure mode when channel state information (CSI) is noisy and data distributions vary across clients. Specifically, a validation-selected static comparator (\texttt{stc\_best\_val}) chooses five distinct $(\text{sparsity}, \text{bit-width})$ configurations across six $(\text{dataset}, \text{track})$ strata, showing that no single static tuple dominates across workloads. Worse, under energy-binding links with imperfect CSI, fixed-size frames that slightly overshoot true channel capacity are transmitted and truncated in flight, wasting scarce airtime and battery energy.
+
+This paper investigates an honest systems question: \textit{when do online client-local rate-distortion (RD) arm selection and pre-transmission feasibility screening eliminate wasted uplink traffic and brittle validation-tuned static failures—and what exact trade-offs do they impose in delivered updates and terminal accuracy?}
+
+We propose \textbf{HeteroComp-FL}, a 100\% client-local controller that operates without server-side radio resource solvers. Every client computes a CSI-backed deadline and energy bit budget, searches a compact menu of sparse arms using lossless Golomb-Rice entropy coding of sparse supports, evaluates unclipped Dual-Init one-step Lloyd-Max two-bit centroids alongside one-bit and four-bit candidates, screens candidates against a runtime contraction floor ($\delta_{\min}=0.05$), and maintains ACK-gated damped error feedback ($\gamma=0.9$).
+
+Our contributions are three-fold:
+\begin{enumerate}
+  \item \textbf{Client-local online mixed-precision RD protocol:} We couple exact lossless Golomb-Rice/bitmask wire-bit accounting with an unclipped Dual-Init two-bit quantizer, a runtime contraction admission gate separating pre-transmission abstention from in-flight cutoff waste, and ACK-gated damped error feedback.
+  \item \textbf{Leakage-controlled 804-run Protocol~v7 evaluation:} Using locked outer splits (\texttt{outer\_split\_seed=13}), deduplicated contiguous Edge-IIoTset chunks, validation-only selection of \texttt{stc\_best\_val}, and primary $n=5$ seed-block clustered Holm-Bonferroni inference, we quantify both gains over validation-selected static baselines and honest parity/trade-offs against a hindsight 2\% 1-bit baseline (including a 30-run screened control and 9-run fixed clipped-2-bit control).
+  \item \textbf{Zero-allocation C11 core and ESP32-S3 HIL prototype:} We release a deterministic zero-\texttt{malloc} C11 implementation verified bit-exact against 15 golden wire vectors inside 131.5~KiB internal SRAM, linked into an ESP-IDF v5.x firmware project and TCP hardware-in-the-loop (HIL) server covering two MLP models (with physical board measurements clearly marked pending).
+\end{enumerate}
 
 \section{Related Work}
 \label{sec:related}
-% Target budget: 0.75 pages
-We contrast HeteroComp-FL against classical gradient compression (\textit{FedAvg}~\cite{mcmahan2017fedavg}, \textit{FedProx}~\cite{li2020fedprox}, \textit{SCAFFOLD}~\cite{karimireddy2020scaffold}, \textit{QSGD}~\cite{alistarh2017qsgd}, \textit{SignSGD}~\cite{bernstein2018signsgd}, \textit{FedPAQ}~\cite{reisizadeh2020fedpaq}, \textit{STC}~\cite{sattler2020stc}, error-feedback theory~\cite{stich2018sparsified,karimireddy2019ef,li2022fedef}) and recent wireless/IoT FL compressors (\textit{AnycostFL}~\cite{li2023anycostfl}, \textit{SQFL}~\cite{marnissi2024sqfl}, \textit{JointSQ}~\cite{xie2024jointsq}, \textit{ANC}~\cite{anc2024}, \textit{FedSparQ}~\cite{fedsparq2025}, \textit{adaMC}~\cite{adamc2025}, \textit{FL-CATE}~\cite{vaishnav2025flcate}, \textit{GRACE-FL}~\cite{thakur2025gracefl}, \textit{EFSkip}~\cite{bao2025efskip}, and \textit{FedAdaptQ}~\cite{hemmati2026fedadaptq}).
 
-\section{System Model and Wire Protocol}
+\subsection{Sparsification, Quantization, and Error Feedback}
+Classical communication-efficient FL builds on \textit{FedAvg}~\cite{mcmahan2017fedavg}, heterogeneity-aware training (\textit{FedProx}~\cite{li2020fedprox}, \textit{SCAFFOLD}~\cite{karimireddy2020scaffold}), unbiased quantization (\textit{QSGD}~\cite{alistarh2017qsgd}, \textit{FedPAQ}~\cite{reisizadeh2020fedpaq}), and biased 1-bit/Top-$k$ compression (\textit{SignSGD}~\cite{bernstein2018signsgd}, \textit{Top-$k$}~\cite{stich2018sparsified}). Error feedback (EF) prevents biased-compression drift~\cite{karimireddy2019ef}, with partial-participation analyses extending to non-convex settings~\cite{li2022fedef}. Most directly related to our wire format, \textit{STC}~\cite{sattler2020stc} introduced ternary sparsification encoded with Golomb-Rice delta-index coding~\cite{golomb1966,rice1971}. We explicitly credit \textit{STC} for Golomb-Rice coding of sparse supports; our contribution lies in replacing its fixed sparsity and fixed 1-bit ternary quantizer with an online deadline- and energy-feasible mixed-precision RD decision and an unclipped Dual-Init two-bit quantizer.
+
+\subsection{Adaptive and Heterogeneous Wireless FL}
+Recent adaptive methods relax fixed compression rates. \textit{AnycostFL}~\cite{li2023anycostfl} maps device capacity to offline compression levels without evaluating online residual distortion or runtime contraction. \textit{SQFL}~\cite{marnissi2024sqfl} and \textit{JointSQ}~\cite{xie2024jointsq} combine sparsification and quantization under idealized wireless proxies. \textit{ANC}~\cite{anc2024} requires centralized server-side resource allocation, \textit{FL-CATE}~\cite{vaishnav2025flcate} communicates FP32 sparse coordinates, \textit{adaMC}~\cite{adamc2025} adds auxiliary memory overhead unsuitable for MCUs, \textit{FedSparQ}~\cite{fedsparq2025} fixes FP16 precision, and \textit{FedAdaptQ}~\cite{hemmati2026fedadaptq} omits error feedback. Other recent variants such as \textit{GRACE-FL}~\cite{thakur2025gracefl} and \textit{EFSkip}~\cite{bao2025efskip} do not pair lossless variable-length wire coding with per-round deadline screening and pre-TX abstention accounting.
+
+\subsection{Embedded Microcontroller-Class FL}
+Deploying FL on MCU-class devices (such as the ESP32-S3 with 512~KB internal SRAM and 8~MB octal PSRAM) prohibits dynamic heap fragmentation and large framework runtimes. Existing simulators often report floating-point parameter counts rather than byte-aligned framed packets and ignore static arena ceilings. HeteroComp-FL executes simulations in native PyTorch and validates identical wire framing, compression, and MLP training kernels inside a zero-\texttt{malloc} C11 core bounded to a 180~KiB internal SRAM arena.
+
+\section{System Model, Deadlines, and Byte Accounting}
 \label{sec:system}
-% Target budget: 1.0 pages
-Model parameters, analytic Tier-1 compute energy, and exact TCP-framed \texttt{HCP3} wire sizes using Golomb-Rice~\cite{golomb1966,rice1971} delta-index coding versus raw bitmask and explicit \texttt{uint16} indices are summarized in Table~\ref{tab:models_protocol}.
+
+\subsection{Simulated Heterogeneous Fleet and Target Hardware}
+We simulate $N$ IoT clients partitioned across a fixed 60\%/30\%/10\% capacity mix representing three compute/power profiles: Tier~1 (ESP32-S3 class: 50~MFLOP/s effective, 0.5~W active, $E_{\max}=3.0$~J), Tier~2 (Raspberry Pi Zero~2~W class: 1.5~GFLOP/s, 1.2~W, $E_{\max}=8.0$~J), and Tier~3 (gateway class: 10~GFLOP/s, 8.0~W, $E_{\max}=25.0$~J). All models satisfy $d \le 25{,}000$ parameters so every client trains an identical architecture with $S=15$ local SGD steps and batch size $32$ (480 samples/round). The target physical MCU for Stage~P3 is a single ESP32-S3-DevKitC-1 N8R8 board (240~MHz Xtensa LX7, 512~KB internal SRAM, 8~MB octal PSRAM, 8~MB flash). Table~\ref{tab:models_protocol} summarizes parameter counts, analytic Tier-1 round compute energy $E_{\mathrm{cmp}}$ measured from forward+backward FLOPs, exact TCP-framed payload sizes, and physical prototype scope. Note that all three compact models fit below Tier-1's $E_{\max}=3.0$~J cap ($0.37$--$2.79$~J compute), leaving tight positive energy headroom for transmission on WISDM-W.
 
 \input{tables/tab1_models_protocol}
 
-\section{HeteroComp-FL Algorithm and Analysis}
+\subsection{Wireless Channel and Imperfect CSI Model}
+Each round models fading uplinks across three radio profiles: \texttt{50kbps\_extreme} (NB-IoT, $T_{\mathrm{access}}=0.05$~s, $T_{\max}\in\{1.5, 2.0, 2.0\}$~s across Tiers~1--3), \texttt{100kbps\_tight} (NB-IoT, $T_{\mathrm{access}}=0.05$~s, $T_{\max}\in\{1.5, 2.0, 2.0\}$~s), and \texttt{250kbps\_loose} (LTE-M, $T_{\mathrm{access}}=0.02$~s, $T_{\max}\in\{2.0, 2.5, 2.5\}$~s). True uplink rate $R_i$ follows Rayleigh fading around each profile median.
+
+To capture imperfect channel estimation without hard-capping tail errors, each client observes a multiplicative log-normal estimate scaled by a safety backoff factor $\beta$:
+\begin{equation}
+  \hat{R}_i = \beta R_i \exp(Z_i), \qquad Z_i \sim \mathcal{N}(0, \sigma^2).
+  \label{eq:csi_model}
+\end{equation}
+In Protocol~v7, $\sigma=0.20$ and $\beta=0.90$. Analytically, the raw overestimate probability is $50.00\%$ and the post-backoff overestimate probability is
+\begin{equation}
+  \Pr(\hat{R}_i > R_i) = 1 - \Phi\!\left(\frac{-\ln \beta}{\sigma}\right) = 29.92\%,
+  \label{eq:csi_overest}
+\end{equation}
+which closely matches the empirical rates observed across the 90 \texttt{HeteroComp} test runs ($50.05\%$ raw, $29.95\%$ post-backoff).
+
+Given $\hat{R}_i$ and local compute time $t_{i,\mathrm{cmp}}$, the client computes its estimated uplink wire-bit cap:
+\begin{equation}
+  b_{\mathrm{time}} = \hat{R}_i \max(0, T_{\max,i} - T_{\mathrm{access},i}),
+\end{equation}
+\begin{equation}
+  b_{\mathrm{eng}} = \hat{R}_i \max\!\left(0, \frac{E_{\max,i}}{P_i} - t_{i,\mathrm{cmp}}\right),
+\end{equation}
+\begin{equation}
+  B_i^{\max} = \left\lfloor \min(b_{\mathrm{time}}, b_{\mathrm{eng}}) \right\rfloor.
+  \label{eq:bmax}
+\end{equation}
+When \texttt{enforce\_energy\_cap=true} (Protocol~v7 default in \texttt{configs/p2\_evidence.yaml}), the same budget rule and true-channel physical verification apply identically to every method.
+
+\subsection{Pre-Transmission Abstention vs.\ In-Flight Cutoff Ledger}
+To avoid conflating silent sender-side suppression with wasted wireless airtime, our byte ledger separates every selected client round into three mutually exclusive outcomes:
+\begin{enumerate}
+  \item \textbf{Delivered update:} \texttt{tx\_started=true}, frame completes within true $(T_{\max,i}, E_{\max,i})$, server commits update and returns ACK.
+  \item \textbf{Pre-TX abstention (\texttt{contraction\_infeasible}):} \texttt{tx\_started=false}, no model payload leaves the radio ($0$ payload bytes on air). Only the explicit \texttt{no\_update} control sentinel (385 logical bits = 49~B codec frame; 77~B TCP-framed under \texttt{HCP3}) is billed.
+  \item \textbf{In-flight cutoff (\texttt{deadline\_exceeded} or \texttt{energy\_exceeded}):} \texttt{tx\_started=true}, the sender commits to transmit based on $\hat{R}_i$ but misses the true deadline or energy cap. Delivered payload is zero, and modeled cutoff waste equals $\lfloor R_i \max(0, T_{\max,i} - T_{\mathrm{access},i})/8 \rfloor$ bytes.
+\end{enumerate}
+
+\subsection{Exact Lossless Golomb-Rice Wire Framing}
+Every sparse update uses a fixed 48~B (384-bit) codec header, 32-bit scale $s_a$ (plus an extra 32-bit centroid $s_b$ for Dual-Init 2-bit), optional 32-bit guard scale when triggered, index bits, and $kb$ value bits. Outside the codec frame, the TCP transport adds a 4~B big-endian length prefix and a 24~B \texttt{HCP3} envelope header containing CRC-32 (28~B total envelope). For sorted sparse indices $0 \le i_0 < \dots < i_{k-1} < d$, gaps $\delta_0=i_0$, $\delta_j=i_j-i_{j-1}-1$ are encoded using Golomb-Rice parameter $p = \lfloor \log_2(0.69\,d/k) \rfloor$, choosing $\min(\text{GR\_bits}, d)$ so dense supports fall back cleanly to a $d$-bit raw bitmask.
+
+Across representative supports in \texttt{WIRE\_OVERHEAD\_REPORT.json} ($k/d \in [0.02, 0.10]$), Golomb-Rice saves \textbf{47.5\%--86.0\%} of index bits versus raw bitmask and \textbf{53.0\%--69.5\%} versus explicit \texttt{uint16} indices. Crucially, at $2\%$ sparsity on random supports, sparse indices dominate the packet: \textbf{64.7\%} of total TCP bytes on WISDM-W ($d=11{,}218$), \textbf{69.6\%} on Edge-IIoTset ($d=15{,}247$), and \textbf{72.7\%} on UCI-HAR ($d=19{,}238$). Consequently, upgrading precision from 1-bit to 2-bit at $2\%$ sparsity adds only \textbf{+32~B (+10.5\%)}, \textbf{+43~B (+11.1\%)}, and \textbf{+52~B (+11.1\%)} respectively—explaining why online precision escalation delivers higher residual fidelity at modest marginal wire cost.
+
+Concrete frozen golden vectors illustrate these regimes: vector \texttt{v01\_uci\_smooth\_rd} ($d=19{,}238$, $k=385$, 1-bit) packs into 3{,}543 logical bits (443~B codec frame, 471~B TCP total, saving 85.75\% of index bits versus raw bitmask); vector \texttt{v05\_wisdm\_deep\_fade\_no\_update} emits the 385-bit control sentinel (49~B codec, 77~B TCP total); and vector \texttt{v14\_wisdm\_bitmask\_crossover} ($d=11{,}218$, $k=3{,}800$, 1-bit) triggers automatic raw-bitmask fallback (11{,}218 mask bits vs.\ 11{,}219 Golomb-Rice bits, 1{,}958~B TCP total).
+
+\section{HeteroComp-FL Controller and Analysis}
 \label{sec:method}
-% Target budget: 1.25 pages
-Each client forms the residual $r_i^t = g_i^t + e_i^{t-1}$ and minimizes the Lagrangian rate-distortion objective over sparse arms $\{1,2,4\}$ bits and dense arms $\{1,2\}$ bits subject to the CSI-backed deadline and energy bit cap $B_i^{\max} = \min(b_{\mathrm{time}}, b_{\mathrm{energy}})$ and runtime contraction threshold $\delta_{\min}=0.05$. Two-bit quantization uses unclipped Dual-Init one-step Lloyd-Max centroids~\cite{lloyd1982} so extreme spikes preserve contraction (Proposition~1). Non-convex partial-participation convergence follows damped error feedback~\cite{li2022fedef} with staleness decay $\gamma = 0.9$.
+
+\subsection{Online Lagrangian Rate-Distortion Selection}
+Given local model delta $g_i^t = w_t - w_{t,i}$ and accumulated residual error $e_i^{t-1}$, client $i$ forms $r_i^t = g_i^t + e_i^{t-1}$ and evaluates candidate arms $a = (k, b)$ minimizing normalized distortion plus wire cost:
+\begin{equation}
+  J(a) = D_{\mathrm{rel}}(a) + \lambda_{\mathrm{rd}} \frac{R(a)}{32d}
+       = \frac{\|r_i^t - \hat{g}(a)\|_2^2}{\|r_i^t\|_2^2 + \epsilon} + \lambda_{\mathrm{bpp}} \frac{R(a)}{d},
+  \label{eq:rd_obj}
+\end{equation}
+subject to exact wire feasibility $R(a) \le B_i^{\max}$ and runtime contraction $1 - D_{\mathrm{rel}}(a) \ge \delta_{\min}$ ($\delta_{\min}=0.05$). In Protocol~v7, $\lambda_{\mathrm{rd}}=32.0$—equivalently unit-weighted $\lambda_{\mathrm{bpp}}=1.0$~bit/parameter on $R(a)/d$—was frozen on Validation prior to Test evaluation.
+
+The candidate grid spans sparse ratios $\{0.02, 0.05, 0.10, 0.25\} \cup \{k_{\mathrm{cap}}(b)/d\}$ (where $k_{\mathrm{cap}}(b)$ is found by binary search under exact Golomb-Rice wire bits) across bit-widths $b \in \{1, 2, 4\}$, plus dense $\{1, 2\}$-bit arms. Across all 90 completed \texttt{HeteroComp} test runs, only \texttt{sp\_1b}, \texttt{sp\_2b}, \texttt{sp\_4b}, and \texttt{no\_update} were ever selected; \texttt{dense\_1b}, \texttt{dense\_2b}, \texttt{sp\_8b}, and \texttt{stc\_1b} recorded exactly \textbf{0.00\%} selection.
+
+\subsection{Unclipped Dual-Init Two-Bit Quantizer (Proposition 1)}
+Standard uniform mid-tread 2-bit quantization wastes a level on zero despite sparsity already removing zeros, and percentile clipping truncates heavy-tailed non-IID spikes. On the retained Top-$k$ magnitude vector $|v| = |r_i^t[\mathcal{I}_k]|$, we fit two symmetric positive magnitude centroids $(c_1, c_2)$ ($0 \le c_1 \le c_2$) using zero-deadzone-free levels $\{-c_2, -c_1, +c_1, +c_2\}$~\cite{lloyd1982}. Specifically, we run one exact Lloyd-Max refinement step from two initializations: (A) uniform range $(0.25M, 0.75M)$ with unclipped $M=\max(|v|)$, and (B) heavy-tail split $(\max(\epsilon, 0.5\bar{v}), \min(M, \bar{v}+1.5s_v))$ from the sample mean $\bar{v}$ and standard deviation $s_v$. The candidate with lower squared quantization error is selected. One-bit arms use $L_2$-optimal scaled-sign ($\pm\mu$, $\mu=\operatorname{mean}(|v|)$), and four-bit arms use 99.9\%-clipped symmetric mid-tread quantization.
+
+\textbf{Proposition 1 (Unclipped Singleton Spike Preservation).} \textit{Let $v \in \mathbb{R}^k$ contain an isolated maximum $|v_0| = M$ with $\max_{j \ge 1} |v_j| \le m$. Under unclipped Dual-Init 2-bit quantization, whenever $m \le 0.5M$ (so Init~A assigns $\{|v_0|\}$ as a singleton to the upper cluster $\mathcal{C}_2$ and all $j \ge 1$ to $\mathcal{C}_1$), the upper centroid satisfies $c_2 = M$ exactly, yielding zero quantization error on $v_0$. Conversely, when multiple unequal spikes share $\mathcal{C}_2$, they map to their cluster mean $c_2 < M$, and Top-$k$ truncation error on coordinates outside $\mathcal{I}_k$ remains separate from quantization error.}
+
+\textit{Proof sketch:} For Init~A, the midpoint threshold is $0.5(0.25M + 0.75M) = 0.5M$. Since $m \le 0.5M < M$, $\mathcal{C}_2=\{|v_0|\}$ and $\mathcal{C}_1=\{|v_1|,\dots,|v_{k-1}|\}$. One Lloyd-Max update sets $c_2 = M$, preserving $v_0$ verbatim. Because the selector picks $\arg\min\{\text{SSE}_A, \text{SSE}_B\}$, the output achieves squared error no worse than Init~A. $\square$
+
+\subsection{Runtime Contraction Gate and ACK-Gated Damped EF}
+Algorithm~\ref{alg:heterocomp} summarizes client-side execution. Deterministic Top-$k$ tie-breaking orders indices by $(|r_j|\text{ desc}, j\text{ asc})$ to guarantee exact Python/C11 parity. Notably, we treat $\delta_{\min}=0.05$ strictly as a \textbf{runtime admission condition driving pre-TX abstention}, not as a standalone convergence theorem; we do not claim that prior unbiased/full-participation bounds in Fed-EF~\cite{li2022fedef} transfer automatically to data- and channel-dependent abstention with damped EF. Empirically, every accepted update satisfies realized $\delta \ge 0.05$, and \texttt{guard\_trigger\_rate=0.0000} across all 90 test runs because infeasible rounds abstain cleanly before transmission. On any non-ACK (abstention, cutoff, CRC error, or NACK), the client decays its local residual $e_i^t \leftarrow \gamma e_i^{t-1}$ with $\gamma=0.9$, bounding single-step stale-error discarding by $(1-\gamma)\|e_i^{t-1}\|_2 = 0.1\|e_i^{t-1}\|_2$ without heuristic active-round norm clipping.
+
+\begin{algorithm}[t]
+\caption{HeteroComp-FL Client Compression (Round $t$, Client $i$)}
+\label{alg:heterocomp}
+\begin{algorithmic}[1]
+\REQUIRE Local delta $g_i^t$, residual $e_i^{t-1}$, CSI est.\ $\hat{R}_i$, limits $(T_{\max,i}, E_{\max,i})$
+\ENSURE Wire frame $f_i^t$ and updated residual $e_i^t$
+\STATE $r \leftarrow g_i^t + e_i^{t-1}$; compute $B_i^{\max}$ via~\eqref{eq:bmax}
+\IF{$\|r\|_2^2 \le 10^{-12}$ or $B_i^{\max} \le 417$}
+  \STATE \textbf{return} \textsc{NoUpdate}(77~B TCP), $\gamma e_i^{t-1}$ \hfill $\triangleright$ pre-TX abstention
+\ENDIF
+\STATE $a^\star \leftarrow \text{None}$, $J^\star \leftarrow +\infty$
+\FORALL{$b \in \{1,2,4\}$ and $k \in \{0.02d, 0.05d, 0.10d, 0.25d, k_{\mathrm{cap}}(b)\}$}
+  \STATE $\mathcal{I}_k \leftarrow \mathrm{TopK}_{\mathrm{det}}(|r|, k)$; $R \leftarrow \mathrm{WireBitsGR}(\mathcal{I}_k, b, d)$
+  \IF{$R > B_i^{\max}$} \STATE \textbf{continue} \ENDIF
+  \STATE $\hat{g} \leftarrow \mathrm{Quantize}_b(r[\mathcal{I}_k])$ \hfill $\triangleright$ Dual-Init 2b unclipped
+  \STATE $D_{\mathrm{rel}} \leftarrow \|r - \hat{g}\|_2^2 / (\|r\|_2^2 + \epsilon)$
+  \IF{$1 - D_{\mathrm{rel}} \ge \delta_{\min}$ \textbf{and} $D_{\mathrm{rel}} + \lambda_{\mathrm{bpp}} R/d < J^\star$}
+    \STATE $a^\star \leftarrow (\mathcal{I}_k, \hat{g}, R)$; $J^\star \leftarrow D_{\mathrm{rel}} + \lambda_{\mathrm{bpp}} R/d$
+  \ENDIF
+\ENDFOR
+\IF{$a^\star = \text{None}$}
+  \STATE \textbf{return} \textsc{NoUpdate}(77~B TCP), $\gamma e_i^{t-1}$
+\ENDIF
+\STATE Transmit framed $f_i^t = \mathrm{EncodeGR}(a^\star)$ over link
+\IF{\textsc{ACK} received} \STATE $e_i^t \leftarrow r - \hat{g}^\star$ \ELSE \STATE $e_i^t \leftarrow \gamma e_i^{t-1}$ \ENDIF
+\end{algorithmic}
+\end{algorithm}
 
 \section{Experimental Evaluation}
 \label{sec:eval}
-% Target budget: 2.25 pages
-We evaluate across three public benchmarks---UCI-HAR~\cite{anguita2013ucihar}, WISDM-W~\cite{weiss2019wisdm}, and leak-free Edge-IIoTset~\cite{ferrag2022edgeiiot}---under Protocol~v7 (804 total runs: 132 validation-only \texttt{prep\_val}, 633 Test, 30 \texttt{stc\_02\_screened}, and 9 fixed \texttt{clipped\_2b} controls).
+
+\subsection{Protocol, Leakage Controls, and Statistical Estimands}
+We execute \textbf{804 Protocol~v7 runs} in total: 132 validation-only \texttt{prep\_val} runs (60 zero-miss \texttt{fedavg\_ref} anchors + 72 static grid runs selecting \texttt{stc\_best\_val}), 633 Test runs (\texttt{main}: 240, \texttt{radios}: 150, \texttt{alpha05}: 120, \texttt{rc\_non\_iid}: 60, \texttt{ablations}: 45, \texttt{int8\_dl}: 18), and 39 audit controls (30 \texttt{stc\_capped\_gr\_02\_screened} + 9 fixed \texttt{heterocomp\_clipped\_2b}). All runs span 200 communication rounds across five seeds $\{13,29,47,71,101\}$ with split-stream common random numbers.
+
+Three public benchmarks are evaluated with strictly train-only normalization and locked \texttt{outer\_split\_seed=13} (preventing cross-seed validation-to-test overlap):
+\begin{itemize}
+  \item \textbf{UCI-HAR}~\cite{anguita2013ucihar}: 6-class accuracy, 21/4/5 disjoint subjects, \texttt{UCIHarMLP} ($561{\to}32{\to}32{\to}6$, $d=19{,}238$, $\mathrm{lr}=0.02$).
+  \item \textbf{WISDM-W}~\cite{weiss2019wisdm}: 18-class smartwatch accuracy, 35/8/8 disjoint subjects, 20~Hz resampled 8-channel orientation-invariant windows, \texttt{DSCNN1D+GN+Stats} ($d=11{,}218$, $\mathrm{lr}=0.02$).
+  \item \textbf{Edge-IIoTset}~\cite{ferrag2022edgeiiot}: 15-class Macro-F1 across 46 exact features after removing 17 leaky/label columns, canonicalizing mixed \texttt{'0'}/\texttt{'0.0'} absence tokens, removing 333{,}473 exact duplicate rows (1{,}885{,}728 unique rows remaining), and splitting into 10/2/3 contiguous session chunks (\texttt{EdgeIIoTMLP}, $46{\to}128{\to}64{\to}15$, $d=15{,}247$, $\mathrm{lr}=0.05$). Eliminating serialization leakage lowers the single-feature canary from 0.9999 to 0.7233 and yields a realistic $\sim$0.43 Macro-F1 centralized SGD validation ceiling (0.5251 Adam).
+\end{itemize}
+
+Prior to Test evaluation, \texttt{stc\_best\_val} swept $\{1\%,2\%,3\%,5\%\}\times\{1,2,4\}$ bits on validation (\texttt{seed=13}, \texttt{100kbps\_tight}) choosing maximum terminal validation EMA. Because terminal validation favors higher bytes than matched-budget efficiency, it never picked 2\%-1b (\texttt{stc\_02}): it selected five distinct arms (\texttt{uci\_har} A/B: \texttt{r02\_b2}, \texttt{wisdm} A: \texttt{r05\_b1}, \texttt{wisdm} B: \texttt{r05\_b4}, \texttt{edge\_iiot} A: \texttt{r02\_b4}, \texttt{edge\_iiot} B: \texttt{r05\_b2}).
+
+Because the 18 $(\text{regime}\times\text{dataset})$ cells sharing a seed are not statistically independent, our \textbf{primary inference averages those 18 cells into $n=5$ independent seed-block means} ($\mathrm{df}=4$ paired $t$-test), applying Holm-Bonferroni correction across the 7 baselines in each metric family. Nominal 90-cell counts are reported alongside solely as descriptive summaries.
+
+\subsection{Cross-Regime Efficiency and Screened Control}
+Table~\ref{tab:main_results} reports all cross-regime comparisons across 90 cells (\texttt{main} + \texttt{radios} + \texttt{alpha05} + \texttt{rc\_non\_iid} = 570 runs) plus the 30-cell \texttt{stc\_capped\_gr\_02\_screened} control. Against the validation-selected static comparator \texttt{stc\_best\_val}, \texttt{HeteroComp} wins \textbf{72/90} matched-byte cells (\textbf{+2.82$\pm$0.43~pp}, Holm $p=4.89\times10^{-4}$, \textbf{0.635$\times$} bytes) and reduces worst-case observed regret \textbf{2.4$\times$} (\textbf{+0.0376} vs.\ \textbf{+0.0886}; mean +0.0076 vs.\ +0.0275). It likewise beats \texttt{topk2\_capped\_gr\_05} (\textbf{79/90}, \textbf{+2.57$\pm$0.25~pp}, Holm $p=1.05\times10^{-4}$, \textbf{0.482$\times$} bytes), \texttt{stc\_capped\_gr} (\textbf{36/45}, \textbf{+1.97$\pm$0.30~pp}, Holm $p=4.89\times10^{-4}$), \texttt{dense\_sign\_ef} (\textbf{74/75}, \textbf{+8.16$\pm$1.71~pp}, \textbf{0.236$\times$} bytes), \texttt{anycost\_rate\_map} (\textbf{45/45}, \textbf{+10.65$\pm$0.94~pp}), and \texttt{fedsparq} (\textbf{45/45}, \textbf{+30.17$\pm$2.32~pp}, \textbf{0.059$\times$} bytes). Leave-one-seed-out sensitivity keeps \texttt{stc\_best\_val} matched-byte gains tightly bounded between $+2.70$ and $+2.98$~pp (max $p=1.44\times10^{-3}$), while leave-one-dataset-out sensitivity spans $+1.45$ to $+4.21$~pp (max $p=6.61\times10^{-3}$), confirming that gains are not driven by a single seed or dataset. On raw Round-200 Final Test (unmatched total bytes), \texttt{HeteroComp} trails \texttt{stc\_best\_val} by $-1.02$~pp (Holm $p=0.003$) because the static comparator transmits 1.57$\times$ more bytes on average.
+
+Across individual regimes, the fixed-$\lambda_{\mathrm{rd}}$ controller adapts cleanly to fading severity and heterogeneity. On natural \texttt{track\_a} (\texttt{100kbps\_tight}), where gradients are well aligned across clients, 91.42\% of client-rounds use \texttt{sp\_1b}, keeping total uplink to 535.8~KB on average. Under \texttt{alpha=0.5}, \texttt{rc\_non\_iid}, and \texttt{alpha=0.1}, active multi-bit (\texttt{2b+4b}) share climbs to 20.43\%, 21.16\%, and 23.85\%, raising average uplink to 1{,}450--1{,}478~KB. On \texttt{50kbps\_extreme} ($\alpha=0.1$), where tight Rayleigh fades constrain $B_i^{\max}$, \texttt{HeteroComp} reaches its highest multi-bit share (25.14\%) alongside 3.48\% non-delivered rounds; on \texttt{250kbps\_loose} ($\alpha=0.1$), non-delivered rounds drop to 0.55\% while multi-bit share remains 24.14\% because the fixed $\lambda_{\mathrm{bpp}}=1.0$ cost term prevents unnecessary expansion into dense arms.
 
 \begin{figure*}[t]
   \centering
   \includegraphics[width=\textwidth]{figures/fig1_fixed_budget_curves.pdf}
-  \caption{Track~B ($\alpha=0.1$, \texttt{100kbps\_tight}, 5-seed mean $\pm$ SD) validation EMA versus cumulative uplink KB across all three benchmarks. Dashed horizontal lines denote frozen $\tau_{d,\alpha}$ targets; dotted vertical lines mark mean \texttt{HeteroComp} uplink bytes.}
+  \caption{Track~B ($\alpha=0.1$, \texttt{100kbps\_tight}, 5-seed mean $\pm$ SD) validation EMA versus cumulative uplink KB across all three benchmarks. Dashed horizontal lines denote frozen $\tau_{d,\alpha}$ validation targets; dotted vertical lines mark mean \texttt{HeteroComp} uplink bytes.}
   \label{fig:fixed_budget_curves}
 \end{figure*}
 
 \input{tables/tab2_main_results}
 
+Transparency against hindsight \texttt{stc\_capped\_gr\_02} (2\%, 1-bit) is equally instructive. At matched bytes, \texttt{stc\_02} edges \texttt{HeteroComp} by $-0.55\pm0.26$~pp (Holm $p=0.0094$, \textbf{1.044$\times$} bytes; max observed regret $+0.0281$ vs.\ $+0.0376$), while Final Test is statistically tied ($+0.17\pm0.51$~pp, Holm $p=0.988$, \textbf{55/90} wins). As Fig.~\ref{fig:fixed_budget_curves} shows, on Track~B WISDM-W (\texttt{100kbps\_tight}) both methods remain right-censored near the $\tau=0.472$ threshold (2/5 reached for \texttt{HeteroComp}, 0/5 for \texttt{stc\_02}), so we emphasize fixed-budget attainment rather than extrapolated time-to-target. Subject-disjoint WISDM-W also exhibits a consistent Test-over-Val offset ($+8.37$~pp on Track~A, $+3.15$~pp on Track~B) reflecting natural inter-subject variation across the 8/8 validation/test partitions.
+
+To isolate whether \texttt{HeteroComp}'s reliability advantage on energy-binding WISDM-W arises solely from contraction screening, we evaluated \texttt{stc\_capped\_gr\_02\_screened} across 30 runs (\texttt{50kbps\_extreme} and \texttt{100kbps\_tight}, Track~B $\alpha=0.1$). Across those 30 cells, \texttt{HeteroComp} scores 21/30 Final Test wins ($+0.38$~pp, $p=0.179$) and 12/30 matched-byte wins ($-0.37$~pp, $p=0.209$). Fig.~\ref{fig:wisdm_delivery_waste} clarifies the exact mechanism: on WISDM-W, screening alone reduces energy-cap drops ($2.33\%{\to}1.89\%$ at 50~kbps; $1.26\%{\to}1.01\%$ at 100~kbps) with $1.25\%/0.65\%$ pre-TX abstention, but \textbf{leaves in-flight CSI cutoffs and waste 100\% unchanged} (\texttt{Lost}=1.88\%/0.88\%, \texttt{Waste}=14.6/6.8~KB) because it still transmits full 2\% frames unconditionally. By adapting frame sizes downward under tight $B_i^{\max}$, \texttt{HeteroComp} cuts \texttt{Lost} \textbf{4.8$\times$--5.2$\times$} ($0.39\%/0.17\%$) and cutoff waste \textbf{73\%--75\%} ($3.9/1.7$~KB), trading roughly $0.6$--$1.4$~pp fewer delivered updates ($94.38\%$ vs.\ $95.79\%$ at 50~kbps; $97.16\%$ vs.\ $97.86\%$ at 100~kbps).
+
 \begin{figure}[t]
   \centering
   \includegraphics[width=\columnwidth]{figures/fig2_wisdm_delivery_waste.pdf}
-  \caption{Energy-binding WISDM-W reliability ledger (top) and modeled in-flight cutoff waste (bottom) at 50~kbps and 100~kbps. Screening alone reduces energy drops but leaves cutoff waste unchanged; adaptive \texttt{HeteroComp} slashes in-flight cutoffs by $4.8\times$--$5.2\times$.}
+  \caption{Energy-binding WISDM-W non-delivered update breakdown (top) and modeled in-flight cutoff waste (bottom) at 50~kbps and 100~kbps (Track~B $\alpha=0.1$). Screening alone (\texttt{STC2-S}) reduces energy drops but leaves CSI cutoff waste identical to \texttt{STC2}; adaptive \texttt{HeteroComp} (\texttt{HC}) cuts waste by 73\%--75\%.}
   \label{fig:wisdm_delivery_waste}
 \end{figure}
+
+Online precision escalation across all six regimes follows workload difficulty monotonically: active multi-bit (\texttt{2b+4b}) share rises from \textbf{6.64\%} on natural Track~A to \textbf{20.43\%} ($\alpha=0.5$), \textbf{21.16\%} (\texttt{rc\_non\_iid}), \textbf{23.85\%} ($\alpha=0.1$), \textbf{24.14\%} (\texttt{250kbps\_loose}), and \textbf{25.14\%} (\texttt{50kbps\_extreme}), demonstrating that the controller spends extra bits primarily when heterogeneity or fading elevates residual distortion.
+
+\subsection{Mechanistic Ablations and Bidirectional Downlink}
+Fig.~\ref{fig:mechanistic_collapses} presents the two central mechanistic ablations (9 pairs each, Track~B $\alpha=0.1$, seeds $\{13,29,47\}$). First, removing error feedback (\texttt{rd\_lam32\_noef}) collapses 1-bit selection from \textbf{75.2\%} (range 58.0\%--86.8\%) to \textbf{2.5\%} (0.0\%--7.7\%), inflating bytes by $+18.7\%$ ($1{,}749.5$ vs.\ $1{,}474.1$~KB) and reducing matched-byte Val by $-1.66$~pp (Final Test $-1.04$~pp, $p=0.413$). Second, applying full-vector 99.9\% quantile clipping to 2-bit quantization (\texttt{heterocomp\_clipped\_2b})—after fixing a prior $\lceil 0.999k \rceil = k$ silent no-op bug for $k \le 1000$—collapses \texttt{sp\_2b} selection \textbf{7.21$\times$} (\textbf{20.66\%} to \textbf{2.87\%}) and forces a \textbf{4.42$\times$} spillover into 4-bit (\textbf{2.50\%} to \textbf{11.04\%}). That shift costs \textbf{$-0.53$~pp} Final Val EMA ($p=0.0432$, boot 95\% CI $[+0.16,+0.97]$~pp), \textbf{7/9} matched-byte wins ($-1.06$~pp, $p=0.0872$), and \textbf{$-2.14$~pp} matched-byte / \textbf{$-1.23$~pp} Val / \textbf{$-0.89$~pp} Test on heavy-tailed Edge-IIoTset. Identical-residual snapshot replays corroborate Proposition~1: full-vector 99.9\% clipping leaves smooth Gaussian vectors virtually untouched ($\Delta\delta=-0.00002$) while dropping contraction on \texttt{edge\_single\_spike\_100} ($k=305$) from \textbf{1.00000} to \textbf{0.00020} ($-0.99980$).
 
 \begin{figure}[t]
   \centering
   \includegraphics[width=\columnwidth]{figures/fig3_mechanistic_collapses.pdf}
-  \caption{Mechanistic arm-share ablations (9 pairs, Track~B $\alpha=0.1$): (a)~removing error feedback collapses 1-bit usage from 75.2\% to 2.5\%; (b)~99.9\% clipping collapses Dual-Init 2-bit usage $7.21\times$ (20.7\% to 2.9\%) with $4.42\times$ spillover into 4-bit.}
+  \caption{Mechanistic arm-share ablations (9 pairs, Track~B $\alpha=0.1$): (a)~removing error feedback collapses 1-bit usage from 75.2\% to 2.5\%; (b)~full-vector 99.9\% clipping collapses Dual-Init 2-bit usage $7.21\times$ (20.7\% to 2.9\%) with $4.42\times$ spillover into 4-bit.}
   \label{fig:mechanistic_collapses}
 \end{figure}
 
-\section{Embedded C11 Core and ESP32-S3 Integration}
-\label{sec:embedded}
-% Target budget: 0.75 pages
-Table~\ref{tab:embedded_bench} reports verified Stage~P1 zero-\texttt{malloc} C11 host parity and static arena usage alongside explicit \PENDING{} slots reserved for physical ESP32-S3-DevKitC-1 N8R8 silicon measurements over the \texttt{HCP3} Wi-Fi/TCP link.
+Sweeping $\lambda_{\mathrm{rd}} \in \{0, 10, 32\}$ highlights the expected rate-accuracy frontier: \texttt{greedy\_mse\_lam0} transmits \textbf{7.14$\times$} more bytes ($10{,}525.0$~KB, 1.0\% 1-bit), and \texttt{rd\_lam10} transmits \textbf{3.25$\times$} more bytes ($4{,}790.8$~KB) while recovering WISDM-W Test accuracy to $0.5319$. Removing staleness decay (\texttt{rd\_lam32\_nodecay}, $\gamma=1.0$) lowers Final Test by $-0.73$~pp ($p=0.239$) and raises abstention to $0.83\%$. Disabling the contraction gate (\texttt{rd\_lam32\_noguard}) shows negligible Test impact ($+0.05$~pp, $p=0.828$). Finally, enabling symmetric per-tensor 8-bit model broadcasts (\texttt{int8\_dl}, 9 pairs) yields a \textbf{3.00$\times$} total Up+Down compression factor ($2.97\times$--$3.03\times$) at \textbf{$-0.01$~pp} Final Test change ($p=0.9478$), retaining \textbf{6/9} matched-uplink wins ($+2.62$~pp, $p=0.0436$) and \textbf{6/9} matched Up+Down wins ($+0.68$~pp, $p=0.2657$) over \texttt{stc\_best\_val\_int8dl}.
+
+\subsection{Embedded C11 Core and ESP32-S3 Integration}
+Table~\ref{tab:embedded_bench} summarizes Stage~P1 host verification and Stage~P3 physical prototype slots. The zero-\texttt{malloc} C11 core (\texttt{csrc/}, compiled with \texttt{-std=c11 -O2 -fno-fast-math -ffp-contract=off}) matches Python reference outputs bit-for-bit across all 15 golden codec/wire vectors spanning $d \in \{11{,}218, 15{,}247, 19{,}238\}$, rejects 4/4 malformed frames (truncated header/payload, nonzero padding, bad CRC-32), and agrees within $|{\Delta w}| \le 7.45\times10^{-9}$ on single-step SGD updates for both \texttt{UCIHarMLP} and \texttt{EdgeIIoTMLP}. Peak arena usage is \textbf{131.5~KiB} internal SRAM ($73.1\%$ of the 180~KiB budget) and \textbf{3.66~MiB} PSRAM. The Stage~P3 ESP-IDF v5.x firmware links these C11 files directly on Core~1 (16~KiB dedicated stack) with a workload-matched 15-step batch-32 loop behind the 24~B \texttt{HCP3} TCP envelope (carrying magic \texttt{0x48435033}, round/replay counters, payload length, and CRC-32). Wi-Fi, lwIP, and event-loop tasks stay pinned to Core~0. Host-side 20-round loopback HIL verification on UCI-HAR (1 physical C11 client + 99 simulated clients) confirms 17 ACK commits, 3 decay rounds (bad-CRC rejection at round~3, injected NACKs at rounds~5 and~12), and exact replay idempotency at round~9 without duplicate commits (\texttt{client\_kind=host\_loopback\_c11\_core}, \texttt{physical\_hardware\_verified=false}). Physical silicon metrics (Xtensa binary size, DRAM/IRAM usage, Wi-Fi-active heap low-water mark, \texttt{train}/\texttt{ctrl}/\texttt{encode} timings, and ACK RTT) remain explicitly marked \PENDING{} until board execution. All energy figures in this study are modeled rather than measured at the power rail, and \texttt{DSCNN1D} training remains simulation-only.
 
 \input{tables/tab3_embedded_bench}
 
 \section{Limitations and Conclusion}
 \label{sec:conclusion}
-% Target budget: 0.5 pages
-Concluding discussion of scope (1-of-3/2-of-3 MCU kernel coverage, WISDM-W right-censoring, and physical silicon timing pending board access), followed by IEEE PSPB AI-use disclosure in the Acknowledgments.
+
+Five limitations bound our claims. First, the fixed $\lambda_{\mathrm{rd}}=32.0$ is slightly conservative on high-rate \texttt{250kbps\_loose} links; normalizing $\lambda_{\mathrm{rd}}(B_i^{\max})$ to channel capacity is promising future work. Second, locking \texttt{outer\_split\_seed=13} prevents cross-seed leakage but leaves outer split variance unquantified across alternative subject partitions. Third, physical prototype support currently covers two compact MLP kernels (\texttt{UCIHarMLP} and \texttt{EdgeIIoTMLP}); \texttt{DSCNN1D} training remains simulation-only. Fourth, all energy values are analytically modeled rather than measured from hardware current shunts. Fifth, \texttt{rc\_non\_iid} reports global accuracy/Macro-F1 without per-class rare-class recall attribution.
+
+In summary, HeteroComp-FL demonstrates that online client-local mixed-precision RD selection with lossless Golomb-Rice coding and unclipped Dual-Init two-bit quantization avoids brittle validation-selected static failures while curbing in-flight deadline cutoffs under noisy CSI. Across 804 Protocol~v7 runs, it delivers $+2.82$~pp matched-byte gains and $2.4\times$ lower worst-case regret than \texttt{stc\_best\_val}, matches hindsight 2\% 1-bit static compression at Final Test while cutting WISDM-W cutoff waste by 73\%--75\%, and executes bit-exact inside a zero-\texttt{malloc} C11 core suited to ESP32-S3-class IoT nodes.
 
 \section*{Acknowledgment}
-% Disclose AI-assisted coding/editing per IEEE PSPB policy before submission.
-The authors thank the maintainers of the UCI-HAR, WISDM v2.0, and Edge-IIoTset datasets.
+The authors thank the maintainers of the UCI-HAR, WISDM v2.0, and Edge-IIoTset datasets. In accordance with IEEE PSPB policy, AI-assisted coding and editorial tools were used for test scaffolding, figure/table generation scripts, and prose tightening; all experimental runs, statistical outputs, and technical claims were verified by the authors against committed logs and source code.
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}
 
 \begin{IEEEbiographynophoto}{Mohammad Hamim}
-is with the School of Computer Science and Technology, Beijing Institute of Technology, Beijing, China (ORCID: 0009-0000-9034-9027).
+is with the School of Computer Science and Technology, Beijing Institute of Technology, Beijing, China (ORCID: 0009-0000-9034-9027). His research focuses on systems-oriented federated learning, embedded IoT deployment, and resource-constrained wireless networking.
 \end{IEEEbiographynophoto}
 
 \begin{IEEEbiographynophoto}{Nurul Hakim Asif}
-is with the School of Computer Science and Technology, Beijing Institute of Technology, Beijing, China (ORCID: 0009-0000-8415-0716).
+is with the School of Computer Science and Technology, Beijing Institute of Technology, Beijing, China (ORCID: 0009-0000-8415-0716). His research interests include communication-efficient machine learning, scientific reproducibility, and distributed edge intelligence.
 \end{IEEEbiographynophoto}
 
 \begin{IEEEbiographynophoto}{Bishal Poudel}
-is with the School of Cyberspace Science and Technology, Beijing Institute of Technology, Beijing, China (ORCID: 0009-0008-5169-9604).
+is with the School of Cyberspace Science and Technology, Beijing Institute of Technology, Beijing, China (ORCID: 0009-0008-5169-9604). His work centers on algorithmic compression, entropy coding, and secure federated learning over IoT intrusion-detection workloads.
 \end{IEEEbiographynophoto}
 
 \begin{IEEEbiographynophoto}{Vaskar Biswas}
-is with the School of Computer Science and Technology, Beijing Institute of Technology, Beijing, China (ORCID: 0009-0007-7881-5663).
+is with the School of Computer Science and Technology, Beijing Institute of Technology, Beijing, China (ORCID: 0009-0007-7881-5663). His research focuses on sensor-based human activity recognition, data hygiene for non-IID learning, and empirical evaluation.
 \end{IEEEbiographynophoto}
 
 \end{document}
