@@ -17,6 +17,7 @@
       "matched_val_mean_diff": 0.02817928909124769,
       "matched_val_boot_ci_low": 0.02227170760521964,
       "matched_val_boot_ci_high": 0.03413128606542173,
+      "matched_val_bootstrap_ci_scope": "nominal_90_cell_ignoring_seed_clustering",
       "matched_val_p_value": 1.575289160751982e-14,
       "final_test_wins": 27,
       "final_test_mean_diff": -0.010210226873487481,
@@ -29,6 +30,7 @@
       "matched_val_mean_diff": 0.025735736314511683,
       "matched_val_boot_ci_low": 0.02146574123896321,
       "matched_val_boot_ci_high": 0.029915524736819365,
+      "matched_val_bootstrap_ci_scope": "nominal_90_cell_ignoring_seed_clustering",
       "matched_val_p_value": 8.123454220332767e-20,
       "final_test_wins": 25,
       "final_test_mean_diff": -0.01012322333709828,
@@ -41,6 +43,7 @@
       "matched_val_mean_diff": -0.0055369232365677125,
       "matched_val_boot_ci_low": -0.008358339606380206,
       "matched_val_boot_ci_high": -0.002825611054309974,
+      "matched_val_bootstrap_ci_scope": "nominal_90_cell_ignoring_seed_clustering",
       "matched_val_p_value": 0.00018894795822072035,
       "final_test_wins": 55,
       "final_test_mean_diff": 0.0017082248525606093,
@@ -53,6 +56,7 @@
       "matched_val_mean_diff": 0.01970093980515564,
       "matched_val_boot_ci_low": 0.01405766926240032,
       "matched_val_boot_ci_high": 0.02545721207535768,
+      "matched_val_bootstrap_ci_scope": "nominal_90_cell_ignoring_seed_clustering",
       "matched_val_p_value": 2.7501744970876448e-08,
       "final_test_wins": 15,
       "final_test_mean_diff": -0.00728832988358189,
@@ -65,6 +69,7 @@
       "matched_val_mean_diff": 0.08155051010011288,
       "matched_val_boot_ci_low": 0.07040452560684562,
       "matched_val_boot_ci_high": 0.09341222101066754,
+      "matched_val_bootstrap_ci_scope": "nominal_90_cell_ignoring_seed_clustering",
       "matched_val_p_value": 5.282461775507398e-22,
       "final_test_wins": 39,
       "final_test_mean_diff": 0.00024232646482002702,
@@ -77,6 +82,7 @@
       "matched_val_mean_diff": 0.10645146019890231,
       "matched_val_boot_ci_low": 0.08835774806131325,
       "matched_val_boot_ci_high": 0.1246785018740243,
+      "matched_val_bootstrap_ci_scope": "nominal_90_cell_ignoring_seed_clustering",
       "matched_val_p_value": 7.733484657329817e-15,
       "final_test_wins": 20,
       "final_test_mean_diff": -0.006141122552886846,
@@ -89,10 +95,1455 @@
       "matched_val_mean_diff": 0.30172669205909847,
       "matched_val_boot_ci_low": 0.2655817322652064,
       "matched_val_boot_ci_high": 0.33952341997768964,
+      "matched_val_bootstrap_ci_scope": "nominal_90_cell_ignoring_seed_clustering",
       "matched_val_p_value": 9.081631055970484e-20,
       "final_test_wins": 33,
       "final_test_mean_diff": 0.04933744446220506,
       "final_test_p_value": 0.00017538266334978702
+    }
+  ],
+  "grand_90_cell_pairwise_clustered": [
+    {
+      "baseline": "stc_best_val",
+      "n_cells": 90,
+      "matched_val": {
+        "n_blocks": 5,
+        "cells_per_block": 18,
+        "block_means": [
+          {
+            "seed_block": 13,
+            "n_cells": 18,
+            "mean_diff": 0.028438233614633015
+          },
+          {
+            "seed_block": 29,
+            "n_cells": 18,
+            "mean_diff": 0.021809387414647868
+          },
+          {
+            "seed_block": 47,
+            "n_cells": 18,
+            "mean_diff": 0.026795190573323698
+          },
+          {
+            "seed_block": 71,
+            "n_cells": 18,
+            "mean_diff": 0.030881068111402496
+          },
+          {
+            "seed_block": 101,
+            "n_cells": 18,
+            "mean_diff": 0.03297256574223137
+          }
+        ],
+        "mean_diff": 0.02817928909124769,
+        "sd": 0.004267128404140009,
+        "sd_definition": "sample SD across independent seed-block means (ddof=1)",
+        "t_stat": 14.766559615247203,
+        "df": 4,
+        "p_value": 0.00012242531695097738,
+        "ci_low": 0.02288094937611436,
+        "ci_high": 0.03347762880638102,
+        "leave_one_seed_out": [
+          {
+            "held_out_seed": 13,
+            "n_blocks": 4,
+            "mean_diff": 0.028114552960401357,
+            "t_stat": 11.41842307777469,
+            "p_value": 0.0014414148624296301
+          },
+          {
+            "held_out_seed": 29,
+            "n_blocks": 4,
+            "mean_diff": 0.029771764510397643,
+            "t_stat": 21.931166970204075,
+            "p_value": 0.0002075125863095741
+          },
+          {
+            "held_out_seed": 47,
+            "n_blocks": 4,
+            "mean_diff": 0.02852531372072869,
+            "t_stat": 11.773750721282234,
+            "p_value": 0.0013169250801757992
+          },
+          {
+            "held_out_seed": 71,
+            "n_blocks": 4,
+            "mean_diff": 0.027503844336208987,
+            "t_stat": 11.936679644516717,
+            "p_value": 0.0012646045085901129
+          },
+          {
+            "held_out_seed": 101,
+            "n_blocks": 4,
+            "mean_diff": 0.02698096992850177,
+            "t_stat": 14.072107993835616,
+            "p_value": 0.0007772376164601004
+          }
+        ],
+        "leave_one_dataset_out": [
+          {
+            "held_out_dataset": "edge_iiot",
+            "n_blocks": 5,
+            "mean_diff": 0.027945383726356153,
+            "t_stat": 12.21321369770766,
+            "p_value": 0.0002580276278465622
+          },
+          {
+            "held_out_dataset": "uci_har",
+            "n_blocks": 5,
+            "mean_diff": 0.04208943950736247,
+            "t_stat": 20.465318373918905,
+            "p_value": 3.3666334595640195e-05
+          },
+          {
+            "held_out_dataset": "wisdm",
+            "n_blocks": 5,
+            "mean_diff": 0.014503044040024443,
+            "t_stat": 5.178164198472572,
+            "p_value": 0.006614673594084073
+          }
+        ],
+        "holm_p_value": 0.0004887936976768785,
+        "n_tests_in_family": 7
+      },
+      "final_test": {
+        "n_blocks": 5,
+        "cells_per_block": 18,
+        "block_means": [
+          {
+            "seed_block": 13,
+            "n_cells": 18,
+            "mean_diff": -0.010084543909067786
+          },
+          {
+            "seed_block": 29,
+            "n_cells": 18,
+            "mean_diff": -0.013643419007536732
+          },
+          {
+            "seed_block": 47,
+            "n_cells": 18,
+            "mean_diff": -0.008947390602498825
+          },
+          {
+            "seed_block": 71,
+            "n_cells": 18,
+            "mean_diff": -0.01061805283556815
+          },
+          {
+            "seed_block": 101,
+            "n_cells": 18,
+            "mean_diff": -0.007757728012765915
+          }
+        ],
+        "mean_diff": -0.010210226873487481,
+        "sd": 0.0022123761299423696,
+        "sd_definition": "sample SD across independent seed-block means (ddof=1)",
+        "t_stat": -10.319565939001462,
+        "df": 4,
+        "p_value": 0.0004975028760299957,
+        "ci_low": -0.012957254664522296,
+        "ci_high": -0.00746319908245267,
+        "leave_one_seed_out": [
+          {
+            "held_out_seed": 13,
+            "n_blocks": 4,
+            "mean_diff": -0.010241647614592404,
+            "t_stat": -8.022146712302636,
+            "p_value": 0.004044109349557035
+          },
+          {
+            "held_out_seed": 29,
+            "n_blocks": 4,
+            "mean_diff": -0.009351928839975168,
+            "t_stat": -14.717986813215578,
+            "p_value": 0.0006803849030957793
+          },
+          {
+            "held_out_seed": 47,
+            "n_blocks": 4,
+            "mean_diff": -0.010525935941234646,
+            "t_stat": -8.695214589176206,
+            "p_value": 0.0032013130490646823
+          },
+          {
+            "held_out_seed": 71,
+            "n_blocks": 4,
+            "mean_diff": -0.010108270382967317,
+            "t_stat": -7.9560356581788385,
+            "p_value": 0.004142059031687571
+          },
+          {
+            "held_out_seed": 101,
+            "n_blocks": 4,
+            "mean_diff": -0.010823351588667875,
+            "t_stat": -10.796396838577245,
+            "p_value": 0.0016997349762619275
+          }
+        ],
+        "leave_one_dataset_out": [
+          {
+            "held_out_dataset": "edge_iiot",
+            "n_blocks": 5,
+            "mean_diff": -0.013221830607551954,
+            "t_stat": -7.424564777027444,
+            "p_value": 0.0017566612704332644
+          },
+          {
+            "held_out_dataset": "uci_har",
+            "n_blocks": 5,
+            "mean_diff": -0.014721112805986739,
+            "t_stat": -10.656860564559459,
+            "p_value": 0.0004390974481135017
+          },
+          {
+            "held_out_dataset": "wisdm",
+            "n_blocks": 5,
+            "mean_diff": -0.002687737206923752,
+            "t_stat": -2.723687691405348,
+            "p_value": 0.052785537551139225
+          }
+        ],
+        "holm_p_value": 0.002985017256179974,
+        "n_tests_in_family": 7
+      }
+    },
+    {
+      "baseline": "topk2_capped_gr_05",
+      "n_cells": 90,
+      "matched_val": {
+        "n_blocks": 5,
+        "cells_per_block": 18,
+        "block_means": [
+          {
+            "seed_block": 13,
+            "n_cells": 18,
+            "mean_diff": 0.02653831917807596
+          },
+          {
+            "seed_block": 29,
+            "n_cells": 18,
+            "mean_diff": 0.02354371464251785
+          },
+          {
+            "seed_block": 47,
+            "n_cells": 18,
+            "mean_diff": 0.023562798943417645
+          },
+          {
+            "seed_block": 71,
+            "n_cells": 18,
+            "mean_diff": 0.029566416450087694
+          },
+          {
+            "seed_block": 101,
+            "n_cells": 18,
+            "mean_diff": 0.02546743235845926
+          }
+        ],
+        "mean_diff": 0.025735736314511683,
+        "sd": 0.0024958391572778064,
+        "sd_definition": "sample SD across independent seed-block means (ddof=1)",
+        "t_stat": 23.05711715534745,
+        "df": 4,
+        "p_value": 2.0965474498870103e-05,
+        "ci_low": 0.022636742687612607,
+        "ci_high": 0.02883472994141076,
+        "leave_one_seed_out": [
+          {
+            "held_out_seed": 13,
+            "n_blocks": 4,
+            "mean_diff": 0.02553509059862061,
+            "t_stat": 18.014172017907434,
+            "p_value": 0.00037310476654515344
+          },
+          {
+            "held_out_seed": 29,
+            "n_blocks": 4,
+            "mean_diff": 0.02628374173251014,
+            "t_stat": 20.937486484721763,
+            "p_value": 0.00023830991192132537
+          },
+          {
+            "held_out_seed": 47,
+            "n_blocks": 4,
+            "mean_diff": 0.026278970657285194,
+            "t_stat": 20.87628921448033,
+            "p_value": 0.00024040030710317925
+          },
+          {
+            "held_out_seed": 71,
+            "n_blocks": 4,
+            "mean_diff": 0.02477806628061768,
+            "t_stat": 33.47619567701151,
+            "p_value": 5.859614979294346e-05
+          },
+          {
+            "held_out_seed": 101,
+            "n_blocks": 4,
+            "mean_diff": 0.02580281230352479,
+            "t_stat": 17.938936524321697,
+            "p_value": 0.0003777839373813386
+          }
+        ],
+        "leave_one_dataset_out": [
+          {
+            "held_out_dataset": "edge_iiot",
+            "n_blocks": 5,
+            "mean_diff": 0.02315989008303658,
+            "t_stat": 12.954848195402274,
+            "p_value": 0.00020481623478617875
+          },
+          {
+            "held_out_dataset": "uci_har",
+            "n_blocks": 5,
+            "mean_diff": 0.03490876872842689,
+            "t_stat": 38.350140083514475,
+            "p_value": 2.761324111799045e-06
+          },
+          {
+            "held_out_dataset": "wisdm",
+            "n_blocks": 5,
+            "mean_diff": 0.019138550132071587,
+            "t_stat": 7.82091576624212,
+            "p_value": 0.0014428096081583429
+          }
+        ],
+        "holm_p_value": 0.00010482737249435051,
+        "n_tests_in_family": 7
+      },
+      "final_test": {
+        "n_blocks": 5,
+        "cells_per_block": 18,
+        "block_means": [
+          {
+            "seed_block": 13,
+            "n_cells": 18,
+            "mean_diff": -0.008923150571419548
+          },
+          {
+            "seed_block": 29,
+            "n_cells": 18,
+            "mean_diff": -0.012052109095389856
+          },
+          {
+            "seed_block": 47,
+            "n_cells": 18,
+            "mean_diff": -0.010355957976478168
+          },
+          {
+            "seed_block": 71,
+            "n_cells": 18,
+            "mean_diff": -0.010446036530099036
+          },
+          {
+            "seed_block": 101,
+            "n_cells": 18,
+            "mean_diff": -0.008838862512104797
+          }
+        ],
+        "mean_diff": -0.01012322333709828,
+        "sd": 0.0013199177446136972,
+        "sd_definition": "sample SD across independent seed-block means (ddof=1)",
+        "t_stat": -17.149716810413068,
+        "df": 4,
+        "p_value": 6.781766841749193e-05,
+        "ci_low": -0.01176211768117542,
+        "ci_high": -0.008484328993021144,
+        "leave_one_seed_out": [
+          {
+            "held_out_seed": 13,
+            "n_blocks": 4,
+            "mean_diff": -0.010423241528517964,
+            "t_stat": -15.882198274077743,
+            "p_value": 0.0005427192077929126
+          },
+          {
+            "held_out_seed": 29,
+            "n_blocks": 4,
+            "mean_diff": -0.009641001897525387,
+            "t_stat": -21.936020760705624,
+            "p_value": 0.00020737555045623827
+          },
+          {
+            "held_out_seed": 47,
+            "n_blocks": 4,
+            "mean_diff": -0.010065039677253309,
+            "t_stat": -13.272395820535346,
+            "p_value": 0.0009243104147288716
+          },
+          {
+            "held_out_seed": 71,
+            "n_blocks": 4,
+            "mean_diff": -0.010042520038848092,
+            "t_stat": -13.30312973439154,
+            "p_value": 0.0009180041804711634
+          },
+          {
+            "held_out_seed": 101,
+            "n_blocks": 4,
+            "mean_diff": -0.010444313543346653,
+            "t_stat": -16.333280699413688,
+            "p_value": 0.0004993680380168619
+          }
+        ],
+        "leave_one_dataset_out": [
+          {
+            "held_out_dataset": "edge_iiot",
+            "n_blocks": 5,
+            "mean_diff": -0.013297646252558032,
+            "t_stat": -7.749771534826637,
+            "p_value": 0.0014936975114329012
+          },
+          {
+            "held_out_dataset": "uci_har",
+            "n_blocks": 5,
+            "mean_diff": -0.013609660510269192,
+            "t_stat": -14.062917299679265,
+            "p_value": 0.00014837118222585843
+          },
+          {
+            "held_out_dataset": "wisdm",
+            "n_blocks": 5,
+            "mean_diff": -0.0034623632484676184,
+            "t_stat": -2.129264285326498,
+            "p_value": 0.10029087102660102
+          }
+        ],
+        "holm_p_value": 0.0004747236789224435,
+        "n_tests_in_family": 7
+      }
+    },
+    {
+      "baseline": "stc_capped_gr_02",
+      "n_cells": 90,
+      "matched_val": {
+        "n_blocks": 5,
+        "cells_per_block": 18,
+        "block_means": [
+          {
+            "seed_block": 13,
+            "n_cells": 18,
+            "mean_diff": -0.0020444954367435622
+          },
+          {
+            "seed_block": 29,
+            "n_cells": 18,
+            "mean_diff": -0.0036275444492254944
+          },
+          {
+            "seed_block": 47,
+            "n_cells": 18,
+            "mean_diff": -0.0073970495815428245
+          },
+          {
+            "seed_block": 71,
+            "n_cells": 18,
+            "mean_diff": -0.008373559999455228
+          },
+          {
+            "seed_block": 101,
+            "n_cells": 18,
+            "mean_diff": -0.006241966715871451
+          }
+        ],
+        "mean_diff": -0.0055369232365677125,
+        "sd": 0.002638486485756614,
+        "sd_definition": "sample SD across independent seed-block means (ddof=1)",
+        "t_stat": -4.692438945584818,
+        "df": 4,
+        "p_value": 0.009360775686875943,
+        "ci_low": -0.00881303691567887,
+        "ci_high": -0.0022608095574565565,
+        "leave_one_seed_out": [
+          {
+            "held_out_seed": 13,
+            "n_blocks": 4,
+            "mean_diff": -0.006410030186523749,
+            "t_stat": -6.255516948894568,
+            "p_value": 0.008243340459714239
+          },
+          {
+            "held_out_seed": 29,
+            "n_blocks": 4,
+            "mean_diff": -0.006014267933403266,
+            "t_stat": -4.317131935533326,
+            "p_value": 0.022896508910532378
+          },
+          {
+            "held_out_seed": 47,
+            "n_blocks": 4,
+            "mean_diff": -0.005071891650323934,
+            "t_stat": -3.6226753057881624,
+            "p_value": 0.03617923232353126
+          },
+          {
+            "held_out_seed": 71,
+            "n_blocks": 4,
+            "mean_diff": -0.004827764045845833,
+            "t_stat": -3.9652386588128876,
+            "p_value": 0.02865495229414096
+          },
+          {
+            "held_out_seed": 101,
+            "n_blocks": 4,
+            "mean_diff": -0.005360662366741778,
+            "t_stat": -3.5589709959723552,
+            "p_value": 0.03784788242678833
+          }
+        ],
+        "leave_one_dataset_out": [
+          {
+            "held_out_dataset": "edge_iiot",
+            "n_blocks": 5,
+            "mean_diff": -0.0032324531288858843,
+            "t_stat": -1.51854715264949,
+            "p_value": 0.2034922587937144
+          },
+          {
+            "held_out_dataset": "uci_har",
+            "n_blocks": 5,
+            "mean_diff": -0.007848587114761569,
+            "t_stat": -9.769058620026335,
+            "p_value": 0.0006151704075409038
+          },
+          {
+            "held_out_dataset": "wisdm",
+            "n_blocks": 5,
+            "mean_diff": -0.005529729466055683,
+            "t_stat": -3.3466678705881434,
+            "p_value": 0.02865746454000797
+          }
+        ],
+        "holm_p_value": 0.009360775686875943,
+        "n_tests_in_family": 7
+      },
+      "final_test": {
+        "n_blocks": 5,
+        "cells_per_block": 18,
+        "block_means": [
+          {
+            "seed_block": 13,
+            "n_cells": 18,
+            "mean_diff": 0.005382023740269557
+          },
+          {
+            "seed_block": 29,
+            "n_cells": 18,
+            "mean_diff": -0.0017851895108718682
+          },
+          {
+            "seed_block": 47,
+            "n_cells": 18,
+            "mean_diff": 0.0005341981150019074
+          },
+          {
+            "seed_block": 71,
+            "n_cells": 18,
+            "mean_diff": 0.008353874648149517
+          },
+          {
+            "seed_block": 101,
+            "n_cells": 18,
+            "mean_diff": -0.003943782729746066
+          }
+        ],
+        "mean_diff": 0.0017082248525606095,
+        "sd": 0.0050790976530908916,
+        "sd_definition": "sample SD across independent seed-block means (ddof=1)",
+        "t_stat": 0.752044388998032,
+        "df": 4,
+        "p_value": 0.4938568726327128,
+        "ci_low": -0.004598307846643583,
+        "ci_high": 0.008014757551764801,
+        "leave_one_seed_out": [
+          {
+            "held_out_seed": 13,
+            "n_blocks": 4,
+            "mean_diff": 0.0007897751306333725,
+            "t_stat": 0.2944716965195771,
+            "p_value": 0.7875979841260433
+          },
+          {
+            "held_out_seed": 29,
+            "n_blocks": 4,
+            "mean_diff": 0.002581578443418729,
+            "t_stat": 0.9536687011232656,
+            "p_value": 0.4106071640494501
+          },
+          {
+            "held_out_seed": 47,
+            "n_blocks": 4,
+            "mean_diff": 0.002001731536950285,
+            "t_stat": 0.6883925578216221,
+            "p_value": 0.5406612213611615
+          },
+          {
+            "held_out_seed": 71,
+            "n_blocks": 4,
+            "mean_diff": 4.6812403663382476e-05,
+            "t_stat": 0.02341032207650525,
+            "p_value": 0.9827930461511818
+          },
+          {
+            "held_out_seed": 101,
+            "n_blocks": 4,
+            "mean_diff": 0.003121226748137278,
+            "t_stat": 1.3594402387924547,
+            "p_value": 0.26716785574188007
+          }
+        ],
+        "leave_one_dataset_out": [
+          {
+            "held_out_dataset": "edge_iiot",
+            "n_blocks": 5,
+            "mean_diff": 0.0006972054472645475,
+            "t_stat": 0.2629246257361735,
+            "p_value": 0.8055959026854255
+          },
+          {
+            "held_out_dataset": "uci_har",
+            "n_blocks": 5,
+            "mean_diff": 0.001854923583311769,
+            "t_stat": 0.5159904270224428,
+            "p_value": 0.6330725239362363
+          },
+          {
+            "held_out_dataset": "wisdm",
+            "n_blocks": 5,
+            "mean_diff": 0.0025725455271055114,
+            "t_stat": 2.546852244917004,
+            "p_value": 0.0635171614579773
+          }
+        ],
+        "holm_p_value": 0.9877137452654255,
+        "n_tests_in_family": 7
+      }
+    },
+    {
+      "baseline": "stc_capped_gr",
+      "n_cells": 45,
+      "matched_val": {
+        "n_blocks": 5,
+        "cells_per_block": 9,
+        "block_means": [
+          {
+            "seed_block": 13,
+            "n_cells": 9,
+            "mean_diff": 0.02393082846794925
+          },
+          {
+            "seed_block": 29,
+            "n_cells": 9,
+            "mean_diff": 0.02072168204157914
+          },
+          {
+            "seed_block": 47,
+            "n_cells": 9,
+            "mean_diff": 0.020151142383319515
+          },
+          {
+            "seed_block": 71,
+            "n_cells": 9,
+            "mean_diff": 0.016550692599103682
+          },
+          {
+            "seed_block": 101,
+            "n_cells": 9,
+            "mean_diff": 0.017150353533826625
+          }
+        ],
+        "mean_diff": 0.019700939805155644,
+        "sd": 0.0029818661506246544,
+        "sd_definition": "sample SD across independent seed-block means (ddof=1)",
+        "t_stat": 14.773513766112922,
+        "df": 4,
+        "p_value": 0.00012219842441921962,
+        "ci_low": 0.015998463958462567,
+        "ci_high": 0.02340341565184872,
+        "leave_one_seed_out": [
+          {
+            "held_out_seed": 13,
+            "n_blocks": 4,
+            "mean_diff": 0.01864346763945724,
+            "t_stat": 17.775071059179254,
+            "p_value": 0.00038824898758944577
+          },
+          {
+            "held_out_seed": 29,
+            "n_blocks": 4,
+            "mean_diff": 0.019445754246049766,
+            "t_stat": 11.507956876612429,
+            "p_value": 0.0014086226325276466
+          },
+          {
+            "held_out_seed": 47,
+            "n_blocks": 4,
+            "mean_diff": 0.019588389160614676,
+            "t_stat": 11.418881776504554,
+            "p_value": 0.0014412442928834154
+          },
+          {
+            "held_out_seed": 71,
+            "n_blocks": 4,
+            "mean_diff": 0.020488501606668635,
+            "t_stat": 14.747617870297699,
+            "p_value": 0.0006763365698999513
+          },
+          {
+            "held_out_seed": 101,
+            "n_blocks": 4,
+            "mean_diff": 0.020338586372987896,
+            "t_stat": 13.451320479756893,
+            "p_value": 0.0008883864990724204
+          }
+        ],
+        "leave_one_dataset_out": [
+          {
+            "held_out_dataset": "edge_iiot",
+            "n_blocks": 5,
+            "mean_diff": 0.01345360470214326,
+            "t_stat": 7.603288136124304,
+            "p_value": 0.001605652139396751
+          },
+          {
+            "held_out_dataset": "uci_har",
+            "n_blocks": 5,
+            "mean_diff": 0.02738702516464401,
+            "t_stat": 15.65180123750789,
+            "p_value": 9.731210979303871e-05
+          },
+          {
+            "held_out_dataset": "wisdm",
+            "n_blocks": 5,
+            "mean_diff": 0.018262189548679662,
+            "t_stat": 8.500171843381272,
+            "p_value": 0.001050496839446391
+          }
+        ],
+        "holm_p_value": 0.0004887936976768785,
+        "n_tests_in_family": 7
+      },
+      "final_test": {
+        "n_blocks": 5,
+        "cells_per_block": 9,
+        "block_means": [
+          {
+            "seed_block": 13,
+            "n_cells": 9,
+            "mean_diff": -0.00640570753035824
+          },
+          {
+            "seed_block": 29,
+            "n_cells": 9,
+            "mean_diff": -0.009405623735141224
+          },
+          {
+            "seed_block": 47,
+            "n_cells": 9,
+            "mean_diff": -0.012470837526306313
+          },
+          {
+            "seed_block": 71,
+            "n_cells": 9,
+            "mean_diff": 0.0024252203625445804
+          },
+          {
+            "seed_block": 101,
+            "n_cells": 9,
+            "mean_diff": -0.010584700988648253
+          }
+        ],
+        "mean_diff": -0.00728832988358189,
+        "sd": 0.005859596013922336,
+        "sd_definition": "sample SD across independent seed-block means (ddof=1)",
+        "t_stat": -2.781284072043578,
+        "df": 4,
+        "p_value": 0.049753139240822954,
+        "ci_low": -0.014563979298087535,
+        "ci_high": -1.268046907624415e-05,
+        "leave_one_seed_out": [
+          {
+            "held_out_seed": 13,
+            "n_blocks": 4,
+            "mean_diff": -0.007508985471887802,
+            "t_stat": -2.2275083436776675,
+            "p_value": 0.11225624860009573
+          },
+          {
+            "held_out_seed": 29,
+            "n_blocks": 4,
+            "mean_diff": -0.006759006420692056,
+            "t_stat": -2.039959678551275,
+            "p_value": 0.13405186673371622
+          },
+          {
+            "held_out_seed": 47,
+            "n_blocks": 4,
+            "mean_diff": -0.005992702972900784,
+            "t_stat": -2.0379092158451684,
+            "p_value": 0.13431668696472826
+          },
+          {
+            "held_out_seed": 71,
+            "n_blocks": 4,
+            "mean_diff": -0.009716717445113508,
+            "t_stat": -7.642407055046738,
+            "p_value": 0.004651992505755386
+          },
+          {
+            "held_out_seed": 101,
+            "n_blocks": 4,
+            "mean_diff": -0.006464237107315299,
+            "t_stat": -2.0129047210818976,
+            "p_value": 0.13759636358329755
+          }
+        ],
+        "leave_one_dataset_out": [
+          {
+            "held_out_dataset": "edge_iiot",
+            "n_blocks": 5,
+            "mean_diff": -0.013177714259788573,
+            "t_stat": -7.172129750741275,
+            "p_value": 0.0020011033811692647
+          },
+          {
+            "held_out_dataset": "uci_har",
+            "n_blocks": 5,
+            "mean_diff": -0.010215648947236634,
+            "t_stat": -3.1235214911654436,
+            "p_value": 0.035405969770979734
+          },
+          {
+            "held_out_dataset": "wisdm",
+            "n_blocks": 5,
+            "mean_diff": 0.0015283735562795385,
+            "t_stat": 0.4982620485286615,
+            "p_value": 0.6444506863471126
+          }
+        ],
+        "holm_p_value": 0.19901255696329181,
+        "n_tests_in_family": 7
+      }
+    },
+    {
+      "baseline": "dense_sign_ef",
+      "n_cells": 75,
+      "matched_val": {
+        "n_blocks": 5,
+        "cells_per_block": 15,
+        "block_means": [
+          {
+            "seed_block": 13,
+            "n_cells": 15,
+            "mean_diff": 0.09779525427860246
+          },
+          {
+            "seed_block": 29,
+            "n_cells": 15,
+            "mean_diff": 0.07250484127478468
+          },
+          {
+            "seed_block": 47,
+            "n_cells": 15,
+            "mean_diff": 0.0736383974196856
+          },
+          {
+            "seed_block": 71,
+            "n_cells": 15,
+            "mean_diff": 0.10149050312776896
+          },
+          {
+            "seed_block": 101,
+            "n_cells": 15,
+            "mean_diff": 0.062323554399722716
+          }
+        ],
+        "mean_diff": 0.08155051010011288,
+        "sd": 0.017143486463068142,
+        "sd_definition": "sample SD across independent seed-block means (ddof=1)",
+        "t_stat": 10.63683776205463,
+        "df": 4,
+        "p_value": 0.0004423183701883891,
+        "ci_low": 0.06026406015522759,
+        "ci_high": 0.10283696004499818,
+        "leave_one_seed_out": [
+          {
+            "held_out_seed": 13,
+            "n_blocks": 4,
+            "mean_diff": 0.07748932405549049,
+            "t_stat": 9.230307025553197,
+            "p_value": 0.002690105873448647
+          },
+          {
+            "held_out_seed": 29,
+            "n_blocks": 4,
+            "mean_diff": 0.08381192730644493,
+            "t_stat": 8.862016957857023,
+            "p_value": 0.003029110833868252
+          },
+          {
+            "held_out_seed": 47,
+            "n_blocks": 4,
+            "mean_diff": 0.08352853827021971,
+            "t_stat": 8.734820572949507,
+            "p_value": 0.003159275387293486
+          },
+          {
+            "held_out_seed": 71,
+            "n_blocks": 4,
+            "mean_diff": 0.07656551184319886,
+            "t_stat": 10.18167734594326,
+            "p_value": 0.0020189850639555176
+          },
+          {
+            "held_out_seed": 101,
+            "n_blocks": 4,
+            "mean_diff": 0.08635724902521043,
+            "t_stat": 11.199326517411581,
+            "p_value": 0.0015260477969650395
+          }
+        ],
+        "leave_one_dataset_out": [
+          {
+            "held_out_dataset": "edge_iiot",
+            "n_blocks": 5,
+            "mean_diff": 0.09089247705651983,
+            "t_stat": 9.362675219692065,
+            "p_value": 0.0007248095560570294
+          },
+          {
+            "held_out_dataset": "uci_har",
+            "n_blocks": 5,
+            "mean_diff": 0.08245099144442287,
+            "t_stat": 22.231131090653992,
+            "p_value": 2.4236468237041713e-05
+          },
+          {
+            "held_out_dataset": "wisdm",
+            "n_blocks": 5,
+            "mean_diff": 0.07130806179939597,
+            "t_stat": 7.09238139642083,
+            "p_value": 0.0020869397927841733
+          }
+        ],
+        "holm_p_value": 0.0008846367403767782,
+        "n_tests_in_family": 7
+      },
+      "final_test": {
+        "n_blocks": 5,
+        "cells_per_block": 15,
+        "block_means": [
+          {
+            "seed_block": 13,
+            "n_cells": 15,
+            "mean_diff": 0.006749069600593956
+          },
+          {
+            "seed_block": 29,
+            "n_cells": 15,
+            "mean_diff": 0.005459492584758881
+          },
+          {
+            "seed_block": 47,
+            "n_cells": 15,
+            "mean_diff": -0.005429199787707221
+          },
+          {
+            "seed_block": 71,
+            "n_cells": 15,
+            "mean_diff": 0.005216583181230472
+          },
+          {
+            "seed_block": 101,
+            "n_cells": 15,
+            "mean_diff": -0.010784313254775952
+          }
+        ],
+        "mean_diff": 0.00024232646482002726,
+        "sd": 0.007874845267965759,
+        "sd_definition": "sample SD across independent seed-block means (ddof=1)",
+        "t_stat": 0.06880877396906175,
+        "df": 4,
+        "p_value": 0.9484442602877851,
+        "ci_low": -0.009535585395838328,
+        "ci_high": 0.010020238325478383,
+        "leave_one_seed_out": [
+          {
+            "held_out_seed": 13,
+            "n_blocks": 4,
+            "mean_diff": -0.001384359319123455,
+            "t_stat": -0.343302321543675,
+            "p_value": 0.7540208898894484
+          },
+          {
+            "held_out_seed": 29,
+            "n_blocks": 4,
+            "mean_diff": -0.0010619650651646861,
+            "t_stat": -0.251457338629142,
+            "p_value": 0.8177014504773471
+          },
+          {
+            "held_out_seed": 47,
+            "n_blocks": 4,
+            "mean_diff": 0.001660208027951839,
+            "t_stat": 0.3989177427236523,
+            "p_value": 0.7166523985142541
+          },
+          {
+            "held_out_seed": 71,
+            "n_blocks": 4,
+            "mean_diff": -0.0010012377142825841,
+            "t_stat": -0.2353825117734129,
+            "p_value": 0.8290646867840625
+          },
+          {
+            "held_out_seed": 101,
+            "n_blocks": 4,
+            "mean_diff": 0.0029989863947190217,
+            "t_stat": 1.0599194637608096,
+            "p_value": 0.3669602870063248
+          }
+        ],
+        "leave_one_dataset_out": [
+          {
+            "held_out_dataset": "edge_iiot",
+            "n_blocks": 5,
+            "mean_diff": -0.005696202531645567,
+            "t_stat": -1.0150000927038063,
+            "p_value": 0.36750925228330744
+          },
+          {
+            "held_out_dataset": "uci_har",
+            "n_blocks": 5,
+            "mean_diff": 0.00036348969723004056,
+            "t_stat": 0.07427499605963102,
+            "p_value": 0.944357685131339
+          },
+          {
+            "held_out_dataset": "wisdm",
+            "n_blocks": 5,
+            "mean_diff": 0.006059692228875609,
+            "t_stat": 2.5595385893955425,
+            "p_value": 0.06266869210003874
+          }
+        ],
+        "holm_p_value": 0.9877137452654255,
+        "n_tests_in_family": 7
+      }
+    },
+    {
+      "baseline": "anycost_rate_map",
+      "n_cells": 45,
+      "matched_val": {
+        "n_blocks": 5,
+        "cells_per_block": 9,
+        "block_means": [
+          {
+            "seed_block": 13,
+            "n_cells": 9,
+            "mean_diff": 0.1109733532980848
+          },
+          {
+            "seed_block": 29,
+            "n_cells": 9,
+            "mean_diff": 0.10776033069557098
+          },
+          {
+            "seed_block": 47,
+            "n_cells": 9,
+            "mean_diff": 0.09786192154447854
+          },
+          {
+            "seed_block": 71,
+            "n_cells": 9,
+            "mean_diff": 0.1190184102352686
+          },
+          {
+            "seed_block": 101,
+            "n_cells": 9,
+            "mean_diff": 0.09664328522110863
+          }
+        ],
+        "mean_diff": 0.10645146019890231,
+        "sd": 0.009355070324226175,
+        "sd_definition": "sample SD across independent seed-block means (ddof=1)",
+        "t_stat": 25.44424499861237,
+        "df": 4,
+        "p_value": 1.4168831559990467e-05,
+        "ci_low": 0.09483560617664626,
+        "ci_high": 0.11806731422115836,
+        "leave_one_seed_out": [
+          {
+            "held_out_seed": 13,
+            "n_blocks": 4,
+            "mean_diff": 0.10532098692410669,
+            "t_stat": 20.253100754882905,
+            "p_value": 0.00026314655416796766
+          },
+          {
+            "held_out_seed": 29,
+            "n_blocks": 4,
+            "mean_diff": 0.10612424257473516,
+            "t_stat": 19.708817885833653,
+            "p_value": 0.0002854161873440795
+          },
+          {
+            "held_out_seed": 47,
+            "n_blocks": 4,
+            "mean_diff": 0.10859884486250826,
+            "t_stat": 23.42810660813926,
+            "p_value": 0.00017037976302982418
+          },
+          {
+            "held_out_seed": 71,
+            "n_blocks": 4,
+            "mean_diff": 0.10330972268981073,
+            "t_stat": 28.96479842270843,
+            "p_value": 9.036469324469952e-05
+          },
+          {
+            "held_out_seed": 101,
+            "n_blocks": 4,
+            "mean_diff": 0.10890350394335073,
+            "t_stat": 24.88510731972534,
+            "p_value": 0.0001422765256880456
+          }
+        ],
+        "leave_one_dataset_out": [
+          {
+            "held_out_dataset": "edge_iiot",
+            "n_blocks": 5,
+            "mean_diff": 0.11466276365445449,
+            "t_stat": 25.756511492862113,
+            "p_value": 1.3497436780061985e-05
+          },
+          {
+            "held_out_dataset": "uci_har",
+            "n_blocks": 5,
+            "mean_diff": 0.12115582625892744,
+            "t_stat": 22.63829127432475,
+            "p_value": 2.2550088618577736e-05
+          },
+          {
+            "held_out_dataset": "wisdm",
+            "n_blocks": 5,
+            "mean_diff": 0.08353579068332499,
+            "t_stat": 16.37567554386184,
+            "p_value": 8.140179585395196e-05
+          }
+        ],
+        "holm_p_value": 8.50129893599428e-05,
+        "n_tests_in_family": 7
+      },
+      "final_test": {
+        "n_blocks": 5,
+        "cells_per_block": 9,
+        "block_means": [
+          {
+            "seed_block": 13,
+            "n_cells": 9,
+            "mean_diff": -0.00455573171946077
+          },
+          {
+            "seed_block": 29,
+            "n_cells": 9,
+            "mean_diff": -0.004590570773441684
+          },
+          {
+            "seed_block": 47,
+            "n_cells": 9,
+            "mean_diff": -0.015080245650520734
+          },
+          {
+            "seed_block": 71,
+            "n_cells": 9,
+            "mean_diff": 0.0020503669957301846
+          },
+          {
+            "seed_block": 101,
+            "n_cells": 9,
+            "mean_diff": -0.008529431616741226
+          }
+        ],
+        "mean_diff": -0.006141122552886846,
+        "sd": 0.006277541674088964,
+        "sd_definition": "sample SD across independent seed-block means (ddof=1)",
+        "t_stat": -2.187475320648493,
+        "df": 4,
+        "p_value": 0.09395654661533977,
+        "ci_low": -0.013935720046826899,
+        "ci_high": 0.001653474941053207,
+        "leave_one_seed_out": [
+          {
+            "held_out_seed": 13,
+            "n_blocks": 4,
+            "mean_diff": -0.006537470261243366,
+            "t_stat": -1.8220176068736558,
+            "p_value": 0.16598599663842709
+          },
+          {
+            "held_out_seed": 29,
+            "n_blocks": 4,
+            "mean_diff": -0.006528760497748136,
+            "t_stat": -1.8187864431308032,
+            "p_value": 0.16652223865944132
+          },
+          {
+            "held_out_seed": 47,
+            "n_blocks": 4,
+            "mean_diff": -0.003906341778478374,
+            "t_stat": -1.7807496085527708,
+            "p_value": 0.1729873935193964
+          },
+          {
+            "held_out_seed": 71,
+            "n_blocks": 4,
+            "mean_diff": -0.008188994940041104,
+            "t_stat": -3.303140059019613,
+            "p_value": 0.04562593351796009
+          },
+          {
+            "held_out_seed": 101,
+            "n_blocks": 4,
+            "mean_diff": -0.005544045286923251,
+            "t_stat": -1.565485352784365,
+            "p_value": 0.21543998724902905
+          }
+        ],
+        "leave_one_dataset_out": [
+          {
+            "held_out_dataset": "edge_iiot",
+            "n_blocks": 5,
+            "mean_diff": -0.010783730798344701,
+            "t_stat": -2.6218480925962084,
+            "p_value": 0.05868549886603499
+          },
+          {
+            "held_out_dataset": "uci_har",
+            "n_blocks": 5,
+            "mean_diff": -0.009588971133612484,
+            "t_stat": -2.5971749979734384,
+            "p_value": 0.06022696203486196
+          },
+          {
+            "held_out_dataset": "wisdm",
+            "n_blocks": 5,
+            "mean_diff": 0.0019493342732966473,
+            "t_stat": 0.8647225341093776,
+            "p_value": 0.4359672045885599
+          }
+        ],
+        "holm_p_value": 0.2818696398460193,
+        "n_tests_in_family": 7
+      }
+    },
+    {
+      "baseline": "fedsparq",
+      "n_cells": 45,
+      "matched_val": {
+        "n_blocks": 5,
+        "cells_per_block": 9,
+        "block_means": [
+          {
+            "seed_block": 13,
+            "n_cells": 9,
+            "mean_diff": 0.2903040216095661
+          },
+          {
+            "seed_block": 29,
+            "n_cells": 9,
+            "mean_diff": 0.28703058849385016
+          },
+          {
+            "seed_block": 47,
+            "n_cells": 9,
+            "mean_diff": 0.30050339466524034
+          },
+          {
+            "seed_block": 71,
+            "n_cells": 9,
+            "mean_diff": 0.34211028251593817
+          },
+          {
+            "seed_block": 101,
+            "n_cells": 9,
+            "mean_diff": 0.28868517301089763
+          }
+        ],
+        "mean_diff": 0.30172669205909847,
+        "sd": 0.02317792545712021,
+        "sd_definition": "sample SD across independent seed-block means (ddof=1)",
+        "t_stat": 29.10879126427726,
+        "df": 4,
+        "p_value": 8.291732268532202e-06,
+        "ci_low": 0.27294749646594185,
+        "ci_high": 0.3305058876522552,
+        "leave_one_seed_out": [
+          {
+            "held_out_seed": 13,
+            "n_blocks": 4,
+            "mean_diff": 0.30458235967148156,
+            "t_stat": 23.677241187630628,
+            "p_value": 0.00016508043949676357
+          },
+          {
+            "held_out_seed": 29,
+            "n_blocks": 4,
+            "mean_diff": 0.30540071795041057,
+            "t_stat": 24.40671631563327,
+            "p_value": 0.00015077323986670087
+          },
+          {
+            "held_out_seed": 47,
+            "n_blocks": 4,
+            "mean_diff": 0.302032516407563,
+            "t_stat": 22.580256654265607,
+            "p_value": 0.00019020686857601098
+          },
+          {
+            "held_out_seed": 71,
+            "n_blocks": 4,
+            "mean_diff": 0.29163079444488854,
+            "t_stat": 96.18183453140882,
+            "p_value": 2.477550966634973e-06
+          },
+          {
+            "held_out_seed": 101,
+            "n_blocks": 4,
+            "mean_diff": 0.3049870718211487,
+            "t_stat": 24.009871529966023,
+            "p_value": 0.00015834186633191205
+          }
+        ],
+        "leave_one_dataset_out": [
+          {
+            "held_out_dataset": "edge_iiot",
+            "n_blocks": 5,
+            "mean_diff": 0.3561495759011239,
+            "t_stat": 24.603932685779835,
+            "p_value": 1.619441962637701e-05
+          },
+          {
+            "held_out_dataset": "uci_har",
+            "n_blocks": 5,
+            "mean_diff": 0.26825373476673164,
+            "t_stat": 34.653239281117585,
+            "p_value": 4.1377923787551905e-06
+          },
+          {
+            "held_out_dataset": "wisdm",
+            "n_blocks": 5,
+            "mean_diff": 0.28077676550943986,
+            "t_stat": 20.02108978942859,
+            "p_value": 3.672922041153269e-05
+          }
+        ],
+        "holm_p_value": 5.804212587972542e-05,
+        "n_tests_in_family": 7
+      },
+      "final_test": {
+        "n_blocks": 5,
+        "cells_per_block": 9,
+        "block_means": [
+          {
+            "seed_block": 13,
+            "n_cells": 9,
+            "mean_diff": 0.09024241743165855
+          },
+          {
+            "seed_block": 29,
+            "n_cells": 9,
+            "mean_diff": 0.04581350410845053
+          },
+          {
+            "seed_block": 47,
+            "n_cells": 9,
+            "mean_diff": 0.03326243509274969
+          },
+          {
+            "seed_block": 71,
+            "n_cells": 9,
+            "mean_diff": 0.03630816425829124
+          },
+          {
+            "seed_block": 101,
+            "n_cells": 9,
+            "mean_diff": 0.04106070141987524
+          }
+        ],
+        "mean_diff": 0.049337444462205046,
+        "sd": 0.023357587169362516,
+        "sd_definition": "sample SD across independent seed-block means (ddof=1)",
+        "t_stat": 4.723171055883594,
+        "df": 4,
+        "p_value": 0.00915011518476566,
+        "ci_low": 0.020335169389101446,
+        "ci_high": 0.07833971953530865,
+        "leave_one_seed_out": [
+          {
+            "held_out_seed": 13,
+            "n_blocks": 4,
+            "mean_diff": 0.03911120121984167,
+            "t_stat": 14.219396006000528,
+            "p_value": 0.0007536128408738221
+          },
+          {
+            "held_out_seed": 29,
+            "n_blocks": 4,
+            "mean_diff": 0.05021842955064368,
+            "t_stat": 3.737195851795398,
+            "p_value": 0.03340892620412061
+          },
+          {
+            "held_out_seed": 47,
+            "n_blocks": 4,
+            "mean_diff": 0.05335619680456889,
+            "t_stat": 4.286479408673734,
+            "p_value": 0.023335010391795467
+          },
+          {
+            "held_out_seed": 71,
+            "n_blocks": 4,
+            "mean_diff": 0.0525947645131835,
+            "t_stat": 4.104766615754705,
+            "p_value": 0.026170216425915774
+          },
+          {
+            "held_out_seed": 101,
+            "n_blocks": 4,
+            "mean_diff": 0.051406630222787505,
+            "t_stat": 3.8890542559799024,
+            "p_value": 0.030140387301775526
+          }
+        ],
+        "leave_one_dataset_out": [
+          {
+            "held_out_dataset": "edge_iiot",
+            "n_blocks": 5,
+            "mean_diff": 0.05855260173026824,
+            "t_stat": 3.4390762088260973,
+            "p_value": 0.026315980520382025
+          },
+          {
+            "held_out_dataset": "uci_har",
+            "n_blocks": 5,
+            "mean_diff": 0.051236877879876144,
+            "t_stat": 27.69726930011383,
+            "p_value": 1.0107382081978168e-05
+          },
+          {
+            "held_out_dataset": "wisdm",
+            "n_blocks": 5,
+            "mean_diff": 0.038222853776470764,
+            "t_stat": 2.6446769425307894,
+            "p_value": 0.05729952406574996
+          }
+        ],
+        "holm_p_value": 0.0457505759238283,
+        "n_tests_in_family": 7
+      }
     }
   ],
   "grand_90_cell_minimax_regret": {
@@ -439,6 +1890,397 @@
       "mean_energy_j": 1.9565500826415885
     }
   ],
+  "wisdm_delivered_update_ledger": [
+    {
+      "regime": "Track A (100kbps)",
+      "radio_speed": "100kbps_tight",
+      "track": "track_a",
+      "alpha": null,
+      "method": "heterocomp",
+      "n_runs": 5,
+      "delivered_pct": 96.63333333333334,
+      "abstain_pct": 2.3583333333333334,
+      "lost_pct": 0.13333333333333333,
+      "energy_drop_pct": 0.875,
+      "total_kb": 648.5078125,
+      "modeled_cutoff_waste_kb": 0.759375,
+      "total_plus_waste_kb": 649.2671875,
+      "ledger_fields_source": "backward_compatible_fallback"
+    },
+    {
+      "regime": "Track A (100kbps)",
+      "radio_speed": "100kbps_tight",
+      "track": "track_a",
+      "alpha": null,
+      "method": "stc_capped_gr_02",
+      "n_runs": 5,
+      "delivered_pct": 97.89166666666667,
+      "abstain_pct": 0.0,
+      "lost_pct": 0.85,
+      "energy_drop_pct": 1.2583333333333333,
+      "total_kb": 638.1498046875,
+      "modeled_cutoff_waste_kb": 3.9294921875,
+      "total_plus_waste_kb": 642.079296875,
+      "ledger_fields_source": "backward_compatible_fallback"
+    },
+    {
+      "regime": "Track A (100kbps)",
+      "radio_speed": "100kbps_tight",
+      "track": "track_a",
+      "alpha": null,
+      "method": "stc_best_val",
+      "n_runs": 5,
+      "delivered_pct": 96.51666666666667,
+      "abstain_pct": 0.0,
+      "lost_pct": 1.0,
+      "energy_drop_pct": 2.4833333333333334,
+      "total_kb": 1188.9869140625,
+      "modeled_cutoff_waste_kb": 5.479296875,
+      "total_plus_waste_kb": 1194.4662109375,
+      "ledger_fields_source": "backward_compatible_fallback"
+    },
+    {
+      "regime": "Track A (100kbps)",
+      "radio_speed": "100kbps_tight",
+      "track": "track_a",
+      "alpha": null,
+      "method": "topk2_capped_gr_05",
+      "n_runs": 5,
+      "delivered_pct": 96.06666666666666,
+      "abstain_pct": 0.0,
+      "lost_pct": 1.2166666666666668,
+      "energy_drop_pct": 2.716666666666667,
+      "total_kb": 1337.3509765625,
+      "modeled_cutoff_waste_kb": 6.9798828125,
+      "total_plus_waste_kb": 1344.330859375,
+      "ledger_fields_source": "backward_compatible_fallback"
+    },
+    {
+      "regime": "alpha=0.5 (100kbps)",
+      "radio_speed": "100kbps_tight",
+      "track": "track_b",
+      "alpha": 0.5,
+      "method": "heterocomp",
+      "n_runs": 5,
+      "delivered_pct": 97.0,
+      "abstain_pct": 1.8399999999999999,
+      "lost_pct": 0.185,
+      "energy_drop_pct": 0.975,
+      "total_kb": 1109.242578125,
+      "modeled_cutoff_waste_kb": 2.0208984375,
+      "total_plus_waste_kb": 1111.2634765625,
+      "ledger_fields_source": "backward_compatible_fallback"
+    },
+    {
+      "regime": "alpha=0.5 (100kbps)",
+      "radio_speed": "100kbps_tight",
+      "track": "track_b",
+      "alpha": 0.5,
+      "method": "stc_capped_gr_02",
+      "n_runs": 5,
+      "delivered_pct": 97.87,
+      "abstain_pct": 0.0,
+      "lost_pct": 0.875,
+      "energy_drop_pct": 1.255,
+      "total_kb": 1067.120703125,
+      "modeled_cutoff_waste_kb": 6.844140625,
+      "total_plus_waste_kb": 1073.96484375,
+      "ledger_fields_source": "backward_compatible_fallback"
+    },
+    {
+      "regime": "alpha=0.5 (100kbps)",
+      "radio_speed": "100kbps_tight",
+      "track": "track_b",
+      "alpha": 0.5,
+      "method": "stc_best_val",
+      "n_runs": 5,
+      "delivered_pct": 95.73,
+      "abstain_pct": 0.0,
+      "lost_pct": 1.23,
+      "energy_drop_pct": 3.04,
+      "total_kb": 2689.591796875,
+      "modeled_cutoff_waste_kb": 13.73125,
+      "total_plus_waste_kb": 2703.323046875,
+      "ledger_fields_source": "backward_compatible_fallback"
+    },
+    {
+      "regime": "alpha=0.5 (100kbps)",
+      "radio_speed": "100kbps_tight",
+      "track": "track_b",
+      "alpha": 0.5,
+      "method": "topk2_capped_gr_05",
+      "n_runs": 5,
+      "delivered_pct": 96.315,
+      "abstain_pct": 0.0,
+      "lost_pct": 1.275,
+      "energy_drop_pct": 2.41,
+      "total_kb": 2242.8783203125,
+      "modeled_cutoff_waste_kb": 12.063671875,
+      "total_plus_waste_kb": 2254.9419921875,
+      "ledger_fields_source": "backward_compatible_fallback"
+    },
+    {
+      "regime": "alpha=0.1 (100kbps)",
+      "radio_speed": "100kbps_tight",
+      "track": "track_b",
+      "alpha": 0.1,
+      "method": "heterocomp",
+      "n_runs": 5,
+      "delivered_pct": 97.155,
+      "abstain_pct": 1.665,
+      "lost_pct": 0.165,
+      "energy_drop_pct": 1.0150000000000001,
+      "total_kb": 1115.9666015625,
+      "modeled_cutoff_waste_kb": 1.6537109375,
+      "total_plus_waste_kb": 1117.6203125,
+      "ledger_fields_source": "backward_compatible_fallback"
+    },
+    {
+      "regime": "alpha=0.1 (100kbps)",
+      "radio_speed": "100kbps_tight",
+      "track": "track_b",
+      "alpha": 0.1,
+      "method": "stc_capped_gr_02",
+      "n_runs": 5,
+      "delivered_pct": 97.865,
+      "abstain_pct": 0.0,
+      "lost_pct": 0.875,
+      "energy_drop_pct": 1.26,
+      "total_kb": 1069.2060546875,
+      "modeled_cutoff_waste_kb": 6.844140625,
+      "total_plus_waste_kb": 1076.0501953125,
+      "ledger_fields_source": "backward_compatible_fallback"
+    },
+    {
+      "regime": "alpha=0.1 (100kbps)",
+      "radio_speed": "100kbps_tight",
+      "track": "track_b",
+      "alpha": 0.1,
+      "method": "stc_best_val",
+      "n_runs": 5,
+      "delivered_pct": 95.72,
+      "abstain_pct": 0.0,
+      "lost_pct": 1.2349999999999999,
+      "energy_drop_pct": 3.045,
+      "total_kb": 2693.5103515625,
+      "modeled_cutoff_waste_kb": 13.8376953125,
+      "total_plus_waste_kb": 2707.348046875,
+      "ledger_fields_source": "backward_compatible_fallback"
+    },
+    {
+      "regime": "alpha=0.1 (100kbps)",
+      "radio_speed": "100kbps_tight",
+      "track": "track_b",
+      "alpha": 0.1,
+      "method": "topk2_capped_gr_05",
+      "n_runs": 5,
+      "delivered_pct": 96.31,
+      "abstain_pct": 0.0,
+      "lost_pct": 1.28,
+      "energy_drop_pct": 2.41,
+      "total_kb": 2246.8357421875,
+      "modeled_cutoff_waste_kb": 12.116015625,
+      "total_plus_waste_kb": 2258.9517578125,
+      "ledger_fields_source": "backward_compatible_fallback"
+    },
+    {
+      "regime": "rc_non_iid (100kbps)",
+      "radio_speed": "100kbps_tight",
+      "track": "rc_non_iid",
+      "alpha": 0.1,
+      "method": "heterocomp",
+      "n_runs": 5,
+      "delivered_pct": 96.915,
+      "abstain_pct": 1.93,
+      "lost_pct": 0.175,
+      "energy_drop_pct": 0.98,
+      "total_kb": 1114.34921875,
+      "modeled_cutoff_waste_kb": 1.853125,
+      "total_plus_waste_kb": 1116.20234375,
+      "ledger_fields_source": "backward_compatible_fallback"
+    },
+    {
+      "regime": "rc_non_iid (100kbps)",
+      "radio_speed": "100kbps_tight",
+      "track": "rc_non_iid",
+      "alpha": 0.1,
+      "method": "stc_capped_gr_02",
+      "n_runs": 5,
+      "delivered_pct": 97.86999999999999,
+      "abstain_pct": 0.0,
+      "lost_pct": 0.875,
+      "energy_drop_pct": 1.2550000000000001,
+      "total_kb": 1068.4375,
+      "modeled_cutoff_waste_kb": 6.844140625,
+      "total_plus_waste_kb": 1075.281640625,
+      "ledger_fields_source": "backward_compatible_fallback"
+    },
+    {
+      "regime": "rc_non_iid (100kbps)",
+      "radio_speed": "100kbps_tight",
+      "track": "rc_non_iid",
+      "alpha": 0.1,
+      "method": "stc_best_val",
+      "n_runs": 5,
+      "delivered_pct": 95.73,
+      "abstain_pct": 0.0,
+      "lost_pct": 1.23,
+      "energy_drop_pct": 3.04,
+      "total_kb": 2692.255859375,
+      "modeled_cutoff_waste_kb": 13.73125,
+      "total_plus_waste_kb": 2705.987109375,
+      "ledger_fields_source": "backward_compatible_fallback"
+    },
+    {
+      "regime": "rc_non_iid (100kbps)",
+      "radio_speed": "100kbps_tight",
+      "track": "rc_non_iid",
+      "alpha": 0.1,
+      "method": "topk2_capped_gr_05",
+      "n_runs": 5,
+      "delivered_pct": 96.315,
+      "abstain_pct": 0.0,
+      "lost_pct": 1.28,
+      "energy_drop_pct": 2.4050000000000002,
+      "total_kb": 2245.7388671875,
+      "modeled_cutoff_waste_kb": 12.116015625,
+      "total_plus_waste_kb": 2257.8548828125,
+      "ledger_fields_source": "backward_compatible_fallback"
+    },
+    {
+      "regime": "50kbps_extreme (alpha=0.1)",
+      "radio_speed": "50kbps_extreme",
+      "track": "track_b",
+      "alpha": 0.1,
+      "method": "heterocomp",
+      "n_runs": 5,
+      "delivered_pct": 94.38,
+      "abstain_pct": 3.395,
+      "lost_pct": 0.39,
+      "energy_drop_pct": 1.835,
+      "total_kb": 1082.4869140625,
+      "modeled_cutoff_waste_kb": 3.9220703125,
+      "total_plus_waste_kb": 1086.408984375,
+      "ledger_fields_source": "backward_compatible_fallback"
+    },
+    {
+      "regime": "50kbps_extreme (alpha=0.1)",
+      "radio_speed": "50kbps_extreme",
+      "track": "track_b",
+      "alpha": 0.1,
+      "method": "stc_capped_gr_02",
+      "n_runs": 5,
+      "delivered_pct": 95.79,
+      "abstain_pct": 0.0,
+      "lost_pct": 1.8800000000000001,
+      "energy_drop_pct": 2.33,
+      "total_kb": 1037.9703125,
+      "modeled_cutoff_waste_kb": 14.636328125,
+      "total_plus_waste_kb": 1052.606640625,
+      "ledger_fields_source": "backward_compatible_fallback"
+    },
+    {
+      "regime": "50kbps_extreme (alpha=0.1)",
+      "radio_speed": "50kbps_extreme",
+      "track": "track_b",
+      "alpha": 0.1,
+      "method": "stc_best_val",
+      "n_runs": 5,
+      "delivered_pct": 92.515,
+      "abstain_pct": 0.0,
+      "lost_pct": 2.5100000000000002,
+      "energy_drop_pct": 4.975,
+      "total_kb": 2497.303125,
+      "modeled_cutoff_waste_kb": 27.1884765625,
+      "total_plus_waste_kb": 2524.4916015625,
+      "ledger_fields_source": "backward_compatible_fallback"
+    },
+    {
+      "regime": "50kbps_extreme (alpha=0.1)",
+      "radio_speed": "50kbps_extreme",
+      "track": "track_b",
+      "alpha": 0.1,
+      "method": "topk2_capped_gr_05",
+      "n_runs": 5,
+      "delivered_pct": 93.22,
+      "abstain_pct": 0.0,
+      "lost_pct": 2.625,
+      "energy_drop_pct": 4.155,
+      "total_kb": 2106.1423828125,
+      "modeled_cutoff_waste_kb": 24.6765625,
+      "total_plus_waste_kb": 2130.8189453125,
+      "ledger_fields_source": "backward_compatible_fallback"
+    },
+    {
+      "regime": "250kbps_loose (alpha=0.1)",
+      "radio_speed": "250kbps_loose",
+      "track": "track_b",
+      "alpha": 0.1,
+      "method": "heterocomp",
+      "n_runs": 5,
+      "delivered_pct": 98.915,
+      "abstain_pct": 0.69,
+      "lost_pct": 0.030000000000000002,
+      "energy_drop_pct": 0.365,
+      "total_kb": 1139.536328125,
+      "modeled_cutoff_waste_kb": 0.38515625,
+      "total_plus_waste_kb": 1139.921484375,
+      "ledger_fields_source": "backward_compatible_fallback"
+    },
+    {
+      "regime": "250kbps_loose (alpha=0.1)",
+      "radio_speed": "250kbps_loose",
+      "track": "track_b",
+      "alpha": 0.1,
+      "method": "stc_capped_gr_02",
+      "n_runs": 5,
+      "delivered_pct": 99.22500000000001,
+      "abstain_pct": 0.0,
+      "lost_pct": 0.28,
+      "energy_drop_pct": 0.495,
+      "total_kb": 1091.2099609375,
+      "modeled_cutoff_waste_kb": 2.8126953125,
+      "total_plus_waste_kb": 1094.02265625,
+      "ledger_fields_source": "backward_compatible_fallback"
+    },
+    {
+      "regime": "250kbps_loose (alpha=0.1)",
+      "radio_speed": "250kbps_loose",
+      "track": "track_b",
+      "alpha": 0.1,
+      "method": "stc_best_val",
+      "n_runs": 5,
+      "delivered_pct": 98.275,
+      "abstain_pct": 0.0,
+      "lost_pct": 0.395,
+      "energy_drop_pct": 1.33,
+      "total_kb": 2844.596875,
+      "modeled_cutoff_waste_kb": 4.869140625,
+      "total_plus_waste_kb": 2849.466015625,
+      "ledger_fields_source": "backward_compatible_fallback"
+    },
+    {
+      "regime": "250kbps_loose (alpha=0.1)",
+      "radio_speed": "250kbps_loose",
+      "track": "track_b",
+      "alpha": 0.1,
+      "method": "topk2_capped_gr_05",
+      "n_runs": 5,
+      "delivered_pct": 98.465,
+      "abstain_pct": 0.0,
+      "lost_pct": 0.43,
+      "energy_drop_pct": 1.105,
+      "total_kb": 2347.609375,
+      "modeled_cutoff_waste_kb": 4.8763671875,
+      "total_plus_waste_kb": 2352.4857421875,
+      "ledger_fields_source": "backward_compatible_fallback"
+    }
+  ],
+  "inference_notes": {
+    "nominal_ci_label": "The 90-cell bootstrap CIs in grand_90_cell_pairwise are nominal: they treat all 90 cells as independent and ignore within-seed clustering.",
+    "primary_clustered_inference": "grand_90_cell_pairwise_clustered is the primary inference: n=5 independent seed blocks [13, 29, 47, 71, 101], each averaging 18 cells (6 regimes x 3 datasets); two-sided paired t-test on block means (df=4) with Holm-Bonferroni adjustment across baselines within each metric family, plus leave-one-seed and leave-one-dataset sensitivity checks.",
+    "ledger_fallback": "Archived Protocol v7 summaries predating the explicit pre-TX/in-flight ledger use delivered_pct = 100 - no_update_pct, Total KB = total_sim_bytes / 1024, and modeled cutoff waste = on_air_cutoff_wasted_bytes / 1024."
+  },
   "component_ablations_9pairs": [
     {
       "variant": "greedy_mse_lam0",

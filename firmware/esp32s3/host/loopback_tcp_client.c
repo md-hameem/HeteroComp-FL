@@ -274,6 +274,8 @@ int main(int argc, char **argv)
     uint32_t replay_round = 0u;
     uint32_t bad_crc_round = 0u;
     uint32_t timeout_ms = 30000u;
+    const char *telemetry_path = NULL;
+    FILE *telemetry_fp = NULL;
     hc_bench_dataset dataset = HC_BENCH_DATASET_UCI_HAR;
     void *internal_mem = NULL;
     void *psram_mem = NULL;
@@ -322,6 +324,8 @@ int main(int argc, char **argv)
                 fprintf(stderr, "invalid --timeout-ms\n");
                 return 2;
             }
+        } else if (strcmp(argv[i], "--telemetry-file") == 0 && i + 1 < argc) {
+            telemetry_path = argv[++i];
         } else {
             fprintf(stderr, "unknown argument: %s\n", argv[i]);
             return 2;
@@ -339,7 +343,7 @@ int main(int argc, char **argv)
     hc_arena_init(&internal, internal_mem, HC_INTERNAL_ARENA_BYTES);
     hc_arena_init(&psram, psram_mem, HC_PSRAM_ARENA_BYTES);
     status = hc_bench_init_context(
-        &ctx, &internal, &psram, dataset, HC_BENCH_DEFAULT_BIT_BUDGET);
+        &ctx, &internal, &psram, dataset, 0u);
     if (status != HC_OK) {
         fprintf(stderr, "hc_bench_init_context failed: %d\n", status);
         free(internal_mem);
@@ -365,6 +369,16 @@ int main(int argc, char **argv)
         free(psram_mem);
         return 1;
     }
+    if (telemetry_path != NULL) {
+        telemetry_fp = fopen(telemetry_path, "w");
+        if (telemetry_fp == NULL) {
+            fprintf(stderr, "cannot open telemetry file %s\n", telemetry_path);
+            close_tcp(sock);
+            free(internal_mem);
+            free(psram_mem);
+            return 2;
+        }
+    }
 
     for (;;) {
         uint8_t ack_copy[HC_HOST_ACK_CAP];
@@ -387,6 +401,9 @@ int main(int argc, char **argv)
         int64_t t1;
         int64_t t2;
         int64_t t3;
+        int64_t t_tx0;
+        int64_t t_tx1;
+        double ack_rtt_ms;
         double ef_before;
         double ef_after;
         hc_bench_update_result compressed;
@@ -436,6 +453,7 @@ int main(int argc, char **argv)
         }
 
         ef_before = hc_bench_residual_norm(&ctx);
+        hc_bench_set_round_budget(&ctx, downlink.flags, round_id);
         seed = (round_id * 0x9E3779B9u) ^ 0xA5A55A5Au;
         if (seed == 0u) {
             seed = round_id + 1u;
@@ -474,6 +492,7 @@ int main(int argc, char **argv)
             ctx.tx_envelope_capacity,
             HC_BENCH_KIND_WIRE,
             0u,
+            (uint16_t)(ctx.active_budget_profile & 0x00FFu),
             round_id,
             replay_counter,
             ctx.wire_frame,
@@ -491,38 +510,65 @@ int main(int argc, char **argv)
             bad_crc_injected = 1;
         }
 
+        t_tx0 = now_us();
         if (send_frame(sock, ctx.tx_envelope, tx_len) != 0) {
             fprintf(stderr, "uplink send failed\n");
             exit_code = 1;
             break;
         }
         rc = recv_frame(sock, ctx.ack_envelope, ctx.ack_envelope_capacity, &ack_len);
+        t_tx1 = now_us();
+        ack_rtt_ms = (double)(t_tx1 - t_tx0) / 1000.0;
         if (rc != 0) {
             ack_type = 0u;
             ack_reason = 0u;
             ack_valid = 0;
             (void)hc_bench_apply_ack(&ctx, &encoded, ack_type);
             ef_after = hc_bench_residual_norm(&ctx);
-            printf("{\"event\":\"round\",\"dataset\":\"%s\","
-                   "\"round\":%" PRIu32 ",\"client_id\":0,"
-                   "\"downlink_format\":\"%s\",\"downlink_bytes\":%" PRIu32 ","
-                   "\"tx_replay_counter\":%" PRIu32 ","
-                   "\"train_ms\":%.3f,\"ctrl_ms\":%.3f,\"encode_ms\":%.3f,"
-                   "\"wire_bytes\":%" PRIu32 ",\"wire_bits\":%" PRIu32 ","
-                   "\"arm\":\"%s\",\"arm_id\":%u,\"k\":%d,\"b\":%d,"
-                   "\"ack\":\"TIMEOUT\",\"ack_reason\":0,\"ack_valid\":0,"
-                   "\"bad_crc_injected\":%d,\"replay_attempted\":0,"
-                   "\"replay_ack_same\":0,\"replay_ack_valid\":0,"
-                   "\"ef_norm_before\":%.9f,\"ef_norm_after\":%.9f}\n",
-                   ctx.model->name, round_id, downlink_fmt, downlink.payload_len,
-                   replay_counter,
-                   (double)(t1 - t0) / 1000.0,
-                   (double)(t2 - t1) / 1000.0,
-                   (double)(t3 - t2) / 1000.0,
-                   encoded.frame_len, encoded.wire_bits,
-                   encoded.arm_name, (unsigned)encoded.arm_id,
-                   encoded.k, encoded.bit_width,
-                   bad_crc_injected, ef_before, ef_after);
+            {
+                char line[2048];
+                int line_len = snprintf(
+                    line, sizeof(line),
+                    "{\"event\":\"round\",\"dataset\":\"%s\","
+                    "\"round\":%" PRIu32 ",\"client_id\":0,"
+                    "\"downlink_format\":\"%s\",\"downlink_bytes\":%" PRIu32 ","
+                    "\"tx_replay_counter\":%" PRIu32 ","
+                    "\"local_steps\":%u,\"batch_size\":%u,"
+                    "\"train_ms\":%.3f,\"ctrl_ms\":%.3f,\"encode_ms\":%.3f,"
+                    "\"ack_rtt_ms\":%.3f,"
+                    "\"wire_bytes\":%" PRIu32 ",\"wire_bits\":%" PRIu32 ","
+                    "\"budget_profile\":\"%s\",\"local_budget_bits\":%" PRIu32 ","
+                    "\"arm\":\"%s\",\"arm_id\":%u,\"k\":%d,\"b\":%d,"
+                    "\"ack\":\"TIMEOUT\",\"ack_reason\":0,\"ack_valid\":0,"
+                    "\"bad_crc_injected\":%d,\"replay_attempted\":0,"
+                    "\"replay_ack_same\":0,\"replay_ack_valid\":0,"
+                    "\"ef_norm_before\":%.9f,\"ef_norm_after\":%.9f,"
+                    "\"free_internal_min_b\":0,\"largest_internal_block_b\":0,"
+                    "\"free_psram_min_b\":0,\"stack_high_water_b\":0,"
+                    "\"idf_version\":\"host_loopback_c11_core\","
+                    "\"chip_model\":\"host_loopback_c11_core\"}\n",
+                    ctx.model->name, round_id, downlink_fmt,
+                    downlink.payload_len, replay_counter,
+                    (unsigned)HC_BENCH_LOCAL_STEPS,
+                    (unsigned)HC_BENCH_BATCH_SIZE,
+                    (double)(t1 - t0) / 1000.0,
+                    (double)(t2 - t1) / 1000.0,
+                    (double)(t3 - t2) / 1000.0,
+                    ack_rtt_ms,
+                    encoded.frame_len, encoded.wire_bits,
+                    hc_bench_profile_name(ctx.active_budget_profile),
+                    ctx.total_bit_budget,
+                    encoded.arm_name, (unsigned)encoded.arm_id,
+                    encoded.k, encoded.bit_width,
+                    bad_crc_injected, ef_before, ef_after);
+                if (line_len > 0) {
+                    fputs(line, stdout);
+                    if (telemetry_fp != NULL) {
+                        fputs(line, telemetry_fp);
+                        fflush(telemetry_fp);
+                    }
+                }
+            }
             fflush(stdout);
             exit_code = 1;
             break;
@@ -566,37 +612,69 @@ int main(int argc, char **argv)
             break;
         }
         ef_after = hc_bench_residual_norm(&ctx);
-        printf("{\"event\":\"round\",\"dataset\":\"%s\","
-               "\"round\":%" PRIu32 ",\"client_id\":0,"
-               "\"downlink_format\":\"%s\",\"downlink_bytes\":%" PRIu32 ","
-               "\"tx_replay_counter\":%" PRIu32 ","
-               "\"train_ms\":%.3f,\"ctrl_ms\":%.3f,\"encode_ms\":%.3f,"
-               "\"wire_bytes\":%" PRIu32 ",\"wire_bits\":%" PRIu32 ","
-               "\"arm\":\"%s\",\"arm_id\":%u,\"k\":%d,\"b\":%d,"
-               "\"ack\":\"%s\",\"ack_reason\":%u,\"ack_valid\":%d,"
-               "\"bad_crc_injected\":%d,\"replay_attempted\":%d,"
-               "\"replay_ack_same\":%d,\"replay_ack_valid\":%d,"
-               "\"ef_norm_before\":%.9f,\"ef_norm_after\":%.9f}\n",
-               ctx.model->name, round_id, downlink_fmt, downlink.payload_len,
-               replay_counter,
-               (double)(t1 - t0) / 1000.0,
-               (double)(t2 - t1) / 1000.0,
-               (double)(t3 - t2) / 1000.0,
-               encoded.frame_len, encoded.wire_bits,
-               encoded.arm_name, (unsigned)encoded.arm_id,
-               encoded.k, encoded.bit_width,
-               ack_str, (unsigned)ack_reason, ack_valid,
-               bad_crc_injected, replay_attempted,
-               replay_ack_same, replay_ack_valid,
-               ef_before, ef_after);
+        {
+            char line[2048];
+            int line_len = snprintf(
+                line, sizeof(line),
+                "{\"event\":\"round\",\"dataset\":\"%s\","
+                "\"round\":%" PRIu32 ",\"client_id\":0,"
+                "\"downlink_format\":\"%s\",\"downlink_bytes\":%" PRIu32 ","
+                "\"tx_replay_counter\":%" PRIu32 ","
+                "\"local_steps\":%u,\"batch_size\":%u,"
+                "\"train_ms\":%.3f,\"ctrl_ms\":%.3f,\"encode_ms\":%.3f,"
+                "\"ack_rtt_ms\":%.3f,"
+                "\"wire_bytes\":%" PRIu32 ",\"wire_bits\":%" PRIu32 ","
+                "\"budget_profile\":\"%s\",\"local_budget_bits\":%" PRIu32 ","
+                "\"arm\":\"%s\",\"arm_id\":%u,\"k\":%d,\"b\":%d,"
+                "\"ack\":\"%s\",\"ack_reason\":%u,\"ack_valid\":%d,"
+                "\"bad_crc_injected\":%d,\"replay_attempted\":%d,"
+                "\"replay_ack_same\":%d,\"replay_ack_valid\":%d,"
+                "\"ef_norm_before\":%.9f,\"ef_norm_after\":%.9f,"
+                "\"free_internal_min_b\":0,\"largest_internal_block_b\":0,"
+                "\"free_psram_min_b\":0,\"stack_high_water_b\":0,"
+                "\"idf_version\":\"host_loopback_c11_core\","
+                "\"chip_model\":\"host_loopback_c11_core\"}\n",
+                ctx.model->name, round_id, downlink_fmt, downlink.payload_len,
+                replay_counter,
+                (unsigned)HC_BENCH_LOCAL_STEPS,
+                (unsigned)HC_BENCH_BATCH_SIZE,
+                (double)(t1 - t0) / 1000.0,
+                (double)(t2 - t1) / 1000.0,
+                (double)(t3 - t2) / 1000.0,
+                ack_rtt_ms,
+                encoded.frame_len, encoded.wire_bits,
+                hc_bench_profile_name(ctx.active_budget_profile),
+                ctx.total_bit_budget,
+                encoded.arm_name, (unsigned)encoded.arm_id,
+                encoded.k, encoded.bit_width,
+                ack_str, (unsigned)ack_reason, ack_valid,
+                bad_crc_injected, replay_attempted,
+                replay_ack_same, replay_ack_valid,
+                ef_before, ef_after);
+            if (line_len > 0) {
+                fputs(line, stdout);
+                if (telemetry_fp != NULL) {
+                    fputs(line, telemetry_fp);
+                    fflush(telemetry_fp);
+                }
+            }
+        }
         fflush(stdout);
         ++rounds_done;
     }
 
     printf("{\"event\":\"done\",\"dataset\":\"%s\","
-           "\"rounds_done\":%" PRIu32 ",\"ef_norm_final\":%.9f}\n",
-           ctx.model->name, rounds_done, hc_bench_residual_norm(&ctx));
+           "\"rounds_done\":%" PRIu32 ",\"ef_norm_final\":%.9f,"
+           "\"local_steps\":%u,\"batch_size\":%u,"
+           "\"idf_version\":\"host_loopback_c11_core\","
+           "\"chip_model\":\"host_loopback_c11_core\"}\n",
+           ctx.model->name, rounds_done, hc_bench_residual_norm(&ctx),
+           (unsigned)HC_BENCH_LOCAL_STEPS,
+           (unsigned)HC_BENCH_BATCH_SIZE);
     fflush(stdout);
+    if (telemetry_fp != NULL) {
+        fclose(telemetry_fp);
+    }
     close_tcp(sock);
     free(internal_mem);
     free(psram_mem);

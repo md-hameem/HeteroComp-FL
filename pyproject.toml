@@ -41,6 +41,9 @@ where = ["src"]
 testpaths = ["tests"]
 pythonpath = ["src"]
 addopts = "-ra"
+filterwarnings = [
+    "ignore:_pytest\\.python\\.CallSpec2 has been renamed to CallSpec",
+]
 
 [tool.ruff]
 target-version = "py311"

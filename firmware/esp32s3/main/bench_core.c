@@ -62,6 +62,59 @@ static const hc_bench_model_info HC_MODEL_EDGE_IIOT = {
     { 46 * 128, 128, 128 * 64, 64, 64 * 15, 15 }
 };
 
+/*
+ * Deterministic 200-round Tier-1 budget traces (gross wire bits per round).
+ * Generated with numpy default_rng(13) from Protocol v7 noisy-CSI draws:
+ * gaussian_log_normal sigma=0.20, backoff=0.90, Rayleigh + 4 dB shadowing,
+ * deadline=1.5 s, access delay=0.05 s; energy never binds Tier-1 (3.0 J cap
+ * versus ~0.5 W active power over <1.5 s).
+ */
+static const uint32_t HC_BUDGET_TRACE_100[HC_BENCH_BUDGET_TRACE_LEN] = {
+    1034248u, 21893u, 3377u, 117310u, 86147u, 104713u, 689818u, 183107u, 46093u, 79268u,
+    318986u, 99563u, 101682u, 173135u, 114745u, 133020u, 330665u, 60327u, 753589u, 143888u,
+    24247u, 99096u, 592026u, 9556u, 645589u, 369561u, 109630u, 14185u, 841664u, 223193u,
+    536692u, 54718u, 340913u, 108479u, 1394249u, 24576u, 578005u, 40105u, 369100u, 33611u,
+    239334u, 135724u, 11978u, 127157u, 4364u, 2806u, 224986u, 42706u, 19311u, 11802u,
+    122100u, 92044u, 165846u, 398389u, 199146u, 17564u, 8710u, 381290u, 40911u, 20139u,
+    2412940u, 306627u, 19457u, 639658u, 580353u, 68645u, 1450u, 23214u, 41457u, 7765u,
+    2040812u, 290623u, 19233u, 294808u, 136843u, 98500u, 78343u, 278177u, 1513u, 45445u,
+    3996u, 156911u, 43106u, 6761u, 703276u, 5115u, 66820u, 5245u, 244898u, 2594356u,
+    17688u, 91568u, 73911u, 258239u, 40648u, 26610u, 1450u, 189410u, 103336u, 135560u,
+    349248u, 173648u, 175409u, 257032u, 172286u, 4423u, 95350u, 288177u, 60249u, 3074u,
+    12884u, 3626u, 344555u, 524053u, 126915u, 1143986u, 123038u, 89502u, 35191u, 2663794u,
+    110427u, 178878u, 95495u, 19102u, 440852u, 121991u, 45769u, 95836u, 48826u, 1188044u,
+    1450u, 4751u, 218297u, 17507u, 288152u, 177504u, 1450u, 76367u, 211833u, 88862u,
+    99193u, 62277u, 6084u, 165334u, 652005u, 113482u, 84769u, 712983u, 109141u, 104332u,
+    89414u, 33801u, 15497u, 44417u, 92530u, 96221u, 57607u, 119766u, 581510u, 55400u,
+    187575u, 129428u, 75060u, 364526u, 30039u, 169088u, 148564u, 28328u, 185122u, 95138u,
+    120889u, 104135u, 1721163u, 30493u, 5544u, 12515u, 23755u, 102438u, 1708u, 76581u,
+    1170399u, 62594u, 113677u, 1384971u, 329187u, 34475u, 1042123u, 156502u, 26237u, 33727u,
+    118722u, 21184u, 95004u, 37009u, 171025u, 218099u, 199746u, 46288u, 380149u, 1605193u
+};
+
+static const uint32_t HC_BUDGET_TRACE_50[HC_BENCH_BUDGET_TRACE_LEN] = {
+    1450u, 48939u, 98461u, 26512u, 387194u, 83270u, 39215u, 89337u, 146090u, 23912u,
+    28295u, 2868u, 43932u, 147883u, 67771u, 149415u, 3718u, 280499u, 8215u, 52507u,
+    55472u, 71588u, 133191u, 693967u, 1843u, 141610u, 52154u, 427548u, 97210u, 6131u,
+    165940u, 1450u, 192675u, 56494u, 13781u, 17187u, 39884u, 706755u, 57007u, 76687u,
+    63211u, 111955u, 7731u, 58811u, 28334u, 8426u, 605255u, 102135u, 166377u, 19981u,
+    217595u, 14569u, 4502u, 98435u, 10493u, 7347u, 10238u, 277985u, 67393u, 260609u,
+    182621u, 43473u, 41838u, 1450u, 16473u, 31441u, 41348u, 1450u, 7476u, 52583u,
+    138376u, 7752u, 305385u, 37156u, 72780u, 8266u, 62532u, 35376u, 1450u, 52295u,
+    7255u, 25744u, 48956u, 65564u, 67427u, 32325u, 45249u, 29853u, 125349u, 26913u,
+    160895u, 6582u, 45244u, 60887u, 126283u, 6726u, 11267u, 2581u, 467224u, 387438u,
+    51618u, 34741u, 52705u, 120085u, 73092u, 113795u, 32575u, 96758u, 24804u, 2463u,
+    17514u, 113657u, 117435u, 2513u, 108307u, 1756537u, 65688u, 53483u, 121444u, 84719u,
+    9248u, 30067u, 9050u, 20903u, 214678u, 97807u, 70889u, 130733u, 14923u, 35948u,
+    71297u, 7762u, 69272u, 14677u, 117276u, 22167u, 14892u, 11559u, 126594u, 12939u,
+    378066u, 32810u, 121673u, 6405u, 180282u, 42879u, 31932u, 3249u, 12053u, 50284u,
+    48548u, 52222u, 9723u, 170024u, 38535u, 184545u, 18446u, 245300u, 10294u, 5179u,
+    493060u, 55756u, 5505u, 125408u, 81562u, 11426u, 15202u, 7920u, 4367u, 45203u,
+    24127u, 19880u, 52291u, 26322u, 37116u, 59853u, 16913u, 114076u, 45899u, 36571u,
+    64294u, 1450u, 85044u, 288379u, 43728u, 55612u, 9587u, 293454u, 17875u, 22106u,
+    18543u, 115546u, 24011u, 2274166u, 48680u, 17178u, 93827u, 53302u, 160069u, 10110u
+};
+
 void hc_bench_default_params(hc_controller_params *params)
 {
     if (params == NULL) {
@@ -111,6 +164,49 @@ int hc_bench_model_from_name(const char *name, hc_bench_dataset *out_dataset)
     return HC_ERR_ARGUMENT;
 }
 
+uint32_t hc_bench_profile_from_flags(uint16_t flags)
+{
+    uint32_t profile = (uint32_t)(flags & HC_BENCH_BUDGET_PROFILE_MASK);
+    if (profile == HC_BENCH_BUDGET_PROFILE_EXTREME_50) {
+        return HC_BENCH_BUDGET_PROFILE_EXTREME_50;
+    }
+    return HC_BENCH_BUDGET_PROFILE_TIGHT_100;
+}
+
+const char *hc_bench_profile_name(uint32_t profile_id)
+{
+    if (profile_id == HC_BENCH_BUDGET_PROFILE_EXTREME_50) {
+        return "50kbps_extreme";
+    }
+    if (profile_id == HC_BENCH_BUDGET_PROFILE_TIGHT_100) {
+        return "100kbps_tight";
+    }
+    return "unknown";
+}
+
+uint32_t hc_bench_budget_bits_for_round(uint16_t flags, uint32_t round_id)
+{
+    const uint32_t *trace;
+    uint32_t profile = hc_bench_profile_from_flags(flags);
+    uint32_t index = (round_id == 0u) ? 0u : (round_id - 1u);
+    trace = (profile == HC_BENCH_BUDGET_PROFILE_EXTREME_50)
+        ? HC_BUDGET_TRACE_50 : HC_BUDGET_TRACE_100;
+    return trace[index % HC_BENCH_BUDGET_TRACE_LEN];
+}
+
+void hc_bench_set_round_budget(
+    hc_bench_context *ctx,
+    uint16_t flags,
+    uint32_t round_id)
+{
+    if (ctx == NULL) {
+        return;
+    }
+    ctx->active_flags = flags;
+    ctx->active_budget_profile = hc_bench_profile_from_flags(flags);
+    ctx->total_bit_budget = hc_bench_budget_bits_for_round(flags, round_id);
+}
+
 int hc_bench_init_context(
     hc_bench_context *ctx,
     hc_arena *internal,
@@ -140,8 +236,12 @@ int hc_bench_init_context(
     ctx->model = model;
     ctx->internal = internal;
     ctx->psram = psram;
+    ctx->active_flags = (uint16_t)HC_BENCH_BUDGET_PROFILE_TIGHT_100;
+    ctx->active_budget_profile = HC_BENCH_BUDGET_PROFILE_TIGHT_100;
     ctx->total_bit_budget = (total_bit_budget == 0u)
-        ? HC_BENCH_DEFAULT_BIT_BUDGET : total_bit_budget;
+        ? hc_bench_budget_bits_for_round(
+              (uint16_t)HC_BENCH_BUDGET_PROFILE_TIGHT_100, 1u)
+        : total_bit_budget;
     hc_bench_default_params(&ctx->params);
 
     d = model->d;
@@ -328,46 +428,56 @@ int hc_bench_local_sgd(hc_bench_context *ctx, uint32_t seed)
 {
     int status;
     int d;
-    float loss = 0.0f;
+    float last_loss = 0.0f;
     int i;
+    int step;
+    uint32_t base_seed;
     if (ctx == NULL || ctx->model == NULL || ctx->w_ref == NULL ||
         ctx->local_w == NULL || ctx->grad == NULL ||
         ctx->momentum == NULL || ctx->x == NULL || ctx->y == NULL ||
         ctx->internal == NULL) {
         return HC_ERR_ARGUMENT;
     }
-    status = hc_bench_generate_batch(ctx, seed);
-    if (status != HC_OK) {
-        return status;
-    }
     d = ctx->model->d;
     memcpy(ctx->local_w, ctx->w_ref, (size_t)d * sizeof(float));
     memset(ctx->momentum, 0, (size_t)d * sizeof(float));
-    status = hc_mlp_loss_and_grad(
-        &ctx->model->shape,
-        ctx->x,
-        ctx->y,
-        ctx->local_w,
-        ctx->grad,
-        ctx->internal,
-        &loss);
-    if (status != HC_OK) {
-        return status;
+    base_seed = (seed == 0u) ? 0x2468ACE1u : seed;
+    for (step = 0; step < (int)HC_BENCH_LOCAL_STEPS; ++step) {
+        uint32_t step_seed = base_seed
+            ^ ((uint32_t)(step + 1) * 0x9E3779B9u);
+        float loss = 0.0f;
+        status = hc_bench_generate_batch(ctx, step_seed);
+        if (status != HC_OK) {
+            return status;
+        }
+        status = hc_mlp_loss_and_grad(
+            &ctx->model->shape,
+            ctx->x,
+            ctx->y,
+            ctx->local_w,
+            ctx->grad,
+            ctx->internal,
+            &loss);
+        if (status != HC_OK) {
+            return status;
+        }
+        status = hc_sgd_step(
+            ctx->local_w,
+            ctx->grad,
+            ctx->momentum,
+            d,
+            ctx->model->lr,
+            HC_BENCH_MOMENTUM,
+            HC_BENCH_WEIGHT_DECAY);
+        if (status != HC_OK) {
+            return status;
+        }
+        last_loss = loss;
     }
-    status = hc_sgd_step(
-        ctx->local_w,
-        ctx->grad,
-        ctx->momentum,
-        d,
-        ctx->model->lr,
-        HC_BENCH_MOMENTUM,
-        HC_BENCH_WEIGHT_DECAY);
-    if (status != HC_OK) {
-        return status;
-    }
-    ctx->last_loss = loss;
+    ctx->last_loss = last_loss;
+    /* Full 15-step accumulated delta (requirement: delta_w = w_local - w_ref). */
     for (i = 0; i < d; ++i) {
-        ctx->grad[i] = ctx->w_ref[i] - ctx->local_w[i];
+        ctx->grad[i] = ctx->local_w[i] - ctx->w_ref[i];
     }
     return HC_OK;
 }
@@ -469,7 +579,7 @@ int hc_bench_encode_update(
         spec.k = (uint16_t)compressed->k;
         spec.bit_width = (uint8_t)compressed->bit_width;
         spec.index_mode = 0u;
-        spec.flags = 0u;
+        spec.flags = (uint8_t)(ctx->active_flags & 0xFFu);
         spec.arm_name = compressed->arm_name;
         spec.wire_bits = compressed->wire_bits;
         spec.scale_a = compressed->scale_a;
@@ -619,6 +729,7 @@ int hc_bench_envelope_encode(
     size_t out_capacity,
     uint8_t kind,
     uint8_t model_format,
+    uint16_t flags,
     uint32_t round_id,
     uint32_t replay_counter,
     const uint8_t *payload,
@@ -648,7 +759,7 @@ int hc_bench_envelope_encode(
     wr_be32(out_frame + 0, HC_BENCH_ENVELOPE_MAGIC);
     out_frame[4] = kind;
     out_frame[5] = model_format;
-    wr_be16(out_frame + 6, 0u);
+    wr_be16(out_frame + 6, flags);
     wr_be32(out_frame + 8, round_id);
     wr_be32(out_frame + 12, replay_counter);
     wr_be32(out_frame + 16, payload_len);

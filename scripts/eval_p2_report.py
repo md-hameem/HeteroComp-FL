@@ -114,11 +114,16 @@ def score_at_byte_budget(
 def compute_minimax_regret(
     method_scores: dict[str, float],
     static_methods: tuple[str, ...] = STATIC_BASELINE_METHODS,
-) -> dict[str, float]:
-    """Compute ``regret(m) = max_{s in static} acc(s) - acc(m)`` for one cell."""
+) -> dict[str, float | None]:
+    """Compute ``regret(m) = max_{s in static} acc(s) - acc(m)`` for one cell.
+
+    Returns ``None`` for every method when the block has no static reference
+    comparators (e.g. ``ablations``, ``int8_dl``, ``audit_controls``), instead of
+    emitting a misleading ``+0.0000`` regret.
+    """
     present_static = [m for m in static_methods if m in method_scores]
     if not present_static:
-        return {m: 0.0 for m in method_scores}
+        return {m: None for m in method_scores}
     oracle_static = max(float(method_scores[m]) for m in present_static)
     return {m: oracle_static - float(score) for m, score in method_scores.items()}
 
@@ -139,7 +144,16 @@ def _censor_stats(
 ) -> dict[str, Any]:
     n_total = len(runs)
     if n_total == 0:
-        return {"n": 0, "reached": 0, "b2t_median_kb": None, "b2t_iqr_kb": None, "censored_lb_kb": None}
+        return {
+            "n": 0,
+            "reached": 0,
+            "reached_fraction": 0.0,
+            "median_stop_kb": None,
+            "b2t_median_kb": None,
+            "b2t_iqr_kb": None,
+            "censored_lb_kb": None,
+            "b2t_status": "empty",
+        }
     reached_bytes: list[int] = []
     all_total_bytes: list[int] = []
     for summary, rrows in zip(runs, round_rows_list, strict=True):
@@ -154,21 +168,33 @@ def _censor_stats(
             reached_bytes.append(int(summary["bytes_to_target"]))
 
     reached_cnt = len(reached_bytes)
-    if reached_cnt > 0:
+    stop_kb = np.asarray(all_total_bytes, dtype=np.float64) / 1024.0
+    median_stop_kb = float(np.median(stop_kb)) if stop_kb.size else None
+    all_reached = reached_cnt == n_total and reached_cnt > 0
+    if all_reached:
         arr_kb = np.asarray(reached_bytes, dtype=np.float64) / 1024.0
         q25, q50, q75 = np.percentile(arr_kb, [25.0, 50.0, 75.0])
         b2t_med: float | None = float(q50)
         b2t_iqr: float | None = float(q75 - q25)
+        censored_lb_kb: float | None = None
+        b2t_status = "all_reached"
     else:
+        # Any right-censoring leaves the unconditional median B2T unobserved: report
+        # a lower bound from median stopping bytes instead of the conditional
+        # reacher-only median/min-endpoint artifact.
         b2t_med = None
         b2t_iqr = None
-    censored_lb_kb = (min(all_total_bytes) / 1024.0) if reached_cnt < n_total else None
+        censored_lb_kb = median_stop_kb
+        b2t_status = "not_reached"
     return {
         "n": n_total,
         "reached": reached_cnt,
+        "reached_fraction": reached_cnt / n_total,
+        "median_stop_kb": median_stop_kb,
         "b2t_median_kb": b2t_med,
         "b2t_iqr_kb": b2t_iqr,
         "censored_lb_kb": censored_lb_kb,
+        "b2t_status": b2t_status,
     }
 
 
@@ -215,9 +241,10 @@ def build_p2_report(
         )[job.variant_name] = (summary, rrows)
 
     # Common-budget matched EMA and Minimax Regret per cell.
-    regret_by_method: dict[str, list[float]] = {}
+    regret_by_method: dict[str, list[float | None]] = {}
     matched_scores_by_stratum_method: dict[tuple[str, str, float | None, str, str], list[float]] = {}
-    regret_by_stratum_method: dict[tuple[str, str, float | None, str, str], list[float]] = {}
+    regret_by_stratum_method: dict[tuple[str, str, float | None, str, str], list[float | None]] = {}
+    fixed_budget_attainment: dict[tuple[str, str, float | None, str, str], list[float]] = {}
     test_diff_vs_stc_best: dict[str, list[float]] = {}
 
     for cell_key, m_map in sorted(by_cell.items()):
@@ -230,10 +257,16 @@ def build_p2_report(
             for m, (_s, rrows) in m_map.items()
         }
         cell_regret = compute_minimax_regret(cell_scores)
+        a_tag_cell = "natural" if alpha is None else f"{float(alpha):g}"
+        tau_cell = (anchors.get(f"{trk}|alpha={a_tag_cell}|{ds}") or {}).get("mean_tau")
         for m, sc in cell_scores.items():
             matched_scores_by_stratum_method.setdefault((r_spd, trk, alpha, ds, m), []).append(sc)
             regret_by_stratum_method.setdefault((r_spd, trk, alpha, ds, m), []).append(cell_regret[m])
             regret_by_method.setdefault(m, []).append(cell_regret[m])
+            if tau_cell is not None:
+                fixed_budget_attainment.setdefault((r_spd, trk, alpha, ds, m), []).append(
+                    1.0 if sc >= float(tau_cell) else 0.0
+                )
 
         if "heterocomp" in m_map and "stc_best_val" in m_map:
             s_hc = m_map["heterocomp"][0].get("final_test_score")
@@ -262,6 +295,8 @@ def build_p2_report(
         eng_vals = [float(s.get("mean_sim_energy_j", 0.0)) for s in runs]
         m_scores = matched_scores_by_stratum_method.get(key, [])
         r_vals = regret_by_stratum_method.get(key, [])
+        valid_r = [float(v) for v in r_vals if v is not None]
+        attain_vals = fixed_budget_attainment.get(key, [])
         table_rows.append(
             {
                 "radio_speed": r_spd,
@@ -272,6 +307,10 @@ def build_p2_report(
                 "n_completed": len(runs),
                 "tau": tau_val,
                 "reached": f"{censor['reached']}/{censor['n']}",
+                "reached_count": int(censor["reached"]),
+                "reached_fraction": float(censor["reached_fraction"]),
+                "median_stop_kb": censor["median_stop_kb"],
+                "b2t_status": censor["b2t_status"],
                 "b2t_median_kb": censor["b2t_median_kb"],
                 "b2t_iqr_kb": censor["b2t_iqr_kb"],
                 "censored_lb_kb": censor["censored_lb_kb"],
@@ -279,8 +318,10 @@ def build_p2_report(
                 "test_std": float(statistics.stdev(test_vals)) if len(test_vals) > 1 else 0.0,
                 "val_ema_mean": float(statistics.mean(val_vals)),
                 "matched_val_ema_mean": float(statistics.mean(m_scores)) if m_scores else None,
-                "mean_regret": float(statistics.mean(r_vals)) if r_vals else None,
-                "max_regret": float(max(r_vals)) if r_vals else None,
+                "mean_regret": float(statistics.mean(valid_r)) if valid_r else None,
+                "max_regret": float(max(valid_r)) if valid_r else None,
+                "fixed_budget_attainment": float(statistics.mean(attain_vals)) if attain_vals else None,
+                "fixed_budget_attainment_n": len(attain_vals),
                 "total_kb_mean": float(statistics.mean(kb_vals)),
                 "up_plus_down_kb_mean": float(statistics.mean(up_dn_kb)),
                 "abstained_pct": float(statistics.mean(abst_vals)),
@@ -290,14 +331,14 @@ def build_p2_report(
             }
         )
 
-    minimax_summary = {
-        m: {
-            "mean_regret": float(statistics.mean(vals)),
-            "max_regret": float(max(vals)),
+    minimax_summary: dict[str, dict[str, Any]] = {}
+    for m, vals in sorted(regret_by_method.items()):
+        valid = [float(v) for v in vals if v is not None]
+        minimax_summary[m] = {
+            "mean_regret": float(statistics.mean(valid)) if valid else None,
+            "max_regret": float(max(valid)) if valid else None,
             "n_cells": len(vals),
         }
-        for m, vals in sorted(regret_by_method.items())
-    }
     ci_summary = {
         k: {
             "bootstrap_95": paired_bootstrap_ci(diffs),
@@ -312,6 +353,18 @@ def build_p2_report(
         "completed_runs": len(records),
         "expected_runs": len(jobs),
         "missing_runs_count": len(missing_runs),
+        "b2t_reporting_note": (
+            "Whenever reached < N the unconditional median bytes-to-target is unobserved; "
+            "rows report 'Not reached (>median_stop_kb KB) [r/N]' instead of a conditional "
+            "reacher-only median."
+        ),
+        "minimax_regret_note": (
+            "mean_regret/max_regret are null (N/A) when no static reference comparators are present."
+        ),
+        "fixed_budget_attainment_definition": (
+            "Fraction of cells reaching the Validation anchor target tau at the per-cell "
+            "matched common cumulative uplink budget."
+        ),
         "minimax_regret_summary": minimax_summary,
         "paired_cis_heterocomp_minus_stc_best_val": ci_summary,
         "rows": table_rows,
@@ -327,33 +380,39 @@ def render_p2_markdown(report: dict[str, Any]) -> str:
         "",
         "## 1. Per-Stratum Summary (Test, Matched-Byte Val, Right-Censored B2T, Waste)",
         "",
-        "| Radio | Track | Dataset | Method | N | Reached | B2T Med [IQR] (KB) | Test Score | Matched Val | Mean Regret | Total KB | Abstain % | Lost % | Wasted KB | Energy (J) |",
-        "|---|---|---|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "| Radio | Track | Dataset | Method | N | Reached | B2T Med [IQR] (KB) | Fixed-Budget Attain | Test Score | Matched Val | Mean Regret | Total KB | Abstain % | Lost % | Wasted KB | Energy (J) |",
+        "|---|---|---|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for r in report["rows"]:
         t_str = f"{r['test_mean']:.4f}" if r["test_mean"] is not None else "-"
         m_str = f"{r['matched_val_ema_mean']:.4f}" if r["matched_val_ema_mean"] is not None else "-"
-        reg_str = f"{r['mean_regret']:+.4f}" if r["mean_regret"] is not None else "-"
-        if r["b2t_median_kb"] is not None:
+        reg_str = f"{r['mean_regret']:+.4f}" if r["mean_regret"] is not None else "N/A"
+        attain = r.get("fixed_budget_attainment")
+        attain_str = f"{attain * 100:.1f}%" if attain is not None else "N/A"
+        if r.get("b2t_status") == "all_reached" and r["b2t_median_kb"] is not None:
             b2t_str = f"{r['b2t_median_kb']:.1f} [{r['b2t_iqr_kb']:.1f}]"
+        elif r.get("b2t_status") == "not_reached" and r.get("median_stop_kb") is not None:
+            b2t_str = f"Not reached (>{r['median_stop_kb']:.1f} KB) [{r['reached']}]"
         elif r["censored_lb_kb"] is not None:
-            b2t_str = f">{r['censored_lb_kb']:.1f}"
+            b2t_str = f"Not reached (>{r['censored_lb_kb']:.1f} KB) [{r['reached']}]"
         else:
             b2t_str = "-"
         lines.append(
             f"| {r['radio_speed']} | {r['track']} | {r['dataset']} | {r['variant']} | "
-            f"{r['n_completed']} | {r['reached']} | {b2t_str} | {t_str} | {m_str} | {reg_str} | "
+            f"{r['n_completed']} | {r['reached']} | {b2t_str} | {attain_str} | {t_str} | {m_str} | {reg_str} | "
             f"{r['total_kb_mean']:.1f} | {r['abstained_pct']:.2f}% | {r['lost_pct']:.2f}% | "
             f"{r['wasted_kb_mean']:.1f} | {r['energy_j_mean']:.3f} |"
         )
 
     lines.extend(["", "## 2. Minimax Regret Summary (`regret = max_static - method` at Common Bytes)", ""])
+    if report.get("minimax_regret_note"):
+        lines.extend([f"_Note:_ {report['minimax_regret_note']}", ""])
     lines.append("| Method | Cells | Mean Regret | Max (Worst-Case) Regret |")
     lines.append("|---|---:|---:|---:|")
     for m, stats_m in report["minimax_regret_summary"].items():
-        lines.append(
-            f"| {m} | {stats_m['n_cells']} | {stats_m['mean_regret']:+.4f} | {stats_m['max_regret']:+.4f} |"
-        )
+        mean_s = f"{stats_m['mean_regret']:+.4f}" if stats_m["mean_regret"] is not None else "N/A"
+        max_s = f"{stats_m['max_regret']:+.4f}" if stats_m["max_regret"] is not None else "N/A"
+        lines.append(f"| {m} | {stats_m['n_cells']} | {mean_s} | {max_s} |")
 
     if report["paired_cis_heterocomp_minus_stc_best_val"]:
         lines.extend(

@@ -28,6 +28,13 @@ from run_p2_evidence import build_p2_jobs, validate_p2_config  # noqa: E402
 
 MASTER_SUMMARY_SCHEMA = "p2_master_summary_v1"
 CROSS_REGIME_BLOCKS: tuple[str, ...] = ("main", "radios", "alpha05", "rc_non_iid")
+SEED_BLOCKS: tuple[int, ...] = (13, 29, 47, 71, 101)
+WISDM_LEDGER_METHODS: tuple[str, ...] = (
+    "heterocomp",
+    "stc_capped_gr_02",
+    "stc_best_val",
+    "topk2_capped_gr_05",
+)
 REGIME_LABELS: dict[tuple[str, str, float | None], str] = {
     ("100kbps_tight", "track_a", None): "Track A (100kbps)",
     ("100kbps_tight", "track_b", 0.5): "alpha=0.5 (100kbps)",
@@ -52,6 +59,147 @@ def _load_block_records(
         summary = json.loads(sfile.read_text(encoding="utf-8"))
         records.append((job, summary, _load_round_rows(rdir)))
     return records
+
+
+def _holm_bonferroni(p_values: dict[str, float]) -> dict[str, float]:
+    """Holm-Bonferroni step-down adjusted p-values (monotone, capped at 1.0)."""
+    m = len(p_values)
+    ordered = sorted(p_values.items(), key=lambda kv: (float(kv[1]), kv[0]))
+    adjusted: dict[str, float] = {}
+    running = 0.0
+    for idx, (name, p_val) in enumerate(ordered):
+        scaled = min(1.0, float(p_val) * (m - idx))
+        running = max(running, scaled)
+        adjusted[name] = float(running)
+    return adjusted
+
+
+def _clustered_metric_stats(entries: list[tuple[int, str, float]]) -> dict[str, Any]:
+    """Cluster cell diffs by seed block: 5 block means, SD, t/p, and sensitivities."""
+    block_means: list[dict[str, Any]] = []
+    for seed in SEED_BLOCKS:
+        vals = [d for sd, _ds, d in entries if int(sd) == seed]
+        if not vals:
+            continue
+        block_means.append(
+            {
+                "seed_block": int(seed),
+                "n_cells": len(vals),
+                "mean_diff": float(statistics.mean(vals)),
+            }
+        )
+    means = [float(b["mean_diff"]) for b in block_means]
+    t_stats = paired_t_ci(means)
+    sd = float(statistics.stdev(means)) if len(means) > 1 else 0.0
+    stats_out: dict[str, Any] = {
+        "n_blocks": len(means),
+        "cells_per_block": len(entries) // len(means) if means else 0,
+        "block_means": block_means,
+        "mean_diff": float(statistics.mean(means)) if means else None,
+        "sd": sd,
+        "sd_definition": "sample SD across independent seed-block means (ddof=1)",
+        "t_stat": float(t_stats.get("t_stat", 0.0)),
+        "df": max(0, len(means) - 1),
+        "p_value": float(t_stats["p_value"]),
+        "ci_low": float(t_stats["ci_low"]),
+        "ci_high": float(t_stats["ci_high"]),
+    }
+
+    loso: list[dict[str, Any]] = []
+    for held_seed in SEED_BLOCKS:
+        sub_means = [
+            float(statistics.mean([d for sd, _ds, d in entries if int(sd) == seed]))
+            for seed in SEED_BLOCKS
+            if seed != held_seed and any(int(sd) == seed for sd, _ds, _d in entries)
+        ]
+        if not sub_means:
+            continue
+        st = paired_t_ci(sub_means)
+        loso.append(
+            {
+                "held_out_seed": int(held_seed),
+                "n_blocks": len(sub_means),
+                "mean_diff": float(st["mean"]),
+                "t_stat": float(st.get("t_stat", 0.0)),
+                "p_value": float(st["p_value"]),
+            }
+        )
+    stats_out["leave_one_seed_out"] = loso
+
+    datasets = sorted({ds for _sd, ds, _d in entries})
+    lodo: list[dict[str, Any]] = []
+    for held_ds in datasets:
+        sub_means = []
+        for seed in SEED_BLOCKS:
+            vals = [d for sd, ds, d in entries if int(sd) == seed and ds != held_ds]
+            if vals:
+                sub_means.append(float(statistics.mean(vals)))
+        if not sub_means:
+            continue
+        st = paired_t_ci(sub_means)
+        lodo.append(
+            {
+                "held_out_dataset": held_ds,
+                "n_blocks": len(sub_means),
+                "mean_diff": float(st["mean"]),
+                "t_stat": float(st.get("t_stat", 0.0)),
+                "p_value": float(st["p_value"]),
+            }
+        )
+    stats_out["leave_one_dataset_out"] = lodo
+    return stats_out
+
+
+def _clustered_pairwise_table(
+    cells: dict[tuple[str, str, float | None, str, int], dict[str, tuple[dict[str, Any], list[dict[str, Any]]]]],
+    baselines: tuple[str, ...],
+) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for base in baselines:
+        val_entries: list[tuple[int, str, float]] = []
+        test_entries: list[tuple[int, str, float]] = []
+        for _ck, mp in sorted(cells.items()):
+            if "heterocomp" not in mp or base not in mp:
+                continue
+            _rs, _tr, _al, ds, sd = _ck
+            s_hc, r_hc = mp["heterocomp"]
+            s_b, r_b = mp[base]
+            pb = min(int(s_hc["total_sim_bytes"]), int(s_b["total_sim_bytes"]))
+            d_val = score_at_byte_budget(r_hc, pb, score_key="ema_score") - score_at_byte_budget(
+                r_b, pb, score_key="ema_score"
+            )
+            val_entries.append((int(sd), str(ds), float(d_val)))
+            t_hc = s_hc.get("final_test_score")
+            t_b = s_b.get("final_test_score")
+            if t_hc is not None and t_b is not None:
+                test_entries.append((int(sd), str(ds), float(t_hc) - float(t_b)))
+        rows.append(
+            {
+                "baseline": base,
+                "n_cells": len(val_entries),
+                "matched_val": _clustered_metric_stats(val_entries),
+                "final_test": _clustered_metric_stats(test_entries),
+            }
+        )
+    for metric in ("matched_val", "final_test"):
+        p_map = {r["baseline"]: float(r[metric]["p_value"]) for r in rows}
+        holm = _holm_bonferroni(p_map)
+        for r in rows:
+            r[metric]["holm_p_value"] = holm[r["baseline"]]
+            r[metric]["n_tests_in_family"] = len(p_map)
+    return rows
+
+
+def _summary_delivered_pct(summary: dict[str, Any]) -> float:
+    if summary.get("delivered_update_pct") is not None:
+        return float(summary["delivered_update_pct"])
+    return 100.0 - float(summary.get("no_update_pct", 0.0))
+
+
+def _summary_transmitted_bytes(summary: dict[str, Any]) -> int:
+    if summary.get("transmitted_total_bytes") is not None:
+        return int(summary["transmitted_total_bytes"])
+    return int(summary["total_sim_bytes"])
 
 
 def _pairwise_table(
@@ -94,6 +242,7 @@ def _pairwise_table(
                 "matched_val_mean_diff": float(t_ci["mean"]),
                 "matched_val_boot_ci_low": float(b_ci["ci_low"]),
                 "matched_val_boot_ci_high": float(b_ci["ci_high"]),
+                "matched_val_bootstrap_ci_scope": "nominal_90_cell_ignoring_seed_clustering",
                 "matched_val_p_value": float(t_ci["p_value"]),
                 "final_test_wins": test_wins,
                 "final_test_mean_diff": float(test_t["mean"]),
@@ -116,6 +265,18 @@ def build_master_summary(cfg: dict[str, Any], run_root: Path) -> dict[str, Any]:
             cells_90.setdefault(ck, {})[job.variant_name] = (summary, rrows)
 
     pairwise_90 = _pairwise_table(
+        cells_90,
+        (
+            "stc_best_val",
+            "topk2_capped_gr_05",
+            "stc_capped_gr_02",
+            "stc_capped_gr",
+            "dense_sign_ef",
+            "anycost_rate_map",
+            "fedsparq",
+        ),
+    )
+    clustered_pairwise_90 = _clustered_pairwise_table(
         cells_90,
         (
             "stc_best_val",
@@ -213,6 +374,52 @@ def build_master_summary(cfg: dict[str, Any], run_root: Path) -> dict[str, Any]:
                         statistics.mean(float(s.get("on_air_cutoff_wasted_bytes", 0)) / 1024.0 for s in w_runs)
                     ),
                     "mean_energy_j": float(statistics.mean(float(s.get("mean_sim_energy_j", 0.0)) for s in w_runs)),
+                }
+            )
+
+    # 3b. Delivered-update & transmitted-bytes ledger across all 6 WISDM strata
+    wisdm_ledger_rows: list[dict[str, Any]] = []
+    for r_key in regime_order:
+        r_spd, trk, alpha = r_key
+        for method in WISDM_LEDGER_METHODS:
+            w_runs = [
+                mp[method][0]
+                for (rs, tr, al, ds, _sd), mp in cells_90.items()
+                if (rs, tr, al) == r_key and ds == "wisdm" and method in mp
+            ]
+            if not w_runs:
+                continue
+            total_kb_vals = [float(_summary_transmitted_bytes(s)) / 1024.0 for s in w_runs]
+            waste_kb_vals = [
+                float(s.get("on_air_cutoff_wasted_bytes", 0.0)) / 1024.0 for s in w_runs
+            ]
+            explicit = all(s.get("transmitted_total_bytes") is not None for s in w_runs)
+            wisdm_ledger_rows.append(
+                {
+                    "regime": REGIME_LABELS[r_key],
+                    "radio_speed": r_spd,
+                    "track": trk,
+                    "alpha": alpha,
+                    "method": method,
+                    "n_runs": len(w_runs),
+                    "delivered_pct": float(
+                        statistics.mean(_summary_delivered_pct(s) for s in w_runs)
+                    ),
+                    "abstain_pct": float(
+                        statistics.mean(float(s.get("abstained_pct", 0.0)) for s in w_runs)
+                    ),
+                    "lost_pct": float(
+                        statistics.mean(float(s.get("lost_pct", 0.0)) for s in w_runs)
+                    ),
+                    "energy_drop_pct": float(
+                        statistics.mean(float(s.get("energy_drop_pct", 0.0)) for s in w_runs)
+                    ),
+                    "total_kb": float(statistics.mean(total_kb_vals)),
+                    "modeled_cutoff_waste_kb": float(statistics.mean(waste_kb_vals)),
+                    "total_plus_waste_kb": float(
+                        statistics.mean(a + b for a, b in zip(total_kb_vals, waste_kb_vals, strict=True))
+                    ),
+                    "ledger_fields_source": "explicit" if explicit else "backward_compatible_fallback",
                 }
             )
 
@@ -333,9 +540,29 @@ def build_master_summary(cfg: dict[str, Any], run_root: Path) -> dict[str, Any]:
         "total_runs": total_runs,
         "block_run_counts": {k: len(v) for k, v in block_records.items()},
         "grand_90_cell_pairwise": pairwise_90,
+        "grand_90_cell_pairwise_clustered": clustered_pairwise_90,
         "grand_90_cell_minimax_regret": minimax_90,
         "precision_escalation": precision_rows,
         "wisdm_reliability_and_waste": wisdm_waste_rows,
+        "wisdm_delivered_update_ledger": wisdm_ledger_rows,
+        "inference_notes": {
+            "nominal_ci_label": (
+                "The 90-cell bootstrap CIs in grand_90_cell_pairwise are nominal: they treat "
+                "all 90 cells as independent and ignore within-seed clustering."
+            ),
+            "primary_clustered_inference": (
+                "grand_90_cell_pairwise_clustered is the primary inference: n=5 independent "
+                "seed blocks [13, 29, 47, 71, 101], each averaging 18 cells (6 regimes x 3 "
+                "datasets); two-sided paired t-test on block means (df=4) with Holm-Bonferroni "
+                "adjustment across baselines within each metric family, plus leave-one-seed "
+                "and leave-one-dataset sensitivity checks."
+            ),
+            "ledger_fallback": (
+                "Archived Protocol v7 summaries predating the explicit pre-TX/in-flight ledger "
+                "use delivered_pct = 100 - no_update_pct, Total KB = total_sim_bytes / 1024, "
+                "and modeled cutoff waste = on_air_cutoff_wasted_bytes / 1024."
+            ),
+        },
         "component_ablations_9pairs": ablation_rows,
         "bidirectional_int8_dl_9pairs": int8_summary,
         "anchors_file_present": anchors_path.is_file(),
@@ -354,10 +581,13 @@ def render_master_markdown(ms: dict[str, Any]) -> str:
         f"`int8_dl`: {ms['block_run_counts']['int8_dl']})",
         "- **Frozen References:** `experiments/p2_val_anchors.json`, `experiments/p2_centralized_val_ref.json`, "
         "`experiments/stc_best_val_frozen.json`",
+        "- **Inference Caveat:** The 90-cell bootstrap CIs in Section 1 are **nominal** (they ignore "
+        "within-seed clustering). Primary inference is the `n=5` independent seed-block cluster "
+        "analysis in Section 2 (Holm-Bonferroni adjusted across baselines).",
         "",
-        "## 1. Grand 90-Cell Cross-Regime Table (`main` + `radios` + `alpha05` + `rc_non_iid` = `570` Runs)",
+        "## 1. Grand 90-Cell Cross-Regime Table (`main` + `radios` + `alpha05` + `rc_non_iid` = `570` Runs; Nominal CIs)",
         "",
-        "| Baseline Comparator | Cells | Matched-Byte Val Wins | Mean Diff (pp) | Bootstrap 95% CI (pp) | Paired `t` `p` | Final Test Wins | Final Test Diff (pp) | Test `p` |",
+        "| Baseline Comparator | Cells | Matched-Byte Val Wins | Mean Diff (pp) | Nominal Bootstrap 95% CI (pp) | Paired `t` `p` | Final Test Wins | Final Test Diff (pp) | Test `p` |",
         "|---|---:|---:|---:|---|---:|---:|---:|---:|",
     ]
     for r in ms["grand_90_cell_pairwise"]:
@@ -384,7 +614,73 @@ def render_master_markdown(ms: dict[str, Any]) -> str:
     lines.extend(
         [
             "",
-            "## 2. Monotonic Online Precision Escalation (`heterocomp` Mean Bit-Width Mix)",
+            "## 2. Seed-Block Clustered Inference (Primary; `n=5` Independent Seed Blocks `[13, 29, 47, 71, 101]`)",
+            "",
+            "Each seed block averages `18` cells (`6` regimes × `3` datasets) into one independent block mean. "
+            "Reported `t`/`p` are two-sided paired t-tests on the `5` block means (`df=4`); Holm-Bonferroni "
+            "adjusts across the `7` baselines within each metric family. (Nominal 90-cell CIs in Section 1 "
+            "ignore this clustering.)",
+            "",
+            "| Baseline | Val Block Means (pp) | Val Mean±SD (pp) | Val `t` | Val `p` | Val Holm `p` | Test Block Means (pp) | Test Mean±SD (pp) | Test `t` | Test `p` | Test Holm `p` |",
+            "|---|---|---:|---:|---:|---:|---|---:|---:|---:|---:|",
+        ]
+    )
+    for r in ms["grand_90_cell_pairwise_clustered"]:
+        v = r["matched_val"]
+        t = r["final_test"]
+        v_blocks = ", ".join(f"{b['mean_diff'] * 100:+.2f}" for b in v["block_means"])
+        t_blocks = ", ".join(f"{b['mean_diff'] * 100:+.2f}" for b in t["block_means"])
+        lines.append(
+            f"| `{r['baseline']}` | {v_blocks} | {v['mean_diff'] * 100:+.2f} ± {v['sd'] * 100:.2f} | "
+            f"{v['t_stat']:+.2f} | {v['p_value']:.2e} | {v['holm_p_value']:.2e} | {t_blocks} | "
+            f"{t['mean_diff'] * 100:+.2f} ± {t['sd'] * 100:.2f} | {t['t_stat']:+.2f} | "
+            f"{t['p_value']:.2e} | {t['holm_p_value']:.2e} |"
+        )
+
+    lines.extend(
+        [
+            "",
+            "### Seed-Block Leave-One-Out Sensitivity",
+            "",
+            "| Baseline | Metric | Leave-One-Seed Mean Range (pp) | Leave-One-Seed max `p` | Leave-One-Dataset Mean Range (pp) | Leave-One-Dataset max `p` |",
+            "|---|---|---|---:|---|---:|",
+        ]
+    )
+    for r in ms["grand_90_cell_pairwise_clustered"]:
+        for metric_name, metric_key in (("Matched Val", "matched_val"), ("Final Test", "final_test")):
+            st = r[metric_key]
+            loso_means = [x["mean_diff"] * 100 for x in st["leave_one_seed_out"]]
+            lodo_means = [x["mean_diff"] * 100 for x in st["leave_one_dataset_out"]]
+            loso_p = max((x["p_value"] for x in st["leave_one_seed_out"]), default=1.0)
+            lodo_p = max((x["p_value"] for x in st["leave_one_dataset_out"]), default=1.0)
+            lines.append(
+                f"| `{r['baseline']}` | {metric_name} | {min(loso_means):+.2f} to {max(loso_means):+.2f} | "
+                f"{loso_p:.2e} | {min(lodo_means):+.2f} to {max(lodo_means):+.2f} | {lodo_p:.2e} |"
+            )
+
+    lines.extend(
+        [
+            "",
+            "## 3. Delivered-Update & Transmitted-Bytes Ledger (All `6` WISDM Strata)",
+            "",
+            "| Regime | Method | Runs | Delivered % | Abstain % | Lost % | E-Drop % | Total KB | Modeled Cutoff Waste KB | Total+Waste KB |",
+            "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+        ]
+    )
+    for r in ms["wisdm_delivered_update_ledger"]:
+        lines.append(
+            f"| {r['regime']} | `{r['method']}` | {r['n_runs']} | {r['delivered_pct']:.2f}% | "
+            f"{r['abstain_pct']:.2f}% | {r['lost_pct']:.2f}% | {r['energy_drop_pct']:.2f}% | "
+            f"{r['total_kb']:.1f} | {r['modeled_cutoff_waste_kb']:.1f} | {r['total_plus_waste_kb']:.1f} |"
+        )
+    lines.extend(
+        [
+            "",
+            "_Ledger note:_ Archived Protocol v7 rows predating the explicit pre-TX/in-flight ledger use "
+            "`Delivered % = 100 - no_update_pct`, `Total KB = total_sim_bytes / 1024`, and modeled cutoff "
+            "waste from `on_air_cutoff_wasted_bytes / 1024` (`ledger_fields_source = backward_compatible_fallback`).",
+            "",
+            "## 4. Monotonic Online Precision Escalation (`heterocomp` Mean Bit-Width Mix)",
             "",
             "| Regime | Runs | `1-bit` % | `2-bit` % | `4-bit` % | `No-Update` % | Active Multi-Bit (`2b+4b`) % | Mean Total KB |",
             "|---|---:|---:|---:|---:|---:|---:|---:|",
@@ -400,7 +696,7 @@ def render_master_markdown(ms: dict[str, Any]) -> str:
     lines.extend(
         [
             "",
-            "## 3. Energy-Binding `wisdm` Reliability & On-Air Waste",
+            "## 5. Energy-Binding `wisdm` Reliability & On-Air Waste",
             "",
             "| Regime | Method | Runs | Abstain % | Lost % | Energy Drop % | Wasted KB | Mean Energy (J) |",
             "|---|---|---:|---:|---:|---:|---:|---:|",
@@ -416,7 +712,7 @@ def render_master_markdown(ms: dict[str, Any]) -> str:
     lines.extend(
         [
             "",
-            "## 4. Paired Component Ablations (`9` Pairs, `track_b alpha=0.1`, Seeds `[13, 29, 47]`)",
+            "## 6. Paired Component Ablations (`9` Pairs, `track_b alpha=0.1`, Seeds `[13, 29, 47]`)",
             "",
             "| Variant | Pairs | `Full - Variant` Test (pp) | Bootstrap 95% CI (pp) | `p` | Full `1b` % [min–max] | Variant `1b` % [min–max] | Full KB | Variant KB | Variant Abstain % |",
             "|---|---:|---:|---|---:|---|---|---:|---:|---:|",
@@ -436,7 +732,7 @@ def render_master_markdown(ms: dict[str, Any]) -> str:
     lines.extend(
         [
             "",
-            "## 5. Bidirectional `int8_dl` (`9` Pairs, `track_b alpha=0.1`, Seeds `[13, 29, 47]`)",
+            "## 7. Bidirectional `int8_dl` (`9` Pairs, `track_b alpha=0.1`, Seeds `[13, 29, 47]`)",
             "",
             f"- **INT8-DL vs. FP32-DL Final Test (`heterocomp`):** "
             f"**{i8['int8_minus_fp32_test']['mean'] * 100:+.2f} pp** (`p = {i8['int8_minus_fp32_test']['p_value']:.4f}`)",

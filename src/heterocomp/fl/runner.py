@@ -28,7 +28,11 @@ from heterocomp.compression.unified import (
     compress_bakeoff_compressor,
 )
 from heterocomp.compression.wire_bits import (
+    ACK_WIRE_BITS,
+    GUARD_BITS,
     HEADER_BITS,
+    NO_UPDATE_WIRE_BITS,
+    SCALE_BITS,
     index_bit_width,
     total_wire_bits,
 )
@@ -125,6 +129,31 @@ def _true_channel_check(
     if enforce_energy_cap and energy_j > tier.max_energy_j:
         return NoUpdateReason.ENERGY_EXCEEDED
     return None
+
+
+def _attempted_frame_accounting(
+    method: str,
+    wire_bits: int,
+    used_b: int,
+    guard_triggered: bool,
+    dense_legacy: bool = False,
+) -> tuple[int, int]:
+    """Split an attempted update frame into ``(metadata_bits, payload_bits)``.
+
+    Metadata is the fixed wire framing (header, 32-bit scale(s), optional guard) that is
+    emitted even when the payload is only partially transmitted before an in-flight cutoff.
+    ``dense_legacy`` covers legacy baselines whose dense formula omits ``SCALE_BITS``.
+    """
+    if method in ("fedavg_ref", "fedavg", "fedprox", "scaffold", "fedsparq") or dense_legacy:
+        meta = HEADER_BITS
+    else:
+        extra_scale = 32 if int(used_b) == 2 and method not in ("qsgd", "topk4_fixed",
+                                                                "topk4_capped", "topk4_ef",
+                                                                "fl_cate", "fedadaptq",
+                                                                "topk", "adamc") else 0
+        meta = HEADER_BITS + SCALE_BITS + extra_scale + (GUARD_BITS if guard_triggered else 0)
+    meta = min(int(wire_bits), int(meta))
+    return meta, max(0, int(wire_bits) - meta)
 
 
 def _next_baseline_residual(
@@ -454,12 +483,17 @@ def run_fl_experiment(
         sparse_bits=unified_sparse_bits,
         clipping_percentile=float(comp_cfg["clipping_percentile"]),
         staleness_decay=float(comp_cfg["residual_staleness_decay"]),
+        clipped_2bit=(method == "heterocomp_clipped_2b"),
     )
 
     prox_mu = 0.01 if method == "fedprox" else 0.0
     cum_bytes = 0
     cum_downlink_bytes = 0
     on_air_cutoff_wasted_bytes = 0
+    cum_transmitted_payload_bits = 0
+    cum_delivered_payload_bits = 0
+    cum_control_bits = 0
+    accepted_updates = 0
     ema_score: float | None = None
     ema_history: list[float] = []
     bytes_history: list[int] = []
@@ -510,6 +544,9 @@ def run_fl_experiment(
             active_counts: list[int] = []
             round_bytes = 0
             round_misses = 0
+            round_transmitted_bits = 0
+            round_delivered_payload_bits = 0
+            round_control_bits = 0
             round_client_vars: list[float] = []
             round_client_losses: list[float] = []
 
@@ -580,12 +617,30 @@ def run_fl_experiment(
                 conv_selected_params = 0
                 fc_selected_params = 0
                 sparse_update = False
+                tx_attempted = False
+                attempted_wire_bits = 0
+                attempted_payload_bits = 0
+                attempted_metadata_bits = 0
 
                 if method == "fedavg_ref":
                     # Zero-miss unconstrained FedAvg reference used strictly to anchor tau_{d, alpha}
                     valid_update = True
+                    tx_attempted = True
+                    attempted_wire_bits = wire_bits
+                    meta_b, payload_b = _attempted_frame_accounting(
+                        method, wire_bits, used_b, False
+                    )
+                    attempted_metadata_bits = meta_b
+                    attempted_payload_bits = payload_b
                     send_flat = delta_flat
                 elif method in ("fedavg", "fedprox", "scaffold"):
+                    tx_attempted = True
+                    attempted_wire_bits = wire_bits
+                    meta_b, payload_b = _attempted_frame_accounting(
+                        method, wire_bits, used_b, False
+                    )
+                    attempted_metadata_bits = meta_b
+                    attempted_payload_bits = payload_b
                     miss_reason = _true_channel_check(
                         wire_bits,
                         rate_bps,
@@ -600,7 +655,10 @@ def run_fl_experiment(
                         reason_str = miss_reason.value
                         wire_bits = HEADER_BITS + 1
                     send_flat = delta_flat
-                elif method == "heterocomp" or method in BAKEOFF_METHODS:
+                elif (
+                    method in ("heterocomp", "heterocomp_clipped_2b")
+                    or method in BAKEOFF_METHODS
+                ):
                     delta_cpu = delta_flat.detach().cpu()
                     ef_enabled = not bool(comp_cfg.get("disable_error_feedback", False))
                     cur_res = (
@@ -608,7 +666,11 @@ def run_fl_experiment(
                         if ef_enabled
                         else torch.zeros_like(residuals_cpu[cid])
                     )
-                    if method in ("heterocomp", "unified_rd_controller"):
+                    if method in (
+                        "heterocomp",
+                        "heterocomp_clipped_2b",
+                        "unified_rd_controller",
+                    ):
                         res, next_e = controller.compress(
                             gradient=delta_cpu,
                             residual=cur_res,
@@ -656,6 +718,14 @@ def run_fl_experiment(
                         else:
                             conv_selected_params = conv_param_total
                             fc_selected_params = fc_param_total
+                    if res.valid_update:
+                        tx_attempted = True
+                        attempted_wire_bits = wire_bits
+                        meta_b, payload_b = _attempted_frame_accounting(
+                            method, wire_bits, used_b, guard_triggered
+                        )
+                        attempted_metadata_bits = meta_b
+                        attempted_payload_bits = payload_b
                     # Physical check against TRUE channel rate (captures CSI estimation errors F11).
                     miss_reason = (
                         _true_channel_check(
@@ -875,9 +945,19 @@ def run_fl_experiment(
                                 else total_wire_bits(used_k, 32, d_total)
                             )
 
-                    if budget_no_update_reason is not None:
-                        miss_reason = budget_no_update_reason
-                    else:
+                    if budget_no_update_reason is None:
+                        tx_attempted = True
+                        attempted_wire_bits = wire_bits
+                        dense_legacy = method in ("fl_cate", "topk", "adamc") and used_k >= d_total
+                        meta_b, payload_b = _attempted_frame_accounting(
+                            method,
+                            wire_bits,
+                            used_b,
+                            False,
+                            dense_legacy=dense_legacy,
+                        )
+                        attempted_metadata_bits = meta_b
+                        attempted_payload_bits = payload_b
                         miss_reason = _true_channel_check(
                             wire_bits,
                             rate_bps,
@@ -887,6 +967,8 @@ def run_fl_experiment(
                             sim_comp_s,
                             enforce_energy_cap=enforce_energy_cap,
                         )
+                    else:
+                        miss_reason = budget_no_update_reason
                     # Residual moves only AFTER the physical check: a missed upload must not
                     # remove q from the client's error-feedback memory (it never reached the server).
                     residuals_cpu[cid] = _next_baseline_residual(
@@ -904,6 +986,43 @@ def run_fl_experiment(
                     send_flat = q_vec.to(device)
 
                 host_ctrl_ms = (time.perf_counter() - t_ctrl0) * 1000.0
+                if valid_update:
+                    tx_started = True
+                    intended_payload_bits = attempted_payload_bits
+                    transmitted_payload_bits = attempted_payload_bits
+                    delivered_payload_bits = attempted_payload_bits
+                    control_bits_this = attempted_metadata_bits + ACK_WIRE_BITS
+                    accepted_updates += 1
+                elif tx_attempted:
+                    # In-flight cutoff: header/scale and a partial payload went on air,
+                    # nothing was delivered. Keep capacity strictly below attempted wire bits.
+                    tx_started = True
+                    intended_payload_bits = attempted_payload_bits
+                    deadline_capacity_bits = max(
+                        0, math.floor(rate_bps * max(0.0, deadline_s - access_delay_s))
+                    )
+                    capacity_bits = deadline_capacity_bits
+                    if reason_str == NoUpdateReason.ENERGY_EXCEEDED.value:
+                        energy_tx_time_s = max(
+                            0.0,
+                            tier.max_energy_j / max(1e-12, tier.active_power_w) - sim_comp_s,
+                        )
+                        energy_capacity_bits = max(0, math.floor(rate_bps * energy_tx_time_s))
+                        capacity_bits = min(capacity_bits, energy_capacity_bits)
+                    sent_bits = min(attempted_wire_bits, max(0, capacity_bits))
+                    control_bits_this = min(attempted_metadata_bits, sent_bits)
+                    transmitted_payload_bits = max(
+                        0, min(attempted_payload_bits, sent_bits - control_bits_this)
+                    )
+                    delivered_payload_bits = 0
+                else:
+                    # Pre-TX rejection/abstention: no update frame left the device; only
+                    # the explicit NO_UPDATE status sentinel (+ server ACK) is billed.
+                    tx_started = False
+                    intended_payload_bits = 0
+                    transmitted_payload_bits = 0
+                    delivered_payload_bits = 0
+                    control_bits_this = NO_UPDATE_WIRE_BITS + ACK_WIRE_BITS
                 sim_tx_s = wire_bits / rate_bps + access_delay_s
                 sim_energy_j = tier.active_power_w * (sim_comp_s + wire_bits / rate_bps)
                 sim_bytes = (wire_bits + 7) // 8
@@ -950,6 +1069,12 @@ def run_fl_experiment(
                         if conv_param_total > 0 and conv_selected_params == 0:
                             sparse_zero_conv_updates += 1
                 round_bytes += sim_bytes
+                round_transmitted_bits += transmitted_payload_bits
+                round_delivered_payload_bits += delivered_payload_bits
+                round_control_bits += control_bits_this
+                cum_transmitted_payload_bits += transmitted_payload_bits
+                cum_delivered_payload_bits += delivered_payload_bits
+                cum_control_bits += control_bits_this
 
                 if valid_update:
                     if method == "scaffold":
@@ -988,6 +1113,11 @@ def run_fl_experiment(
                             "host_controller_time_ms": host_ctrl_ms,
                             "host_topk_time_ms": host_topk_ms,
                             "valid_update": valid_update,
+                            "tx_started": tx_started,
+                            "intended_payload_bits": intended_payload_bits,
+                            "transmitted_payload_bits": transmitted_payload_bits,
+                            "delivered_payload_bits": delivered_payload_bits,
+                            "control_bits": control_bits_this,
                             "k": used_k,
                             "bit_width": used_b,
                             "arm_name": arm_name,
@@ -1031,6 +1161,10 @@ def run_fl_experiment(
             ema_history.append(ema_score)
             bytes_history.append(cum_bytes)
             host_round_s = time.perf_counter() - t_round0
+            round_transmitted_payload_bytes = (round_transmitted_bits + 7) // 8
+            round_transmitted_total_bytes = (round_transmitted_bits + round_control_bits + 7) // 8
+            round_delivered_payload_bytes = (round_delivered_payload_bits + 7) // 8
+            round_control_bytes = (round_control_bits + 7) // 8
 
             r_fh.write(
                 json.dumps(
@@ -1040,6 +1174,17 @@ def run_fl_experiment(
                         "no_update_clients": round_misses,
                         "sim_round_bytes": round_bytes,
                         "sim_cum_bytes": cum_bytes,
+                        "sim_round_transmitted_payload_bytes": round_transmitted_payload_bytes,
+                        "sim_round_transmitted_total_bytes": round_transmitted_total_bytes,
+                        "sim_round_delivered_payload_bytes": round_delivered_payload_bytes,
+                        "sim_round_control_bytes": round_control_bytes,
+                        "transmitted_total_bytes": (cum_transmitted_payload_bits + cum_control_bits + 7)
+                        // 8,
+                        "delivered_payload_bytes": (cum_delivered_payload_bits + 7) // 8,
+                        "control_overhead_bytes": (cum_control_bits + 7) // 8,
+                        "delivered_update_pct": 100.0
+                        * accepted_updates
+                        / max(1, total_samples_seen),
                         "sim_round_downlink_bytes": round_downlink_bytes,
                         "sim_cum_downlink_bytes": cum_downlink_bytes,
                         "val_score": val_score,
@@ -1090,6 +1235,14 @@ def run_fl_experiment(
         "total_sim_bytes": cum_bytes,
         "total_sim_downlink_bytes": cum_downlink_bytes,
         "total_sim_up_plus_down_bytes": cum_bytes + cum_downlink_bytes,
+        # Explicit pre-TX vs. in-flight byte ledger (backwards-compatible with total_sim_bytes).
+        "transmitted_total_bytes": (cum_transmitted_payload_bits + cum_control_bits + 7) // 8,
+        "delivered_payload_bytes": (cum_delivered_payload_bits + 7) // 8,
+        "control_overhead_bytes": (cum_control_bits + 7) // 8,
+        "transmitted_payload_bytes": (cum_transmitted_payload_bits + 7) // 8,
+        "delivered_update_pct": 100.0 * accepted_updates / total_cnt,
+        "accepted_updates": accepted_updates,
+        "selected_client_rounds": total_samples_seen,
         "downlink_int8": downlink_int8,
         "bytes_to_target_accounting": "uplink_only",
         "downlink_included_in_bytes_to_target": False,
