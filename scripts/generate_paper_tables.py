@@ -93,7 +93,7 @@ def generate_tab1_models_protocol() -> None:
             r"\bottomrule",
             r"\end{tabular}",
             r"\vspace{2pt}",
-            r"\parbox{\columnwidth}{\scriptsize\raggedright Models: \texttt{UCIHarMLP}, \texttt{DSCNN1D+GN+Stats}, \texttt{EdgeIIoTMLP}. GR M/u16 = Golomb-Rice savings vs.\ raw bitmask / \texttt{uint16}. S3 = ESP32-S3-DevKitC-1 N8R8.}",
+            r"\parbox{\columnwidth}{\scriptsize\raggedright Models: \texttt{UCIHarMLP}, \texttt{DSCNN1D+GN+Stats}, \texttt{EdgeIIoTMLP}. GR M/u16 = Golomb-Rice savings vs.\ raw bitmask / \texttt{uint16}. Physical ESP32-S3-DevKitC-1 N8R8 timing pending.}",
             r"\end{table}",
             "",
         ]

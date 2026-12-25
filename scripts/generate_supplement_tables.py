@@ -453,7 +453,7 @@ def build_s2_cross_regime() -> str:
         r"\bottomrule",
         r"\end{tabular}}",
         r"\vspace{2pt}",
-        f"\\parbox{{\\textwidth}}{{\\scriptsize\\raggedright Paired (30 cells, unadj.): HeteroComp $-$ STC-2\\%-Scr: MB {hv['wins']}/30 (${hv['mean']*100:+.2f}$~pp, $p={hv['p_value']:.4f}$); Test {ht['wins']}/30 (${ht['mean']*100:+.2f}$~pp, $p={ht['p_value']:.4f}$). Legacy Waste Proxy KB includes pre-TX $k{{=}}0$ skips billed as deadline losses on STC-2\\%/STC-2\\%-Scr; see Table~\\ref{{tab:s_tier_contingency}} for true replay-separated in-flight cutoffs (0.35\\%/0.15\\% vs.\\ 0.39\\%/0.17\\%).}}",
+        f"\\parbox{{\\textwidth}}{{\\scriptsize\\raggedright Paired (30 cells, unadj.): HeteroComp $-$ STC-2\\%-Scr: MB {hv['wins']}/30 (${hv['mean']*100:+.2f}$~pp, $p={hv['p_value']:.4f}$); Test {ht['wins']}/30 (${ht['mean']*100:+.2f}$~pp, $p={ht['p_value']:.4f}$). Legacy Waste Proxy KB includes pre-TX $k{{=}}0$ skips billed as deadline losses on STC-2\\%/STC-2\\%-Scr; see Table~\\ref{{tab:s_tier_contingency}} for an independent synthetic-support channel diagnostic (unjoined to archived runs).}}",
         r"\end{table*}",
         "",
     ])
