@@ -18,7 +18,9 @@ Radio Profiles & NB-IoT-like 50 / 100 kbps & $T_{\mathrm{access}}=0.05$ s, post-
  & LTE-M-like 250 kbps & $T_{\mathrm{access}}=0.02$ s, post-compute $T_{\max}=\{2.0,2.5,2.5\}$ s (Tiers 1--3) \\
 CSI & Log-normal error & $\sigma=0.20$, backoff $\beta=0.90$ (theo.\ 50.00\% raw / 29.92\% post-backoff) \\
 Controller & Frozen operating point & $\lambda_{\mathrm{rd}}=32.0$ ($\lambda_{\mathrm{bpp}}=1.0$), $\gamma=0.9$, $\delta_{\min}=0.05$, $S=15$, batch $32$ \\
-Target Rule & $\tau_{d,\alpha}$ & Per-seed: HAR/WISDM $\lfloor 1000(A_{\mathrm{ref},s}{-}0.01)\rfloor/1000$; Edge-IIoT $A_{\mathrm{ref},s}{-}0.02$ (averaged over 5 seeds); 2-round streak; NR if reached $<5$ \\
+Target Rule & $\tau_{d,\alpha}$ & See Table~\ref{tab:s3_prep_val} (HAR/WISDM floor; Edge-IIoT $\mathrm{round}(A_{\mathrm{ref},s}{-}0.02,4)$ averaged over 5 seeds); 2-round streak \\
+Model FLOPs (480 smp.) & Fwd+bwd (MAC=2) & UCI-HAR 37.92 MFLOP (0.38 J); WISDM-W 278.88 MFLOP (2.79 J); Edge-IIoT 37.44 MFLOP (0.37 J) at 50 MFLOP/s, 0.5 W \\
+Byte Counter Rule & \texttt{sim\_cum\_bytes} & Delivered: $\lceil\mathrm{wire\_bits}/8\rceil$ B; any non-delivery: 49 B sentinel; 28 B TCP wrapper and legacy proxy excluded from all budgets \\
 Proxy Baselines & AnyCost / FedSparQ & Exact ordered AnyCost ladder and FedSparQ EMA/FP16 rules appear in Table~\ref{tab:s1b_baselines} (no duplicated summary here) \\
 Splits & Outer vs.\ Selection Seed & \texttt{outer\_split\_seed} $=13$ (locked across all 5 FL seeds); selection seed $=13$ \\
 Admission Layer & Realized caps & Logical codec bits (\texttt{wire\_bits}) checked against $B_i^{\max}$ and realized $(T_{\max,i},E_{\max,i})$; FLOPs use MAC $=2$ FLOPs \\
@@ -48,7 +50,7 @@ FedSparQ (proxy) & $|r|\ge \mathrm{EMA}(0.9/0.1)\,\overline{|r|}$ (argmax fb) & 
 \bottomrule
 \end{tabular}}
 \vspace{2pt}
-\parbox{\textwidth}{\scriptsize\raggedright Exact ordered \texttt{anycost\_rate\_map} ladder (\texttt{unified.py:727--739}): (dense,2b), (dense,1b), (25\%,4b), (25\%,2b), (10\%,4b), (10\%,2b), (5\%,4b), (2\%,8b), (5\%,2b), (2\%,4b), (2\%,2b); first arm fitting gross logical codec bits wins, else \texttt{no\_update}. Rounding: \texttt{UnifiedRDController} uses \texttt{int(round(r*d))} ($k{=}385/305/224$ at 2\%); capped static baselines use \texttt{int(r*d)} ($k{=}384/304/224$). \texttt{Dense-Sign} emits \texttt{no\_update} if over budget. \texttt{STC-2\%-Scr} applies \texttt{delta\_min}=0.05 with optional 32-bit guard scale $\alpha_i\in[0,1]$.}
+\parbox{\textwidth}{\scriptsize\raggedright Exact ordered \texttt{anycost\_rate\_map} ladder (\texttt{unified.py:727--739}): (dense,2b), (dense,1b), (25\%,4b)*, (25\%,2b)*, (10\%,4b), (10\%,2b), (5\%,4b), (2\%,8b), (5\%,2b), (2\%,4b), (2\%,2b); *dominated by (dense,1b) under the printed bit formula. First fit on logical codec bits wins, else \texttt{no\_update}. Rounding: \texttt{UnifiedRDController} uses \texttt{int(round(r*d))} ($k{=}385/305/224$ at 2\%); capped static baselines use \texttt{int(r*d)} ($k{=}384/304/224$). Outcome-to-legacy-counter routing: non-HC pre-TX skips (\texttt{Dense-Sign} over-budget, capped static $k{=}0$, \texttt{AnyCost} no-fit, \texttt{FedSparQ} over-budget) emit the deadline-loss label and increment \texttt{Leg.\ Lost\%} (explaining \texttt{Dense-Sign} UCI-HAR 29.28/17.09/5.83\% Lost, 0.00\% Abst). \texttt{STC-2\%-Scr} applies \texttt{delta\_min}=0.05 with optional 32-bit guard scale $\alpha_i\in[0,1]$.}
 \end{table*}
 
 \begin{table*}[t]

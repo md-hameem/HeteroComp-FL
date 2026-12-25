@@ -118,7 +118,7 @@ def generate_fig1_fixed_budget_curves(p2_root: Path, audit_root: Path) -> None:
         ("stc_capped_gr_02_screened", "STC-2%-Scr", OKABE_ITO["sky"], ":", 1.25, "^", (22, 34), False),
         ("stc_best_val", "STC-Best-Val", OKABE_ITO["vermilion"], "-.", 1.25, "D", (6, 38), False),
         ("topk2_capped_gr_05", "TopK2-5%", OKABE_ITO["purple"], (0, (3, 1, 1, 1)), 1.15, "v", (18, 38), False),
-        ("dense_sign_ef", "Dense-Sign", OKABE_ITO["gray"], (0, (1, 1.5)), 1.1, "x", (28, 38), False),
+        ("dense_sign_ef", "Dense-Sign", "#4A4A4A", (0, (1, 1.5)), 1.2, "x", (28, 38), False),
     ]
 
     fig, axes = plt.subplots(1, 3, figsize=(7.16, 2.30), sharex=False)
@@ -226,23 +226,23 @@ def generate_fig2_wisdm_delivery_waste() -> None:
     hc_b2t = np.array([_get_b2t(rep, tr, rad, "heterocomp") for _, rep, tr, rad in regs])
     s2_b2t = np.array([_get_b2t(rep, tr, rad, "stc_capped_gr_02") for _, rep, tr, rad in regs])
 
-    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(3.5, 3.25), gridspec_kw={"height_ratios": [1.15, 1.0]})
+    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(3.5, 3.50), gridspec_kw={"height_ratios": [1.15, 1.05]})
     xa = np.arange(len(regs), dtype=np.float64)
     w1 = 0.36
     ax1.bar(xa - w1 / 2, hc_b2t, width=w1, label="HC", color=OKABE_ITO["blue"], edgecolor="#222222", linewidth=0.45, hatch="///")
     ax1.bar(xa + w1 / 2, s2_b2t, width=w1, label="STC-2%", color=OKABE_ITO["green"], edgecolor="#222222", linewidth=0.45, hatch="...")
     ax1.axvline(2.5, color="#555555", linestyle="--", linewidth=0.8)
-    ax1.text(1.0, 1340, "STC-2% faster", ha="center", va="center", fontsize=8.0, fontweight="bold", color="#333333")
-    ax1.text(4.0, 1340, "$\\alpha$=0.1: HC faster", ha="center", va="center", fontsize=8.0, fontweight="bold", color="#00558A")
+    ax1.text(1.0, 1410, "Lower med. KB:\nSTC-2% (100k)", ha="center", va="center", fontsize=7.6, fontweight="bold", color="#333333", linespacing=1.05)
+    ax1.text(4.0, 1410, "$\\alpha$=0.1: HC lower\n(5/5, 4/5, 2/5 wins)", ha="center", va="center", fontsize=7.6, fontweight="bold", color="#00558A", linespacing=1.05)
     ax1.set_xticks(xa)
     ax1.set_xticklabels([lbl for lbl, *_ in regs], fontsize=8.0)
     ax1.set_ylabel("B2T (KB)", labelpad=4)
-    ax1.set_ylim(0, 1480)
-    ax1.set_title("(a) Edge-IIoTset B2T, All 6 Regimes (5/5)", fontsize=8.1, pad=16)
+    ax1.set_ylim(0, 1620)
+    ax1.set_title("(a) Edge-IIoTset B2T, All 6 Regimes (5/5)", fontsize=8.1, pad=22)
     ax1.grid(True, axis="y")
-    ax1.legend(loc="lower center", bbox_to_anchor=(0.5, 1.00), ncol=2, frameon=False, fontsize=8.0, handlelength=1.4, columnspacing=1.2)
+    ax1.legend(loc="lower center", bbox_to_anchor=(0.5, 1.01), ncol=2, frameon=False, fontsize=8.0, handlelength=1.4, columnspacing=1.2)
 
-    # Panel (b): WISDM-W archived Delivery % and simulated uplink KB (50 & 100 kbps, alpha=0.1)
+    # Panel (b): WISDM-W archived Delivery % (explicit truncated y-axis note) & exact uplink KB
     def _wisdm_row(radio: str, method: str) -> dict:
         for r in scr["rows"]:
             if r["dataset"] == "wisdm" and r["radio"] == radio and r["method"] == method:
@@ -250,13 +250,13 @@ def generate_fig2_wisdm_delivery_waste() -> None:
         raise KeyError((radio, method))
 
     mspec = [
-        ("heterocomp", "HC", OKABE_ITO["blue"], "///"),
-        ("stc_capped_gr_02_screened", "STC-2%-Scr", OKABE_ITO["sky"], "..."),
-        ("stc_capped_gr_02", "STC-2%", OKABE_ITO["green"], "xxx"),
+        ("heterocomp", "HC", OKABE_ITO["blue"], "///", "o"),
+        ("stc_capped_gr_02_screened", "STC-2%-Scr", OKABE_ITO["sky"], "...", "s"),
+        ("stc_capped_gr_02", "STC-2%", OKABE_ITO["green"], "xxx", "D"),
     ]
     xb = np.array([0.0, 1.0])
-    w2 = 0.25
-    for idx, (mkey, mlbl, col, hat) in enumerate(mspec):
+    w2 = 0.28
+    for idx, (mkey, mlbl, col, _hat, mk) in enumerate(mspec):
         off = (idx - 1) * w2
         delivs = []
         kbs = []
@@ -265,18 +265,21 @@ def generate_fig2_wisdm_delivery_waste() -> None:
             deliv = 100.0 - float(row["abstain_pct"]) - float(row["lost_pct"]) - float(row["edrop_pct"])
             delivs.append(deliv)
             kbs.append(float(row["kb"]))
-        ax2.bar(xb + off, delivs, width=w2, label=mlbl, color=col, edgecolor="#222222", linewidth=0.45, hatch=hat)
+        # Lollipop markers avoid truncated-bar visual distortion
+        ax2.vlines(xb + off, 92.5, delivs, color=col, linewidth=2.2)
+        ax2.scatter(xb + off, delivs, s=46, color=col, edgecolor="#222222", linewidth=0.6, marker=mk, label=mlbl, zorder=5)
         for x, dv, kv in zip(xb + off, delivs, kbs, strict=True):
-            ax2.text(x, dv + 0.18, f"{kv:.0f}\nKB", ha="center", va="bottom", fontsize=6.6, color="#111111", linespacing=0.95)
+            lbl_kb = f"{kv:.1f}" if abs(kv - 1068.9) < 1.0 else f"{kv:.0f}"
+            ax2.text(x, dv + 0.32, lbl_kb, ha="center", va="bottom", fontsize=7.6, color="#111111", fontweight="bold")
     ax2.set_ylim(92.5, 99.6)
     ax2.set_xticks(xb)
     ax2.set_xticklabels(["50 kbps ($\\alpha$=0.1)", "100 kbps ($\\alpha$=0.1)"], fontsize=8.0)
     ax2.set_ylabel("Delivered (%)", labelpad=4)
-    ax2.set_title("(b) WISDM-W Archived Delivery & Uplink", fontsize=8.1, pad=16)
+    ax2.set_title("(b) WISDM-W Delivery & Uplink KB (trunc. y)", fontsize=8.0, pad=22)
     ax2.grid(True, axis="y")
-    ax2.legend(loc="lower center", bbox_to_anchor=(0.5, 1.00), ncol=3, frameon=False, fontsize=7.6, handlelength=1.2, columnspacing=0.6)
+    ax2.legend(loc="lower center", bbox_to_anchor=(0.5, 1.01), ncol=3, frameon=False, fontsize=7.6, handlelength=1.2, columnspacing=0.6)
 
-    plt.subplots_adjust(hspace=0.70, top=0.87, bottom=0.085, left=0.18, right=0.98)
+    plt.subplots_adjust(hspace=0.78, top=0.87, bottom=0.08, left=0.18, right=0.945)
     _save_fig_with_gray(fig, "fig2_wisdm_delivery_waste")
 
 
@@ -316,7 +319,7 @@ def generate_fig3_mechanistic_collapses(p2_root: Path) -> None:
         b2 = np.array([a_l["2b"], a_r["2b"]])
         b4 = np.array([a_l["4b"], a_r["4b"]])
         no = np.array([a_l["no"], a_r["no"]])
-        w = 0.56
+        w = 0.44
         ax.bar(xs, b1, width=w, label="1-bit", color=OKABE_ITO["blue"], edgecolor="#222222", linewidth=0.4, hatch="///")
         ax.bar(xs, b2, bottom=b1, width=w, label="2-bit", color=OKABE_ITO["green"], edgecolor="#222222", linewidth=0.4, hatch="...")
         ax.bar(xs, b4, bottom=b1 + b2, width=w, label="4-bit", color=OKABE_ITO["vermilion"], edgecolor="#222222", linewidth=0.4, hatch="xxx")
@@ -346,31 +349,31 @@ def generate_fig3_mechanistic_collapses(p2_root: Path) -> None:
         bbox={"boxstyle": "round,pad=0.10", "fc": "white", "ec": "#333333", "lw": 0.5},
         arrowprops={"arrowstyle": "->", "color": "#111111", "lw": 0.75},
     )
-    ax2.text(0, u_arms["1b"] + u_arms["2b"] / 2, f"{u_arms['2b']:.1f}%", ha="center", va="center", color="white", fontsize=6.9, fontweight="bold",
+    ax2.text(0, u_arms["1b"] + u_arms["2b"] / 2, f"{u_arms['2b']:.1f}%", ha="center", va="center", color="white", fontsize=8.0, fontweight="bold",
              bbox={"boxstyle": "round,pad=0.05", "fc": OKABE_ITO["green"], "ec": "none", "alpha": 0.92})
-    # External crisp white-box leaders for 2.9% (2b) and 11.0% (4b) in Clip-2b (clear daylight from 20.7%)
+    # External crisp white-box leaders for 2.9% (2b) and 11.0% (4b) in Clip-2b (>= 8.0 pt, clear daylight)
     ax2.annotate(
         f"{clip_arms['4b']:.1f}%",
-        xy=(1.0, clip_arms["1b"] + clip_arms["2b"] + clip_arms["4b"] / 2),
-        xytext=(0.52, 91.5),
+        xy=(0.78, clip_arms["1b"] + clip_arms["2b"] + clip_arms["4b"] / 2),
+        xytext=(0.50, 91.5),
         ha="center",
         va="center",
-        fontsize=6.9,
+        fontsize=8.0,
         fontweight="bold",
         color="#111111",
-        bbox={"boxstyle": "round,pad=0.07", "fc": "white", "ec": "#333333", "lw": 0.5},
+        bbox={"boxstyle": "round,pad=0.08", "fc": "white", "ec": "#333333", "lw": 0.5},
         arrowprops={"arrowstyle": "->", "color": "#111111", "lw": 0.7},
     )
     ax2.annotate(
         f"{clip_arms['2b']:.1f}%",
-        xy=(1.0, clip_arms["1b"] + clip_arms["2b"] / 2),
-        xytext=(0.52, 68.0),
+        xy=(0.78, clip_arms["1b"] + clip_arms["2b"] / 2),
+        xytext=(0.50, 67.5),
         ha="center",
         va="center",
-        fontsize=6.9,
+        fontsize=8.0,
         fontweight="bold",
         color="#111111",
-        bbox={"boxstyle": "round,pad=0.07", "fc": "white", "ec": "#333333", "lw": 0.5},
+        bbox={"boxstyle": "round,pad=0.08", "fc": "white", "ec": "#333333", "lw": 0.5},
         arrowprops={"arrowstyle": "->", "color": "#111111", "lw": 0.7},
     )
 

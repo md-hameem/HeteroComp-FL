@@ -41,7 +41,7 @@ fedsparq & $+29.0304$ & $+28.7031$ & $+30.0503$ & $+34.2110$ & $+28.8685$ & $+30
 \bottomrule
 \end{tabular}}
 \vspace{2pt}
-\parbox{\textwidth}{\scriptsize\raggedright Pairwise $B_{\mathrm{pair}}=\min(B_{\mathrm{HC}}, B_{\mathrm{base}})$ using \texttt{sim\_cum\_bytes} ($1024$ B/KB), last round $\le B_{\mathrm{pair}}$ (zero-order hold, no extrapolation). Regret uses finite set $S_{\mathrm{ref}}=\{\text{HC},\text{STC-Best-Val},\text{TopK2-5\%},\text{STC-2\%}\}$ over 90 cells. Exact max-regret maximizers: HC $0.0376$ at (250k, $\alpha{=}0.1$, Edge-IIoT, s71); STC-2\% $0.0281$ at (50k, $\alpha{=}0.1$, UCI-HAR, s13). Parametric $t$ ($df{=}4$); exact two-sided sign-test floor is $0.0625$.}
+\parbox{\textwidth}{\scriptsize\raggedright Pairwise $B_{\mathrm{pair}}=\min(B_{\mathrm{HC}}, B_{\mathrm{base}})$ using \texttt{sim\_cum\_bytes} ($1024$ B/KB), last round $\le B_{\mathrm{pair}}$ (zero-order hold, no extrapolation). Regret uses finite set $S_{\mathrm{ref}}=\{\text{HC},\text{STC-Best-Val},\text{TopK2-5\%},\text{STC-2\%}\}$ over 90 cells. Exact max-regret maximizers: HC $0.0376$ at (250k, $\alpha{=}0.1$, Edge-IIoT, s71); STC-2\% $0.0281$ at (50k, $\alpha{=}0.1$, UCI-HAR, s13). LOSO excl.\ seed~13 vs.\ STC-Best-Val: $+2.8115$~pp ($p=1.44\times10^{-3}$). Parametric $t$ ($df{=}4$); exact two-sided sign-test floor is $0.0625$.}
 \end{table*}
 
 \begin{table*}[t]
@@ -95,7 +95,7 @@ LODO & wisdm & 5 & $+1.45$ & 0.0066 & LODO & wisdm & 5 & $-0.55$ & 0.0287 \\
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}l l l l r r r r r r r r r@{}}
 \toprule
-Radio & Track & Dataset & Method & Reach & B2T (KB) & Val EMA & MB Val & Test & Total KB & Abst\% & Lost\% & Waste Proxy KB \\
+Radio & Track & Dataset & Method & Reach & B2T (KB) & Val EMA & MB Val & Test & Total KB & Abst\% & Leg.\ Lost\% & Leg.\ Proxy KB \\
 \midrule
 100kbps\_tight & track\_a & edge\_iiot & anycost\_rate\_map (proxy) & 5/5 & 1746 & 0.4188 & 0.3108 & 0.4176 & 3081.5 & 0.00 & 6.18 & 42.8 \\
 100kbps\_tight & track\_a & edge\_iiot & dense\_sign\_ef & 5/5 & 1165 & 0.4193 & 0.3383 & 0.4189 & 1641.0 & 0.00 & 14.54 & 156.0 \\
@@ -156,7 +156,7 @@ Radio & Track & Dataset & Method & Reach & B2T (KB) & Val EMA & MB Val & Test & 
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}l l l l r r r r r r r r r@{}}
 \toprule
-Radio & Track & Dataset & Method & Reach & B2T (KB) & Val EMA & MB Val & Test & Total KB & Abst\% & Lost\% & Waste Proxy KB \\
+Radio & Track & Dataset & Method & Reach & B2T (KB) & Val EMA & MB Val & Test & Total KB & Abst\% & Leg.\ Lost\% & Leg.\ Proxy KB \\
 \midrule
 250kbps\_loose & track\_b & edge\_iiot & dense\_sign\_ef & 5/5 & 5573 & 0.3511 & 0.3061 & 0.3664 & 7298.3 & 0.00 & 4.69 & 221.1 \\
 250kbps\_loose & track\_b & edge\_iiot & heterocomp & 5/5 & 593 & 0.3680 & 0.3422 & 0.3754 & 1511.4 & 0.00 & 0.24 & 2.9 \\
@@ -199,7 +199,7 @@ Radio & Track & Dataset & Method & Reach & B2T (KB) & Val EMA & MB Val & Test & 
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}l l l l r r r r r r r r r@{}}
 \toprule
-Radio & Track & Dataset & Method & Reach & B2T (KB) & Val EMA & MB Val & Test & Total KB & Abst\% & Lost\% & Waste Proxy KB \\
+Radio & Track & Dataset & Method & Reach & B2T (KB) & Val EMA & MB Val & Test & Total KB & Abst\% & Leg.\ Lost\% & Leg.\ Proxy KB \\
 \midrule
 100kbps\_tight & track\_b & edge\_iiot & anycost\_rate\_map (proxy) & 5/5 & 7746 & 0.3901 & 0.3029 & 0.3925 & 12395.1 & 0.00 & 6.09 & 188.6 \\
 100kbps\_tight & track\_b & edge\_iiot & dense\_sign\_ef & 4/5 & NR & 0.3746 & 0.3107 & 0.3884 & 6606.7 & 0.00 & 13.97 & 607.0 \\
@@ -236,7 +236,7 @@ Radio & Track & Dataset & Method & Reach & B2T (KB) & Val EMA & MB Val & Test & 
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}l l l l r r r r r r r r r@{}}
 \toprule
-Radio & Track & Dataset & Method & Reach & B2T (KB) & Val EMA & MB Val & Test & Total KB & Abst\% & Lost\% & Waste Proxy KB \\
+Radio & Track & Dataset & Method & Reach & B2T (KB) & Val EMA & MB Val & Test & Total KB & Abst\% & Leg.\ Lost\% & Leg.\ Proxy KB \\
 \midrule
 100kbps\_tight & rc\_non\_iid & edge\_iiot & heterocomp & 5/5 & 869 & 0.3567 & 0.3577 & 0.3627 & 1486.7 & 0.02 & 0.73 & 7.4 \\
 100kbps\_tight & rc\_non\_iid & edge\_iiot & stc\_best\_val & 5/5 & 1571 & 0.3628 & 0.3359 & 0.3693 & 3093.0 & 0.00 & 1.69 & 29.4 \\
@@ -261,7 +261,7 @@ Radio & Track & Dataset & Method & Reach & B2T (KB) & Val EMA & MB Val & Test & 
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}l l l r r r r r r r r r@{}}
 \toprule
-Radio & Dataset & Method & Val EMA & Test & Deliv.\ (\%) & Abst\% & Lost\% & $E$-Drop\% & Legacy KB & Waste Proxy KB & Total+Waste KB \\
+Radio & Dataset & Method & Val EMA & Test & Deliv.\ (\%) & Abst\% & Leg.\ Lost\% & $E$-Drop\% & Legacy KB & Leg.\ Proxy KB & Total+Waste KB \\
 \midrule
 50kbps\_extreme & uci\_har & stc\_capped\_gr\_02 & 0.9376 & 0.9001 & 98.19 & 0.00 & 1.80 & 0.00 & 1691.0 & 19.1 & 1710.1 \\
 50kbps\_extreme & uci\_har & stc\_capped\_gr\_02\_screened & 0.9408 & 0.9114 & 95.53 & 2.83 & 1.65 & 0.00 & 1654.6 & 17.8 & 1672.3 \\
@@ -294,7 +294,7 @@ Radio & Dataset & Method & Val EMA & Test & Deliv.\ (\%) & Abst\% & Lost\% & $E$
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}l l l r r r r r r r@{}}
 \toprule
-Regime & Radio & Method & Deliv.\ (\%) & Abst.\ (\%) & Lost (\%) & $E$-Drop (\%) & Total KB & Waste Proxy KB & Total+Waste KB \\
+Regime & Radio & Method & Deliv.\ (\%) & Abst.\ (\%) & Leg.\ Lost\% & $E$-Drop (\%) & Total KB & Leg.\ Proxy KB & Total+Waste KB \\
 \midrule
 Track A (100kbps) & 100kbps\_tight & heterocomp & 96.63 & 2.36 & 0.13 & 0.88 & 648.5 & 0.8 & 649.3 \\
 Track A (100kbps) & 100kbps\_tight & stc\_capped\_gr\_02 & 97.89 & 0.00 & 0.85 & 1.26 & 638.1 & 3.9 & 642.1 \\
@@ -346,7 +346,7 @@ UCI-HAR & 100 kbps & Tier 1--3 & 20,000 & 20,000 & 19,856 & 0 & 144 & 0 & 7.04 &
 \bottomrule
 \end{tabular}
 \vspace{2pt}
-\parbox{\textwidth}{\scriptsize\raggedright *Diagnostic only (archived tarballs store \texttt{round\_metrics.jsonl} and \texttt{summary.json} without per-client \texttt{tx\_started} flags, so live GR support lengths cannot be joined exactly). Synthetic WISDM-W 50k delivery (96.22\%) exceeds archived STC-2\% (95.79\%) by $+0.43$~pp. In \texttt{unified.py:609--663}, \texttt{STC-2\%}/\texttt{STC-2\%-Scr} emit a deadline-loss label on pre-TX $k{=}0$ skips; \texttt{runner.py:1056--1059} billed full-window proxy airtime ($\sim$11.3/5.3 KB/seed) for those 0-B skips. Simultaneous DL+$E$ drops $=0$ across all rows.}
+\parbox{\textwidth}{\scriptsize\raggedright *Diagnostic only (archived tarballs store \texttt{round\_metrics.jsonl} and \texttt{summary.json} without per-client \texttt{tx\_started} flags, so live GR support lengths cannot be joined exactly). Starred 11.3/5.3 KB/seed figures are synthetic diagnostic estimates (not subtracted from archived counters). Synthetic WISDM-W 50k delivery (96.22\%) exceeds archived STC-2\% (95.79\%) by $+0.43$~pp. Simultaneous DL+$E$ drops $=0$ across all rows.}
 \end{table*}
 
 \begin{table*}[t]
@@ -385,7 +385,7 @@ $\alpha{=}0.1$ 250k (0.34552) & STC-Best-Val & 89/1413.7 & 64/1021.5 & 116/1852.
 \bottomrule
 \end{tabular}
 \vspace{2pt}
-\parbox{\textwidth}{\scriptsize\raggedright Confirming round of the 2-consecutive-round EMA streak is billed (\texttt{sim\_cum\_bytes}/1024). STC-2\% crosses earlier on the 3 milder-skew regimes (Track A, $\alpha{=}0.5$, RC-NIID); HeteroComp crosses in $1.42\times$--$1.89\times$ fewer median bytes across all 3 $\alpha{=}0.1$ rates.}
+\parbox{\textwidth}{\scriptsize\raggedright Confirming round of the 2-consecutive-round EMA streak is billed (\texttt{sim\_cum\_bytes}/1024). Paired HC vs.\ STC-2\% summary (wins / med.\ HC$-$STC KB / med.\ within-pair STC/HC / med.\ r HC/STC): Track~A 0/5 ($+$9.8, 0.961$\times$, 138/115); $\alpha{=}0.5$ 0/5 ($+$87.2, 0.932$\times$, 162/129); RC 1/5 ($+$58.0, 0.932$\times$, 113/114); $\alpha{=}0.1$ 50k 5/5 ($-$67.9, 1.083$\times$, 58/117); 100k 4/5 ($-$138.4, 1.340$\times$, 57/122); 250k 2/5 ($+$42.5, 0.952$\times$, 74/118). Marginal median ratios (STC/HC) at $\alpha{=}0.1$: 1.787$\times$, 1.888$\times$, 1.420$\times$; ratios of means: 1.231$\times$, 1.478$\times$, 1.160$\times$.}
 \end{table*}
 
 \begin{table*}[t]

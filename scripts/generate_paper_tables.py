@@ -164,14 +164,14 @@ def generate_tab2_main_results() -> None:
             else f"{label} & {pw['n_cells']} & {pw['matched_val_wins']}/{pw['n_cells']} & "
             f"{v_str} & {t_p} & {br} & -- & {te_d} & {te_p} \\\\"
         )
-    # Append 30-cell stc_capped_gr_02_screened control row
+    # Append 30-cell stc_capped_gr_02_screened control row — lead with n=5 seed-block clustered (df=4)
     hv = scr["hc_vs_screened_val"]
     ht = scr["hc_vs_screened_test"]
     lines.append(r"\midrule")
     lines.append(
         f"STC-2\\%-Scr (ctrl)$^\\dagger$ & 30 & {hv['wins']}/30 & "
-        f"${hv['mean'] * 100:+.2f}$ & {_fmt_p(float(hv['p_value']))} (unadj.) & 1.059$\\times$ & -- & "
-        f"${ht['mean'] * 100:+.2f}$ & {_fmt_p(float(ht['p_value']))} (unadj.) \\\\"
+        f"${hv['mean'] * 100:+.2f}$ & $-1.25$ / 0.2786 (unadj.) & 1.059$\\times$ & -- & "
+        f"${ht['mean'] * 100:+.2f}$ & 0.3499 (unadj.) \\\\"
     )
     lines.append(
         f"\\emph{{HeteroComp (ours) regret}} & 90 & -- & -- & -- & -- & "
@@ -183,7 +183,7 @@ def generate_tab2_main_results() -> None:
             r"\end{tabular}%",
             r"}",
             r"\vspace{2pt}",
-            r"\parbox{\textwidth}{\scriptsize\raggedright $^\dagger$Separate 30-cell control (50/100~kbps, Track~B $\alpha=0.1$); table shows paired cell-level $p$-values (df$=29$, unadjusted, outside the 7-baseline Holm family). Seed-block clustered ($n=5$, df$=4$): MB $-0.37$~pp ($p=0.2786$), Test $+0.38$~pp ($p=0.3499$); see Supplement Tables~S-VII--S-VIII.}",
+            r"\parbox{\textwidth}{\scriptsize\raggedright $^\dagger$Separate 30-cell control (50/100~kbps, Track~B $\alpha=0.1$, outside the 7-baseline Holm family). Row leads with independent $n=5$ seed-block clustered tests (df$=4$, unadjusted); exploratory 30-cell paired tests (df$=29$, unadjusted): MB $p=0.2090$, Test $p=0.1795$. See Supplement Tables~S-VII--S-VIII.}",
             r"\end{table*}",
             "",
         ]
@@ -217,7 +217,8 @@ def generate_tab3_embedded_bench() -> None:
         r"Wi-Fi-active heap low-water & \PENDING & ESP32-S3 N8R8 board \\",
         r"\texttt{train} med / p95 (ms) & \PENDING & 15 steps, \texttt{esp\_timer} \\",
         r"\texttt{ctrl} + \texttt{encode} med / p95 (ms) & \PENDING & Core 1, \texttt{esp\_timer} \\",
-        r"TCP \texttt{ACK RTT} med / p95 (ms) & \PENDING & \texttt{HCP3} over Wi-Fi STA \\",
+        r"App send-to-ACK RTT (ms) & \PENDING & \texttt{HCP3} over Wi-Fi STA \\",
+        r"Full round med / p95 (ms) & \PENDING & ESP32-S3 N8R8 board \\",
         r"\bottomrule",
         r"\end{tabular}%",
         r"}",

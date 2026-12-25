@@ -101,7 +101,9 @@ def build_s1_protocol_prep() -> str:
         r" & LTE-M-like 250 kbps & $T_{\mathrm{access}}=0.02$ s, post-compute $T_{\max}=\{2.0,2.5,2.5\}$ s (Tiers 1--3) \\",
         r"CSI & Log-normal error & $\sigma=0.20$, backoff $\beta=0.90$ (theo.\ 50.00\% raw / 29.92\% post-backoff) \\",
         r"Controller & Frozen operating point & $\lambda_{\mathrm{rd}}=32.0$ ($\lambda_{\mathrm{bpp}}=1.0$), $\gamma=0.9$, $\delta_{\min}=0.05$, $S=15$, batch $32$ \\",
-        r"Target Rule & $\tau_{d,\alpha}$ & Per-seed: HAR/WISDM $\lfloor 1000(A_{\mathrm{ref},s}{-}0.01)\rfloor/1000$; Edge-IIoT $A_{\mathrm{ref},s}{-}0.02$ (averaged over 5 seeds); 2-round streak; NR if reached $<5$ \\",
+        r"Target Rule & $\tau_{d,\alpha}$ & See Table~\ref{tab:s3_prep_val} (HAR/WISDM floor; Edge-IIoT $\mathrm{round}(A_{\mathrm{ref},s}{-}0.02,4)$ averaged over 5 seeds); 2-round streak \\",
+        r"Model FLOPs (480 smp.) & Fwd+bwd (MAC=2) & UCI-HAR 37.92 MFLOP (0.38 J); WISDM-W 278.88 MFLOP (2.79 J); Edge-IIoT 37.44 MFLOP (0.37 J) at 50 MFLOP/s, 0.5 W \\",
+        r"Byte Counter Rule & \texttt{sim\_cum\_bytes} & Delivered: $\lceil\mathrm{wire\_bits}/8\rceil$ B; any non-delivery: 49 B sentinel; 28 B TCP wrapper and legacy proxy excluded from all budgets \\",
         r"Proxy Baselines & AnyCost / FedSparQ & Exact ordered AnyCost ladder and FedSparQ EMA/FP16 rules appear in Table~\ref{tab:s1b_baselines} (no duplicated summary here) \\",
         r"Splits & Outer vs.\ Selection Seed & \texttt{outer\_split\_seed} $=13$ (locked across all 5 FL seeds); selection seed $=13$ \\",
         r"Admission Layer & Realized caps & Logical codec bits (\texttt{wire\_bits}) checked against $B_i^{\max}$ and realized $(T_{\max,i},E_{\max,i})$; FLOPs use MAC $=2$ FLOPs \\",
@@ -131,7 +133,7 @@ def build_s1_protocol_prep() -> str:
         r"\bottomrule",
         r"\end{tabular}}",
         r"\vspace{2pt}",
-        r"\parbox{\textwidth}{\scriptsize\raggedright Exact ordered \texttt{anycost\_rate\_map} ladder (\texttt{unified.py:727--739}): (dense,2b), (dense,1b), (25\%,4b), (25\%,2b), (10\%,4b), (10\%,2b), (5\%,4b), (2\%,8b), (5\%,2b), (2\%,4b), (2\%,2b); first arm fitting gross logical codec bits wins, else \texttt{no\_update}. Rounding: \texttt{UnifiedRDController} uses \texttt{int(round(r*d))} ($k{=}385/305/224$ at 2\%); capped static baselines use \texttt{int(r*d)} ($k{=}384/304/224$). \texttt{Dense-Sign} emits \texttt{no\_update} if over budget. \texttt{STC-2\%-Scr} applies \texttt{delta\_min}=0.05 with optional 32-bit guard scale $\alpha_i\in[0,1]$.}",
+        r"\parbox{\textwidth}{\scriptsize\raggedright Exact ordered \texttt{anycost\_rate\_map} ladder (\texttt{unified.py:727--739}): (dense,2b), (dense,1b), (25\%,4b)*, (25\%,2b)*, (10\%,4b), (10\%,2b), (5\%,4b), (2\%,8b), (5\%,2b), (2\%,4b), (2\%,2b); *dominated by (dense,1b) under the printed bit formula. First fit on logical codec bits wins, else \texttt{no\_update}. Rounding: \texttt{UnifiedRDController} uses \texttt{int(round(r*d))} ($k{=}385/305/224$ at 2\%); capped static baselines use \texttt{int(r*d)} ($k{=}384/304/224$). Outcome-to-legacy-counter routing: non-HC pre-TX skips (\texttt{Dense-Sign} over-budget, capped static $k{=}0$, \texttt{AnyCost} no-fit, \texttt{FedSparQ} over-budget) emit the deadline-loss label and increment \texttt{Leg.\ Lost\%} (explaining \texttt{Dense-Sign} UCI-HAR 29.28/17.09/5.83\% Lost, 0.00\% Abst). \texttt{STC-2\%-Scr} applies \texttt{delta\_min}=0.05 with optional 32-bit guard scale $\alpha_i\in[0,1]$.}",
         r"\end{table*}",
         "",
     ])
@@ -313,7 +315,7 @@ def build_s2_cross_regime() -> str:
         r"\bottomrule",
         r"\end{tabular}}",
         r"\vspace{2pt}",
-        r"\parbox{\textwidth}{\scriptsize\raggedright Pairwise $B_{\mathrm{pair}}=\min(B_{\mathrm{HC}}, B_{\mathrm{base}})$ using \texttt{sim\_cum\_bytes} ($1024$ B/KB), last round $\le B_{\mathrm{pair}}$ (zero-order hold, no extrapolation). Regret uses finite set $S_{\mathrm{ref}}=\{\text{HC},\text{STC-Best-Val},\text{TopK2-5\%},\text{STC-2\%}\}$ over 90 cells. Exact max-regret maximizers: HC $0.0376$ at (250k, $\alpha{=}0.1$, Edge-IIoT, s71); STC-2\% $0.0281$ at (50k, $\alpha{=}0.1$, UCI-HAR, s13). Parametric $t$ ($df{=}4$); exact two-sided sign-test floor is $0.0625$.}",
+        r"\parbox{\textwidth}{\scriptsize\raggedright Pairwise $B_{\mathrm{pair}}=\min(B_{\mathrm{HC}}, B_{\mathrm{base}})$ using \texttt{sim\_cum\_bytes} ($1024$ B/KB), last round $\le B_{\mathrm{pair}}$ (zero-order hold, no extrapolation). Regret uses finite set $S_{\mathrm{ref}}=\{\text{HC},\text{STC-Best-Val},\text{TopK2-5\%},\text{STC-2\%}\}$ over 90 cells. Exact max-regret maximizers: HC $0.0376$ at (250k, $\alpha{=}0.1$, Edge-IIoT, s71); STC-2\% $0.0281$ at (50k, $\alpha{=}0.1$, UCI-HAR, s13). LOSO excl.\ seed~13 vs.\ STC-Best-Val: $+2.8115$~pp ($p=1.44\times10^{-3}$). Parametric $t$ ($df{=}4$); exact two-sided sign-test floor is $0.0625$.}",
         r"\end{table*}",
         "",
         r"\begin{table*}[t]",
@@ -402,7 +404,7 @@ def build_s2_cross_regime() -> str:
             r"\resizebox{\textwidth}{!}{%",
             r"\begin{tabular}{@{}l l l l r r r r r r r r r@{}}",
             r"\toprule",
-            r"Radio & Track & Dataset & Method & Reach & B2T (KB) & Val EMA & MB Val & Test & Total KB & Abst\% & Lost\% & Waste Proxy KB \\",
+            r"Radio & Track & Dataset & Method & Reach & B2T (KB) & Val EMA & MB Val & Test & Total KB & Abst\% & Leg.\ Lost\% & Leg.\ Proxy KB \\",
             r"\midrule",
         ])
         for r in data["rows"]:
@@ -433,7 +435,7 @@ def build_s2_cross_regime() -> str:
         r"\resizebox{\textwidth}{!}{%",
         r"\begin{tabular}{@{}l l l r r r r r r r r r@{}}",
         r"\toprule",
-        r"Radio & Dataset & Method & Val EMA & Test & Deliv.\ (\%) & Abst\% & Lost\% & $E$-Drop\% & Legacy KB & Waste Proxy KB & Total+Waste KB \\",
+        r"Radio & Dataset & Method & Val EMA & Test & Deliv.\ (\%) & Abst\% & Leg.\ Lost\% & $E$-Drop\% & Legacy KB & Leg.\ Proxy KB & Total+Waste KB \\",
         r"\midrule",
     ])
     for r in scr["rows"]:
@@ -467,7 +469,7 @@ def build_s2_cross_regime() -> str:
         r"\resizebox{\textwidth}{!}{%",
         r"\begin{tabular}{@{}l l l r r r r r r r@{}}",
         r"\toprule",
-        r"Regime & Radio & Method & Deliv.\ (\%) & Abst.\ (\%) & Lost (\%) & $E$-Drop (\%) & Total KB & Waste Proxy KB & Total+Waste KB \\",
+        r"Regime & Radio & Method & Deliv.\ (\%) & Abst.\ (\%) & Leg.\ Lost\% & $E$-Drop (\%) & Total KB & Leg.\ Proxy KB & Total+Waste KB \\",
         r"\midrule",
     ])
     for r in ms["wisdm_delivered_update_ledger"]:
@@ -504,7 +506,7 @@ def build_s2_cross_regime() -> str:
         r"\bottomrule",
         r"\end{tabular}",
         r"\vspace{2pt}",
-        r"\parbox{\textwidth}{\scriptsize\raggedright *Diagnostic only (archived tarballs store \texttt{round\_metrics.jsonl} and \texttt{summary.json} without per-client \texttt{tx\_started} flags, so live GR support lengths cannot be joined exactly). Synthetic WISDM-W 50k delivery (96.22\%) exceeds archived STC-2\% (95.79\%) by $+0.43$~pp. In \texttt{unified.py:609--663}, \texttt{STC-2\%}/\texttt{STC-2\%-Scr} emit a deadline-loss label on pre-TX $k{=}0$ skips; \texttt{runner.py:1056--1059} billed full-window proxy airtime ($\sim$11.3/5.3 KB/seed) for those 0-B skips. Simultaneous DL+$E$ drops $=0$ across all rows.}",
+        r"\parbox{\textwidth}{\scriptsize\raggedright *Diagnostic only (archived tarballs store \texttt{round\_metrics.jsonl} and \texttt{summary.json} without per-client \texttt{tx\_started} flags, so live GR support lengths cannot be joined exactly). Starred 11.3/5.3 KB/seed figures are synthetic diagnostic estimates (not subtracted from archived counters). Synthetic WISDM-W 50k delivery (96.22\%) exceeds archived STC-2\% (95.79\%) by $+0.43$~pp. Simultaneous DL+$E$ drops $=0$ across all rows.}",
         r"\end{table*}",
         "",
         r"\begin{table*}[t]",
@@ -543,7 +545,7 @@ def build_s2_cross_regime() -> str:
         r"\bottomrule",
         r"\end{tabular}",
         r"\vspace{2pt}",
-        r"\parbox{\textwidth}{\scriptsize\raggedright Confirming round of the 2-consecutive-round EMA streak is billed (\texttt{sim\_cum\_bytes}/1024). STC-2\% crosses earlier on the 3 milder-skew regimes (Track A, $\alpha{=}0.5$, RC-NIID); HeteroComp crosses in $1.42\times$--$1.89\times$ fewer median bytes across all 3 $\alpha{=}0.1$ rates.}",
+        r"\parbox{\textwidth}{\scriptsize\raggedright Confirming round of the 2-consecutive-round EMA streak is billed (\texttt{sim\_cum\_bytes}/1024). Paired HC vs.\ STC-2\% summary (wins / med.\ HC$-$STC KB / med.\ within-pair STC/HC / med.\ r HC/STC): Track~A 0/5 ($+$9.8, 0.961$\times$, 138/115); $\alpha{=}0.5$ 0/5 ($+$87.2, 0.932$\times$, 162/129); RC 1/5 ($+$58.0, 0.932$\times$, 113/114); $\alpha{=}0.1$ 50k 5/5 ($-$67.9, 1.083$\times$, 58/117); 100k 4/5 ($-$138.4, 1.340$\times$, 57/122); 250k 2/5 ($+$42.5, 0.952$\times$, 74/118). Marginal median ratios (STC/HC) at $\alpha{=}0.1$: 1.787$\times$, 1.888$\times$, 1.420$\times$; ratios of means: 1.231$\times$, 1.478$\times$, 1.160$\times$.}",
         r"\end{table*}",
         "",
     ])
@@ -738,7 +740,7 @@ def build_s3_ablations() -> str:
         r"\bottomrule",
         r"\end{tabular}",
         r"\vspace{2pt}",
-        f"\\parbox{{\\textwidth}}{{\\scriptsize\\raggedright HeteroComp 9-run range: $2.967\\times$--$3.032\\times$ (mean $3.002\\times$); STC-Best-Val 9-run range: $2.339\\times$--$2.987\\times$ (mean $2.600\\times$). INT8 $-$ FP32 Test: ${t['mean']*100:+.2f}$ pp ($p={_fmt_p(t['p_value'])}$). vs.\\ STC-Best-Val: Up {id8['matched_uplink_vs_stc_best_val_wins']}/9 (${mu['mean']*100:+.2f}$ pp, $p={_fmt_p(mu['p_value'])}$); Up+Dn {id8['matched_up_plus_down_vs_stc_best_val_wins']}/9 (${mud['mean']*100:+.2f}$ pp, $p={_fmt_p(mud['p_value'])}$).}}",
+        f"\\parbox{{\\textwidth}}{{\\scriptsize\\raggedright HeteroComp 9-run range: $2.967\\times$--$3.032\\times$ (mean $3.002\\times$); STC-Best-Val 9-run range: $2.339\\times$--$2.987\\times$ (mean $2.600\\times$). Broadcast-per-round downlink model (simulated lossless). 3-seed-block clustered ($df{{=}}2$): INT8$-$FP32 Test $-0.013$~pp ($p{{=}}0.9602$); MB Up $+2.622$~pp ($p{{=}}0.0229$); MB Up+Dn $+0.682$~pp ($p{{=}}0.1353$). Exploratory 9-pair ($df{{=}}8$): Test ${t['mean']*100:+.2f}$ pp ($p={_fmt_p(t['p_value'])}$); vs.\\ STC-Best-Val Up {id8['matched_uplink_vs_stc_best_val_wins']}/9 (${mu['mean']*100:+.2f}$ pp, $p={_fmt_p(mu['p_value'])}$); Up+Dn {id8['matched_up_plus_down_vs_stc_best_val_wins']}/9 (${mud['mean']*100:+.2f}$ pp, $p={_fmt_p(mud['p_value'])}$).}}",
         r"\end{table*}",
     ])
     return "\n".join(lines)
@@ -914,7 +916,8 @@ def build_s5_embedded_hil() -> str:
         r"\texttt{UCIHarMLP} 15-step train (ms) & Serial HIL log (Core~1) & \PENDING \\",
         r"\texttt{EdgeIIoTMLP} 15-step train (ms) & Serial HIL log (Core~1) & \PENDING \\",
         r"Controller + GR encode (ms) & Serial HIL log (Core~1) & \PENDING \\",
-        r"End-to-end HCP3 round + ACK RTT (ms) & TCP HIL transcript & \PENDING \\",
+        r"App send-to-ACK RTT (ms) & TCP HIL transcript & \PENDING \\",
+        r"Full round med / p95 (ms) & Hardware transcript & \PENDING \\",
         r"20-round physical HIL log & Hardware transcript & \PENDING \\",
         r"\bottomrule",
         r"\end{tabular}}",

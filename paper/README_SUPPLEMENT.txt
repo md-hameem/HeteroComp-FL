@@ -23,8 +23,9 @@ Repository: https://github.com/md-hameem/HeteroComp-FL
     Tables S-VI to S-XVIII (n=5 clustered inference, 4-decimal seed-block
     ledgers with 5-seed STC-2%-Scr rows, LOSO/LODO sensitivity, per-stratum
     tables for main/radios/alpha05/rc_non_iid, 30-run screened control,
-    24-row WISDM-W ledger, independent synthetic-support channel diagnostic,
-    6-regime per-seed Edge-IIoTset B2T, and precision mix).
+    24-row WISDM-W ledger (Leg. Lost% / Leg. Proxy KB include pre-TX skips
+    on non-HC baselines), independent synthetic-support channel diagnostic,
+    6-regime per-seed Edge-IIoTset B2T with paired stats, and precision mix).
 - tables/supp_s3_ablations.tex
     Tables S-XIX to S-XXII (component ablations pooled + per-dataset,
     fixed 9-run heterocomp_clipped_2b control, snapshot replay, and all 9
