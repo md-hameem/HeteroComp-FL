@@ -353,3 +353,18 @@ Executed via [`notebooks/archive/bakeoff_v2_executed.ipynb`](../notebooks/archiv
     - Fixed the `ceil(0.999 * k) == k` silent no-op bug for `k <= 1000` in `clipped_symmetric_2bit_quantize_np` using linear `np.quantile` + full-vector `np.quantile(|r_np|, 0.999)` inside `UnifiedRDController`.
     - **Snapshot replay:** On `edge_single_spike_100` (`k=305`), full-vector `99.9%` clipping collapses `delta` from `1.00000` -> `0.00020` (`-0.99980`); on smooth Gaussian (`edge_gaussian_smooth`), `Δdelta = -0.00002`.
     - **9-pair FL rerun (`unclipped - clipped_2b`):** **`7.21x` `sp_2b` collapse (`20.66% -> 2.87%`)**, **`4.42x` `sp_4b` spillover (`2.50% -> 11.04%`)**, **`+0.53 pp`** Final Val EMA (`p = 0.0432`, boot 95% CI `[+0.16, +0.97]` pp), **`7/9` wins (`+1.06 pp`)** Matched-Byte Val EMA (`p = 0.0872`), **`+0.08 pp`** Final Test (`p = 0.8233`), and **`+2.14 pp` MB / `+1.23 pp` Val / `+0.89 pp` Test** on `edge_iiot`.
+
+---
+
+## Phase 22 — PR #16 Pre-Hardware Bring-Up & Documentation Sync (`2026-12-25`)
+- **PR #16 merged (`79a1a3e`, `bi-prehw-bringup` → `main`, Bishal Poudel):**
+  - Added compile-only **`firmware/esp32c3_ina226/`** (ESP32-C3 + INA226 power logger: I2C config, shunt calibration, JSON-line telemetry, S3 supply wiring plan; ESP-IDF v5.2.2 image `184,864 B` / `0x2d220`, `82%` free, `52,950 B` static D/IRAM).
+  - Added `CONFIG_HC_BENCH_MODE_STANDALONE` / `CONFIG_HC_BENCH_MODE_WIFI_TCP` compile guards to `firmware/esp32s3/main/bench_runner.c`.
+  - Verified ESP-IDF **v5.2.2** compile-only `firmware/esp32s3/` footprint: app image **`818,640 B`** (`0xc7dd0`, `47%` app partition free), static IRAM **`16,383 B`**, static D/IRAM **`106,971 B`**, flash **`711,551 B`**. No board flashed or timed (`physical_hardware_verified: false`).
+- **ORCID & Audit Sync on `main`:**
+  - Restored Mohammad Hamim's locked ORCID **`0009-0000-9034-9027`** across `CITATION.cff`, `CONTRIBUTING.md`, `PROJECT_HANDBOOK.md`, `README.md`, `docs/TEAM_WORKFLOW.md`, and `docs/meeting_dec16/dec16_team_sync.{md,html}`. *(Note: `main`'s older `paper/main.tex` is intentionally untouched here because the finalized zero-GPU manuscript & 28-table supplement reside on branch **`ha-paper-draft`**, already carrying `0009-0000-9034-9027`.)*
+  - Withdrew the legacy `WISDM-W` cutoff-waste comparison (code audit confirmed legacy static deadline counters included pre-TX `k = 0` skips without checking `tx_started`).
+- **Branch Map & Sole Remaining Gate:**
+  - `main`: All **`804`** simulation/audit runs, Stage P1 C11 core, and PR #16 pre-hardware `ESP32-S3` + `ESP32-C3/INA226` builds merged.
+  - `ha-paper-draft`: Finalized zero-GPU *IEEE IoT-J* manuscript & 28-table supplement parked off `main`.
+  - **Next gate:** Physical `ESP32-S3-DevKitC-1 N8R8` (+ optional `ESP32-C3/INA226`) bring-up and HIL capture, then populate & PR `ha-paper-draft`.
