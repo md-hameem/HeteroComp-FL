@@ -1,0 +1,10 @@
+idf_component_register(
+    SRCS
+        "ina226_logger.c"
+    INCLUDE_DIRS
+        "."
+    REQUIRES
+        driver
+        esp_timer
+        esp_system
+)

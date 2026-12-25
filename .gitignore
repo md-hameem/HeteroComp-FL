@@ -71,6 +71,11 @@ firmware/esp32s3/sdkconfig
 firmware/esp32s3/sdkconfig.old
 firmware/esp32s3/managed_components/
 firmware/esp32s3/dependencies.lock
+firmware/esp32c3_ina226/build/
+firmware/esp32c3_ina226/sdkconfig
+firmware/esp32c3_ina226/sdkconfig.old
+firmware/esp32c3_ina226/managed_components/
+firmware/esp32c3_ina226/dependencies.lock
 
 # Downloads & Scratch Evidence Directories
 *.tar.gz
