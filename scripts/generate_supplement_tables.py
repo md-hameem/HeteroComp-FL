@@ -260,6 +260,11 @@ def build_s2_cross_regime() -> str:
         ft = row["final_test"]
         k = row["baseline"]
         mr = f"{reg_map[k]['max_regret']:+.4f}" if k in reg_map else "--"
+        test_ci = (
+            f"$[{ft['ci_low']*100:+.3f},{ft['ci_high']*100:+.3f}]$"
+            if k == "stc_capped_gr"
+            else f"$[{ft['ci_low']*100:+.2f},{ft['ci_high']*100:+.2f}]$"
+        )
         lines.append(
             f"{_tex_esc(k)} & {row['n_cells']} & "
             f"${mv['mean_diff']*100:+.2f}\\pm{mv['sd']*100:.2f}$ & "
@@ -267,7 +272,7 @@ def build_s2_cross_regime() -> str:
             f"{_fmt_p(mv.get('holm_p_value', mv['p_value']))} & "
             f"{byte_ratios.get(k, '--')} & {mr} & "
             f"${ft['mean_diff']*100:+.2f}\\pm{ft['sd']*100:.2f}$ & "
-            f"$[{ft['ci_low']*100:+.2f},{ft['ci_high']*100:+.2f}]$ & "
+            f"{test_ci} & "
             f"{_fmt_p(ft.get('holm_p_value', ft['p_value']))} \\\\"
         )
     lines.append(r"\midrule")
@@ -315,7 +320,7 @@ def build_s2_cross_regime() -> str:
         r"\bottomrule",
         r"\end{tabular}}",
         r"\vspace{2pt}",
-        r"\parbox{\textwidth}{\scriptsize\raggedright Pairwise $B_{\mathrm{pair}}=\min(B_{\mathrm{HC}}, B_{\mathrm{base}})$ using \texttt{sim\_cum\_bytes} ($1024$ B/KB), last round $\le B_{\mathrm{pair}}$ (zero-order hold, no extrapolation). Regret uses finite set $S_{\mathrm{ref}}=\{\text{HC},\text{STC-Best-Val},\text{TopK2-5\%},\text{STC-2\%}\}$ over 90 cells. Exact max-regret maximizers: HC $0.0376$ at (250k, $\alpha{=}0.1$, Edge-IIoT, s71); STC-2\% $0.0281$ at (50k, $\alpha{=}0.1$, UCI-HAR, s13). LOSO excl.\ seed~13 vs.\ STC-Best-Val: $+2.8115$~pp ($p=1.44\times10^{-3}$). Parametric $t$ ($df{=}4$); exact two-sided sign-test floor is $0.0625$.}",
+        r"\parbox{\textwidth}{\scriptsize\raggedright Pairwise $B_{\mathrm{pair}}=\min(B_{\mathrm{HC}}, B_{\mathrm{base}})$ using \texttt{sim\_cum\_bytes} ($1024$ B/KB), last round $\le B_{\mathrm{pair}}$ (zero-order hold, no extrapolation). Regret uses finite set $S_{\mathrm{ref}}=\{\text{HC},\text{STC-Best-Val},\text{TopK2-5\%},\text{STC-2\%}\}$ over 90 cells. Exact max-regret maximizers: HC $0.0376$ at (250k, $\alpha{=}0.1$, Edge-IIoT, s71); STC-2\% $0.0281$ at (50k, $\alpha{=}0.1$, UCI-HAR, s13); STC-Best-Val ($0.0886$ master summary) and TopK2-5\% ($0.0703$ master summary) peak on (250k, $\alpha{=}0.1$, WISDM-W, s13; raw $B_{\mathrm{ref}}=1089.9$~KB yields $0.0956/0.0762$). LOSO excl.\ seed~13 vs.\ STC-Best-Val: $+2.8115$~pp ($p=1.44\times10^{-3}$). Parametric $t$ ($df{=}4$); exact two-sided sign-test floor is $0.0625$.}",
         r"\end{table*}",
         "",
         r"\begin{table*}[t]",
@@ -455,7 +460,7 @@ def build_s2_cross_regime() -> str:
         r"\bottomrule",
         r"\end{tabular}}",
         r"\vspace{2pt}",
-        f"\\parbox{{\\textwidth}}{{\\scriptsize\\raggedright Paired (30 cells, unadj.): HeteroComp $-$ STC-2\\%-Scr: MB {hv['wins']}/30 (${hv['mean']*100:+.2f}$~pp, $p={hv['p_value']:.4f}$); Test {ht['wins']}/30 (${ht['mean']*100:+.2f}$~pp, $p={ht['p_value']:.4f}$). Legacy Waste Proxy KB includes pre-TX $k{{=}}0$ skips billed as deadline losses on STC-2\\%/STC-2\\%-Scr; see Table~\\ref{{tab:s_tier_contingency}} for an independent synthetic-support channel diagnostic (unjoined to archived runs).}}",
+        f"\\parbox{{\\textwidth}}{{\\scriptsize\\raggedright Paired (30 cells, unadj.): HeteroComp $-$ STC-2\\%-Scr: MB {hv['wins']}/30 (${hv['mean']*100:+.2f}$~pp, $p={hv['p_value']:.4f}$); Test {ht['wins']}/30 (${ht['mean']*100:+.2f}$~pp, $p={ht['p_value']:.4f}$). Leg.\\ Proxy KB includes pre-TX $k{{=}}0$ skips billed as deadline losses on STC-2\\%/STC-2\\%-Scr; see Table~\\ref{{tab:s_tier_contingency}} for an independent synthetic-support channel diagnostic (unjoined to archived runs).}}",
         r"\end{table*}",
         "",
     ])

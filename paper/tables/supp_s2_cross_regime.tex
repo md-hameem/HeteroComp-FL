@@ -10,7 +10,7 @@ Baseline & Cells & MB $\Delta\pm$SD (pp) & MB 95\% CI & MB Holm $p$ & Bytes Rati
 stc\_best\_val & 90 & $+2.82\pm0.43$ & $[+2.29,+3.35]$ & 0.0005 & 0.635$\times$ & +0.0886 & $-1.02\pm0.22$ & $[-1.30,-0.75]$ & 0.0030 \\
 topk2\_capped\_gr\_05 & 90 & $+2.57\pm0.25$ & $[+2.26,+2.88]$ & 0.0001 & 0.482$\times$ & +0.0703 & $-1.01\pm0.13$ & $[-1.18,-0.85]$ & 0.0005 \\
 stc\_capped\_gr\_02 & 90 & $-0.55\pm0.26$ & $[-0.88,-0.23]$ & 0.0094 & 1.044$\times$ & +0.0281 & $+0.17\pm0.51$ & $[-0.46,+0.80]$ & 0.9877 \\
-stc\_capped\_gr & 45 & $+1.97\pm0.30$ & $[+1.60,+2.34]$ & 0.0005 & 0.539$\times$ & -- & $-0.73\pm0.59$ & $[-1.46,-0.00]$ & 0.1990 \\
+stc\_capped\_gr & 45 & $+1.97\pm0.30$ & $[+1.60,+2.34]$ & 0.0005 & 0.539$\times$ & -- & $-0.73\pm0.59$ & $[-1.456,-0.001]$ & 0.1990 \\
 dense\_sign\_ef & 75 & $+8.16\pm1.71$ & $[+6.03,+10.28]$ & 0.0009 & 0.236$\times$ & -- & $+0.02\pm0.79$ & $[-0.95,+1.00]$ & 0.9877 \\
 anycost\_rate\_map & 45 & $+10.65\pm0.94$ & $[+9.48,+11.81]$ & $8.50e-05$ & 0.125$\times$ & -- & $-0.61\pm0.63$ & $[-1.39,+0.17]$ & 0.2819 \\
 fedsparq & 45 & $+30.17\pm2.32$ & $[+27.29,+33.05]$ & $5.80e-05$ & 0.059$\times$ & -- & $+4.93\pm2.34$ & $[+2.03,+7.83]$ & 0.0458 \\
@@ -41,7 +41,7 @@ fedsparq & $+29.0304$ & $+28.7031$ & $+30.0503$ & $+34.2110$ & $+28.8685$ & $+30
 \bottomrule
 \end{tabular}}
 \vspace{2pt}
-\parbox{\textwidth}{\scriptsize\raggedright Pairwise $B_{\mathrm{pair}}=\min(B_{\mathrm{HC}}, B_{\mathrm{base}})$ using \texttt{sim\_cum\_bytes} ($1024$ B/KB), last round $\le B_{\mathrm{pair}}$ (zero-order hold, no extrapolation). Regret uses finite set $S_{\mathrm{ref}}=\{\text{HC},\text{STC-Best-Val},\text{TopK2-5\%},\text{STC-2\%}\}$ over 90 cells. Exact max-regret maximizers: HC $0.0376$ at (250k, $\alpha{=}0.1$, Edge-IIoT, s71); STC-2\% $0.0281$ at (50k, $\alpha{=}0.1$, UCI-HAR, s13). LOSO excl.\ seed~13 vs.\ STC-Best-Val: $+2.8115$~pp ($p=1.44\times10^{-3}$). Parametric $t$ ($df{=}4$); exact two-sided sign-test floor is $0.0625$.}
+\parbox{\textwidth}{\scriptsize\raggedright Pairwise $B_{\mathrm{pair}}=\min(B_{\mathrm{HC}}, B_{\mathrm{base}})$ using \texttt{sim\_cum\_bytes} ($1024$ B/KB), last round $\le B_{\mathrm{pair}}$ (zero-order hold, no extrapolation). Regret uses finite set $S_{\mathrm{ref}}=\{\text{HC},\text{STC-Best-Val},\text{TopK2-5\%},\text{STC-2\%}\}$ over 90 cells. Exact max-regret maximizers: HC $0.0376$ at (250k, $\alpha{=}0.1$, Edge-IIoT, s71); STC-2\% $0.0281$ at (50k, $\alpha{=}0.1$, UCI-HAR, s13); STC-Best-Val ($0.0886$ master summary) and TopK2-5\% ($0.0703$ master summary) peak on (250k, $\alpha{=}0.1$, WISDM-W, s13; raw $B_{\mathrm{ref}}=1089.9$~KB yields $0.0956/0.0762$). LOSO excl.\ seed~13 vs.\ STC-Best-Val: $+2.8115$~pp ($p=1.44\times10^{-3}$). Parametric $t$ ($df{=}4$); exact two-sided sign-test floor is $0.0625$.}
 \end{table*}
 
 \begin{table*}[t]
@@ -284,7 +284,7 @@ Radio & Dataset & Method & Val EMA & Test & Deliv.\ (\%) & Abst\% & Leg.\ Lost\%
 \bottomrule
 \end{tabular}}
 \vspace{2pt}
-\parbox{\textwidth}{\scriptsize\raggedright Paired (30 cells, unadj.): HeteroComp $-$ STC-2\%-Scr: MB 12/30 ($-0.37$~pp, $p=0.2090$); Test 21/30 ($+0.38$~pp, $p=0.1795$). Legacy Waste Proxy KB includes pre-TX $k{=}0$ skips billed as deadline losses on STC-2\%/STC-2\%-Scr; see Table~\ref{tab:s_tier_contingency} for an independent synthetic-support channel diagnostic (unjoined to archived runs).}
+\parbox{\textwidth}{\scriptsize\raggedright Paired (30 cells, unadj.): HeteroComp $-$ STC-2\%-Scr: MB 12/30 ($-0.37$~pp, $p=0.2090$); Test 21/30 ($+0.38$~pp, $p=0.1795$). Leg.\ Proxy KB includes pre-TX $k{=}0$ skips billed as deadline losses on STC-2\%/STC-2\%-Scr; see Table~\ref{tab:s_tier_contingency} for an independent synthetic-support channel diagnostic (unjoined to archived runs).}
 \end{table*}
 
 \begin{table*}[t]
