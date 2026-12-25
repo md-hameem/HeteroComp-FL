@@ -67,6 +67,7 @@ void hc_bench_log_heap_stats(const char *tag)
              (unsigned)min_psram);
 }
 
+#if defined(CONFIG_HC_BENCH_MODE_STANDALONE)
 static void run_standalone_dataset(
     hc_arena *internal,
     hc_arena *psram,
@@ -194,7 +195,9 @@ static void run_standalone_dataset(
     }
     hc_bench_log_heap_stats("standalone_dataset_end");
 }
+#endif /* CONFIG_HC_BENCH_MODE_STANDALONE */
 
+#if defined(CONFIG_HC_BENCH_MODE_WIFI_TCP)
 static void run_wifi_tcp_loop(
     hc_arena *internal,
     hc_arena *psram,
@@ -467,6 +470,7 @@ static void run_wifi_tcp_loop(
     hc_bench_log_heap_stats("wifi_tcp_end");
     hc_tcp_client_close(fd);
 }
+#endif /* CONFIG_HC_BENCH_MODE_WIFI_TCP */
 
 void hc_bench_worker_task(void *arg)
 {

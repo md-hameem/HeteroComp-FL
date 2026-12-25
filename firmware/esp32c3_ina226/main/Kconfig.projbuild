@@ -1,0 +1,38 @@
+menu "HeteroComp ESP32-C3 INA226 Logger"
+
+    config HC_INA226_I2C_SDA_GPIO
+        int "INA226 I2C SDA GPIO"
+        range 0 21
+        default 8
+
+    config HC_INA226_I2C_SCL_GPIO
+        int "INA226 I2C SCL GPIO"
+        range 0 21
+        default 9
+
+    config HC_INA226_I2C_FREQ_HZ
+        int "INA226 I2C clock frequency (Hz)"
+        range 10000 400000
+        default 100000
+
+    config HC_INA226_I2C_ADDR
+        hex "INA226 7-bit I2C address"
+        range 0x40 0x4F
+        default 0x40
+
+    config HC_INA226_SHUNT_OHM_MILLI
+        int "Shunt resistor (milliohms)"
+        range 1 10000
+        default 100
+
+    config HC_INA226_MAX_CURRENT_MA
+        int "Expected maximum current (mA)"
+        range 1 100000
+        default 2000
+
+    config HC_INA226_POLL_MS
+        int "Sampling period (ms)"
+        range 10 600000
+        default 1000
+
+endmenu
