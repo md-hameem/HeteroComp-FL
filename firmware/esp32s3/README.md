@@ -100,28 +100,51 @@ Idempotent replays with the same `(round_id, client_id)` and byte-identical
 payload return the stored response without a second aggregation/EF commit;
 conflicting payloads are rejected with `DUPLICATE_CLIENT`.
 
-## Windows ESP-IDF v5.x Install, Build, Flash, Monitor
+## Build, Flash, Monitor (ESP-IDF v5.x)
 
-`idf.py` and `C:\Espressif` are not installed on the machine used to prepare
-this stage, so the Xtensa binary was **not** built locally. On a Windows host
-with Git and Python 3.11+ (the ESP-IDF installer provides its own toolchain),
-run these five PowerShell lines:
+Local compile-only verification was run on Linux with ESP-IDF **v5.2.2**
+installed at `/home/bsh/esp-idf`:
+
+```bash
+export IDF_SKIP_CHECK_SUBMODULES=1
+. /home/bsh/esp-idf/export.sh
+cd firmware/esp32s3
+idf.py set-target esp32s3
+idf.py build
+idf.py size
+```
+
+`idf.py set-target esp32s3` creates the generated `sdkconfig` from
+`sdkconfig.defaults` (240 MHz CPU, 8 MB flash, octal PSRAM at 80 MHz, 8 KB
+main stack). The built image and static RAM/flash figures are recorded below.
+
+On a Windows host with ESP-IDF v5.x (for example at `C:\Espressif\esp-idf`),
+use the same build flow from a PowerShell prompt:
 
 ```powershell
 git clone -b v5.2.2 --recursive https://github.com/espressif/esp-idf.git C:\Espressif\esp-idf
 cd C:\Espressif\esp-idf; .\install.ps1 esp32s3
 . C:\Espressif\esp-idf\export.ps1
 cd E:\HeteroComp-FL\firmware\esp32s3; idf.py set-target esp32s3
-idf.py menuconfig; idf.py -p COMx flash monitor
+idf.py menuconfig; idf.py build; idf.py size
 ```
 
-Before flashing, open `idf.py menuconfig` → **HeteroComp Stage P3 ESP32-S3
-HIL** and set `HC_SERVER_HOST` to the PC's LAN IPv4 address, `HC_SERVER_PORT` /
-`HC_WIFI_SSID` / `HC_WIFI_PASSWORD`, dataset, and mode. Replace `COMx` with the
-DevKitC-1 USB serial port (e.g. `COM5`). To check the built image after
-`idf.py build`, run `idf.py size` (app partition size + static DRAM/IRAM/PSRAM
-usage). The top-level `sdkconfig.defaults` already sets the target to
-`esp32s3`; `idf.py set-target esp32s3` creates the generated `sdkconfig`.
+Menuconfig defaults reviewed in `main/Kconfig.projbuild`:
+
+| Setting | Default |
+| --- | --- |
+| Benchmark mode (`HC_BENCH_MODE`) | `HC_BENCH_MODE_WIFI_TCP` (Wi-Fi STA + TCP HIL client) |
+| Dataset (`HC_HIL_DATASET`) | `HC_HIL_DATASET_UCI_HAR` (`d=19,238`) |
+| Wi-Fi SSID / password | `HeteroComp-Lab` / `heterocomp1234` |
+| Server host / port | `192.168.50.10` / `9000` |
+| Standalone microbenchmark (`HC_BENCH_MODE_STANDALONE`) | `50` timed rounds per model (`HC_STANDALONE_ROUNDS = 50`) |
+
+Before flashing a physical board, open `idf.py menuconfig` → **HeteroComp
+Stage P3 ESP32-S3 HIL** and set `HC_SERVER_HOST` to the PC's LAN IPv4 address
+and confirm `HC_SERVER_PORT` / `HC_WIFI_SSID` / `HC_WIFI_PASSWORD`, dataset,
+and mode. Replace `COMx` with the DevKitC-1 USB serial port (e.g. `COM5`) when
+running `idf.py -p COMx flash monitor`. Flashing and on-device monitoring
+were **not** run in this pre-hardware workspace because no board is attached.
 
 ## Host HIL Server and Loopback Verification
 
@@ -169,8 +192,23 @@ simulator clients), FP32 and INT8 downlinks, and both models.
   `physical_hardware_verified: false`; the host loopback client runs the same
   portable C11 protocol/controller core as the firmware rather than Xtensa
   hardware.
-* **ESP-IDF Xtensa build / flash**: **not run** in this environment
-  (`idf.py` absent, `IDF_PATH` unset, no `C:\Espressif` toolchain), so binary
-  size, static RAM, and on-device Wi-Fi/TCP timing remain unverified until the
-  five-line install/build above is run on a machine with ESP-IDF v5.x and a
-  board.
+* **ESP-IDF Xtensa build (compile-only, no board):** **verified locally** with
+  ESP-IDF **v5.2.2** (`IDF_PATH=/home/bsh/esp-idf`, `idf.py set-target esp32s3`,
+  `idf.py build`; `IDF_SKIP_CHECK_SUBMODULES=1` skipped the git submodule
+  re-check in this offline environment). The build produced
+  `build/heterocomp_esp32s3.bin` at **`0xc7dd0` B (818,640 B)** against the
+  `0x177000` B app partition (**47% free**). `idf.py size` reported static IRAM
+  **16,383 B**, static D/IRAM **106,971 B** (`238,885` B remaining, `30.9%`),
+  flash **711,551 B**, and total image **818,537 B**. The boot-time internal
+  arena remains **184,320 B = 180 KiB** (`HC_INTERNAL_ARENA_BYTES`); no arena
+  change was made.
+* **Standalone / HIL workload constants:** standalone mode executes exactly
+  **50** timed rounds per model (`HC_STANDALONE_ROUNDS = 50` in
+  `main/bench_runner.c`, matching `Kconfig.projbuild` and this README), while
+  the online HIL workload verified by `tests/test_esp32_tcp_protocol.py` uses
+  **15 local SGD steps** with batch size **32**.
+* **Flash and physical hardware:** **not run** (no ESP32-S3 board attached, no
+  flashing, no Wi-Fi/TCP timing or power measurement on silicon). The binary
+  size/RAM figures above are host-toolchain build results only;
+  `physical_hardware_verified` remains `false` until a physical board is
+  flashed and measured.
