@@ -368,3 +368,14 @@ Executed via [`notebooks/archive/bakeoff_v2_executed.ipynb`](../notebooks/archiv
   - `main`: All **`804`** simulation/audit runs, Stage P1 C11 core, and PR #16 pre-hardware `ESP32-S3` + `ESP32-C3/INA226` builds merged.
   - `ha-paper-draft`: Finalized zero-GPU *IEEE IoT-J* manuscript & 28-table supplement parked off `main`.
   - **Next gate:** Physical `ESP32-S3-DevKitC-1 N8R8` (+ optional `ESP32-C3/INA226`) bring-up and HIL capture, then populate & PR `ha-paper-draft`.
+
+---
+
+## Phase 23 — PR #17 Firmware Bug Fixes, Phase Sync, Golden Parity & ESP-IDF v5.2.2 CI (`2026-12-25`)
+- **PR #17 merged (`63bb405`, `ha-hw-bringup-fixes` → `main`):**
+  - Fixed all PR #16 pre-hardware bugs: moved `esp32c3_ina226` I2C off boot strapping pins (`GPIO8/9 -> GPIO4/5`), aligned default `MAX_CURRENT_MA` (`2000 -> 800 mA` for `100 mΩ` shunt), added `AVG=1/4/16`, fixed `trunc` calibration & unsigned Bus Voltage `0x02`, fixed first-sample trapezoidal energy bias, added `driver` `REQUIRES` + `stdbool.h`/`hc_wire.h` to `esp32s3`.
+  - Added 2-bit hardware phase-marker sync (`S3 GPIO10/11 -> C3 GPIO6/7`), `full_round_ms`, `ctrl_encode_ms`, warmup flags, built-in host C11 1-step & 15-step golden parity CRCs (`uci_har`: `0x2128F00C / 0xB5113727`; `edge_iiot`: `0x4A17A2B8 / 0xFEB9E648`), and `scripts/parse_physical_bench.py` (`101/101` `pytest` green).
+  - Permanent GitHub Actions CI (`.github/workflows/esp_idf_build.yml`, `espressif/idf:v5.2.2`, run `51808744192`) verified all 3 targets with 0 errors and exact split DRAM/IRAM (`physical_hardware_verified: false`):
+    - `esp32s3` `WIFI_TCP`: `823,049 B` (`0xc8f70`, `46%` free), Static DRAM **`35,304 B`** (`.data 18,936 + .bss 16,368`), Static IRAM **`88,050 B`** (`.text 87,023 + .vectors 1,027`), Flash `.text 576,835 B` / `.rodata 138,972 B`.
+    - `esp32s3` `STANDALONE`: `292,685 B` (`0x477c0`, `81%` free), Static DRAM **`14,116 B`**, Static IRAM **`64,002 B`**.
+    - `esp32c3_ina226`: `185,286 B` (`0x2d430`, `82%` free), Static DRAM **`8,340 B`**, Static IRAM **`44,610 B`**.
