@@ -1,0 +1,70 @@
+name: ESP-IDF v5.2.2 Build Check
+
+on:
+  push:
+    branches: ["main", "ha-hw-bringup-fixes"]
+    paths:
+      - "firmware/**"
+      - "csrc/**"
+      - ".github/workflows/esp_idf_build.yml"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "firmware/**"
+      - "csrc/**"
+      - ".github/workflows/esp_idf_build.yml"
+
+jobs:
+  build-esp-idf:
+    name: Build ESP32-C3 & ESP32-S3 (v5.2.2)
+    runs-on: ubuntu-latest
+    container:
+      image: espressif/idf:v5.2.2
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build firmware/esp32c3_ina226 (esp32c3)
+        shell: bash
+        run: |
+          source /opt/esp/idf/export.sh
+          cd firmware/esp32c3_ina226
+          rm -rf build sdkconfig
+          idf.py set-target esp32c3
+          idf.py build
+          echo "=== ESP32-C3 INA226 SIZE (TEXT) ==="
+          idf.py size
+          echo "=== ESP32-C3 INA226 SIZE (JSON) ==="
+          idf.py size --format json
+
+      - name: Build firmware/esp32s3 (STANDALONE mode)
+        shell: bash
+        run: |
+          source /opt/esp/idf/export.sh
+          cd firmware/esp32s3
+          rm -rf build sdkconfig
+          printf '\nCONFIG_HC_BENCH_MODE_STANDALONE=y\n# CONFIG_HC_BENCH_MODE_WIFI_TCP is not set\n' > sdkconfig.defaults.ci
+          idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.ci" set-target esp32s3
+          idf.py build
+          echo "=== ESP32-S3 STANDALONE SIZE (TEXT) ==="
+          idf.py size
+          echo "=== ESP32-S3 STANDALONE SIZE (JSON) ==="
+          idf.py size --format json
+          echo "=== ESP32-S3 STANDALONE SIZE (COMPONENTS) ==="
+          idf.py size-components
+          rm -f sdkconfig.defaults.ci
+
+      - name: Build firmware/esp32s3 (WIFI_TCP mode)
+        shell: bash
+        run: |
+          source /opt/esp/idf/export.sh
+          cd firmware/esp32s3
+          rm -rf build sdkconfig
+          idf.py set-target esp32s3
+          idf.py build
+          echo "=== ESP32-S3 WIFI_TCP SIZE (TEXT) ==="
+          idf.py size
+          echo "=== ESP32-S3 WIFI_TCP SIZE (JSON) ==="
+          idf.py size --format json
+          echo "=== ESP32-S3 WIFI_TCP SIZE (COMPONENTS) ==="
+          idf.py size-components

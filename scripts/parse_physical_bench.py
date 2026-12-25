@@ -25,6 +25,24 @@ TIMING_KEYS: tuple[str, ...] = (
     "full_round_ms",
 )
 
+# Verified host C11 golden parity references (GCC -std=c11 -O2 -fno-fast-math -ffp-contract=off).
+DEFAULT_PARITY_REFS: dict[str, dict[str, Any]] = {
+    "uci_har": {
+        "d": 19238,
+        "seed": 3237998080,
+        "w_crc32_step1": "0x2128F00C",
+        "w_crc32_step15": "0xB5113727",
+        "w_l2_norm_step15": 4.01734801,
+    },
+    "edge_iiot": {
+        "d": 15247,
+        "seed": 3237998083,
+        "w_crc32_step1": "0x4A17A2B8",
+        "w_crc32_step15": "0xFEB9E648",
+        "w_l2_norm_step15": 3.55809333,
+    },
+}
+
 
 def parse_json_lines(path: Path) -> list[dict[str, Any]]:
     """Extract valid JSON objects from a raw serial capture, ignoring log noise."""
@@ -72,13 +90,22 @@ def summarize_s3_timings(
     for rec in records:
         if rec.get("type") == "parity_check":
             ds = str(rec.get("dataset", "unknown"))
-            parity[ds] = {
+            entry: dict[str, Any] = {
                 "d": rec.get("d"),
                 "seed": rec.get("seed"),
                 "w_crc32_step1": rec.get("w_crc32_step1"),
                 "w_crc32_step15": rec.get("w_crc32_step15"),
                 "w_l2_norm_step15": rec.get("w_l2_norm_step15"),
             }
+            ref = DEFAULT_PARITY_REFS.get(ds)
+            if ref is not None:
+                c1_ok = str(entry["w_crc32_step1"]).upper() == str(ref["w_crc32_step1"]).upper()
+                c15_ok = str(entry["w_crc32_step15"]).upper() == str(ref["w_crc32_step15"]).upper()
+                norm_val = entry["w_l2_norm_step15"]
+                n_ok = isinstance(norm_val, (int, float)) and abs(float(norm_val) - float(ref["w_l2_norm_step15"])) <= 1e-5
+                entry["expected"] = ref
+                entry["matched_host_c11"] = bool(c1_ok and c15_ok and n_ok)
+            parity[ds] = entry
             continue
         if "dataset" not in rec or "train_ms" not in rec:
             continue

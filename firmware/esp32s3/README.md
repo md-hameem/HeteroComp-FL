@@ -239,3 +239,13 @@ python scripts/parse_physical_bench.py \
   --out experiments/esp32s3_physical_bench.json \
   --physical-verified
 ```
+
+### Host C11 Golden 1-Step & 15-Step Parity References
+
+Built-in defaults checked automatically by `scripts/parse_physical_bench.py`
+(`gcc -std=c11 -O2 -Wall -Wextra -Werror -fno-fast-math -ffp-contract=off`):
+
+| Dataset | `d` | `seed` | `w_crc32_step1` | `w_crc32_step15` | `w_l2_norm_step15` |
+| --- | --- | --- | --- | --- | --- |
+| `uci_har` | `19238` | `3237998080` | `0x2128F00C` | `0xB5113727` | `4.01734801` |
+| `edge_iiot` | `15247` | `3237998083` | `0x4A17A2B8` | `0xFEB9E648` | `3.55809333` |

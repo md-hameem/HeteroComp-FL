@@ -89,6 +89,21 @@ def test_summarize_s3_timings_warmup_percentiles_memory_and_parity() -> None:
     assert mem["largest_internal_block_b"] == 27600
     assert mem["stack_high_water_b"] == 6800
     assert parity["uci_har"]["w_crc32_step15"] == "0x22222222"
+    assert parity["uci_har"]["matched_host_c11"] is False
+
+    # Confirm exact built-in golden match passes automatically
+    _, _, parity_ok = summarize_s3_timings([
+        {
+            "type": "parity_check",
+            "dataset": "uci_har",
+            "d": 19238,
+            "seed": 3237998080,
+            "w_crc32_step1": "0x2128F00C",
+            "w_crc32_step15": "0xB5113727",
+            "w_l2_norm_step15": 4.01734801,
+        }
+    ])
+    assert parity_ok["uci_har"]["matched_host_c11"] is True
 
 
 def test_summarize_ina226_first_sample_zero_bias_and_phase_energy() -> None:
