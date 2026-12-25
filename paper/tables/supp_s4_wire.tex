@@ -15,7 +15,7 @@ Payload Len + CRC-32 & 8 & 4 B len + IEEE CRC-32 (\texttt{init=0xFFFFFFFF}, \tex
 \midrule
 Codec Header & 48 & Fixed 384-bit big-endian metadata (arm, $d$, $k$, flags) \\
 Scales ($s_a$, opt.\ $s_b$, g.) & 4/8/12 & FP32 scale (+ $s_b$ Dual-2b, + guard $\alpha_i$) \\
-Packed Idx + Val Bits & $\lceil\frac{\min(\mathrm{GR},d)+kb}{8}\rceil$ & MSB-first, zero-padded; Rice $p=\max(0,\lfloor\log_2(0.69d/k)\rfloor)$ \\
+Packed Idx + Val Bits & $\lceil(\min(\mathrm{GR},d){+}kb)/8\rceil$ & MSB-first, zero-padded; Rice $p=\max(0,\lfloor\log_2(0.69d/k)\rfloor)$ \\
 \bottomrule
 \end{tabularx}
 \vspace{2pt}
@@ -49,7 +49,7 @@ v15\_edge\_guard\_alpha & sp\_1b & 1 & 15,247 & 200 & 1 & 2,246 & 281 & 309 & Pa
 \bottomrule
 \end{tabular}}
 \vspace{2pt}
-\parbox{\textwidth}{\scriptsize\raggedright Note: Vector IDs name the stimulus fixture; \texttt{v04\_edge\_heavy\_4b} realizes \texttt{sp\_1b} ($k{=}762, b{=}1$) and \texttt{v11\_edge\_sparse\_spikes\_1b} realizes \texttt{sp\_4b} ($k{=}59, b{=}4$).}
+\parbox{\textwidth}{\scriptsize\raggedright Note: Vector IDs name the stimulus fixture; \texttt{v04\_edge\_heavy\_4b} realizes \texttt{sp\_1b} ($k{=}762, b{=}1$) and \texttt{v11\_edge\_sparse\_spikes\_1b} realizes \texttt{sp\_4b} ($k{=}59, b{=}4$). \texttt{v14} ($k{=}3{,}800 > 0.25d$) is a forced bitmask-crossover codec fixture (not controller-reachable under the $0.25d$ cap).}
 \end{table*}
 
 \begin{table*}[t]

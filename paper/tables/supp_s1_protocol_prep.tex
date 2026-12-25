@@ -19,8 +19,9 @@ Radio Profiles & NB-IoT-like 50 / 100 kbps & $T_{\mathrm{access}}=0.05$ s, post-
 CSI & Log-normal error & $\sigma=0.20$, backoff $\beta=0.90$ (theo.\ 50.00\% raw / 29.92\% post-backoff) \\
 Controller & Frozen operating point & $\lambda_{\mathrm{rd}}=32.0$ ($\lambda_{\mathrm{bpp}}=1.0$), $\gamma=0.9$, $\delta_{\min}=0.05$, $S=15$, batch $32$ \\
 Target Rule & $\tau_{d,\alpha}$ & Per-seed: HAR/WISDM $\lfloor 1000(A_{\mathrm{ref},s}{-}0.01)\rfloor/1000$; Edge-IIoT $A_{\mathrm{ref},s}{-}0.02$ (averaged over 5 seeds); 2-round streak; NR if reached $<5$ \\
-Proxy Baselines & AnyCost / FedSparQ & AnyCost uses an offline first-fit rate ladder (dense 2b/1b $\to$ sparse 25\%/10\%/5\%/2\%) against $B_i^{\max}$; FedSparQ uses EMA threshold ($0.9/0.1$, argmax fallback) + FP16 sparse coding (32b explicit index) \\
+Proxy Baselines & AnyCost / FedSparQ & Exact ordered AnyCost ladder and FedSparQ EMA/FP16 rules appear in Table~\ref{tab:s1b_baselines} (no duplicated summary here) \\
 Splits & Outer vs.\ Selection Seed & \texttt{outer\_split\_seed} $=13$ (locked across all 5 FL seeds); selection seed $=13$ \\
+Admission Layer & Realized caps & Logical codec bits (\texttt{wire\_bits}) checked against $B_i^{\max}$ and realized $(T_{\max,i},E_{\max,i})$; FLOPs use MAC $=2$ FLOPs \\
 Provenance SHA-256 & \texttt{prep\_val} / anchors & \texttt{d0663caeb4aee9a23982cb3d7ec6705d}\newline\texttt{1b1023ed4f60bb03eea9378e827f7f3d} \\
 \bottomrule
 \end{tabularx}
@@ -42,10 +43,12 @@ STC-2\% & $\min(\lfloor 0.02 d\rfloor, k_{\mathrm{cap}})$ & 1b scaled-sign & GR 
 STC-2\%-Scr & $\min(\lfloor 0.02 d\rfloor, k_{\mathrm{cap}})$ & 1b scaled-sign & GR / bitmask & ACK, $\gamma=0.9$ & $\delta_{\min}=0.05$ + guard \\
 STC-5\% & $\min(\lfloor 0.05 d\rfloor, k_{\mathrm{cap}})$ & 1b scaled-sign & GR / bitmask & ACK, $\gamma=0.9$ & None \\
 Dense-Sign & Dense $k=d$ & 1b scaled-sign & None (0 idx bits) & ACK, $\gamma=0.9$ & None \\
-AnyCost (proxy) & First-fit ladder (25/10\% / dense) & $\{1,2,4\}$b & GR / bitmask / dense & ACK, $\gamma=0.9$ & None \\
+AnyCost (proxy) & First-fit ladder (see note below) & $\{1,2,4,8\}$b & GR / bitmask / dense & ACK, $\gamma=0.9$ & None \\
 FedSparQ (proxy) & $|r|\ge \mathrm{EMA}(0.9/0.1)\,\overline{|r|}$ (argmax fb) & FP16 (16b) & 32b explicit index & ACK, $\gamma=0.9$ & None \\
 \bottomrule
 \end{tabular}}
+\vspace{2pt}
+\parbox{\textwidth}{\scriptsize\raggedright Exact ordered \texttt{anycost\_rate\_map} ladder (\texttt{unified.py:727--739}): (dense,2b), (dense,1b), (25\%,4b), (25\%,2b), (10\%,4b), (10\%,2b), (5\%,4b), (2\%,8b), (5\%,2b), (2\%,4b), (2\%,2b); first arm fitting gross logical codec bits wins, else \texttt{no\_update}. Rounding: \texttt{UnifiedRDController} uses \texttt{int(round(r*d))} ($k{=}385/305/224$ at 2\%); capped static baselines use \texttt{int(r*d)} ($k{=}384/304/224$). \texttt{Dense-Sign} emits \texttt{no\_update} if over budget. \texttt{STC-2\%-Scr} applies \texttt{delta\_min}=0.05 with optional 32-bit guard scale $\alpha_i\in[0,1]$.}
 \end{table*}
 
 \begin{table*}[t]
@@ -93,7 +96,7 @@ track\_b|alpha=0.5|wisdm & 0.56708 & 0.59079 & 0.57845 & 0.57690 & 0.57123 & 0.5
 \bottomrule
 \end{tabular}}
 \vspace{2pt}
-\parbox{\textwidth}{\scriptsize\raggedright HAR/WISDM $\bar\tau=\frac{1}{5}\sum_s \lfloor 1000(A_{\mathrm{ref},s}-0.01)\rfloor/1000$ (exact diff $=0$); Edge-IIoT $\bar\tau=\frac{1}{5}\sum_s(A_{\mathrm{ref},s}-0.02)$ (diff $\le 2\times10^{-5}$). NR when reached $<5$.}
+\parbox{\textwidth}{\scriptsize\raggedright HAR/WISDM $\bar\tau=\frac{1}{5}\sum_s \lfloor 1000(A_{\mathrm{ref},s}-0.01)\rfloor/1000$ (exact diff $=0$); Edge-IIoT $\bar\tau=\frac{1}{5}\sum_s \mathrm{round}(A_{\mathrm{ref},s}-0.02,4)$ (at $\alpha{=}0.5$: $0.37014$ vs.\ unrounded $0.37016$, 0 crossing changes). NR when reached $<5$.}
 \end{table*}
 
 \begin{table*}[t]

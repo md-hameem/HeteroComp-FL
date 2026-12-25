@@ -1,6 +1,6 @@
 \begin{table*}[t]
 \centering
-\caption{Cross-Regime Comparison (\texttt{HeteroComp} $-$ Baseline): 90-Cell Wins and Primary $n=5$ Seed-Block Clustered Inference (Holm-Bonferroni Adjusted Across 7 Baselines)}
+\caption{Cross-Regime Comparison (\texttt{HeteroComp} $-$ Baseline): Wins Over Available Paired Cells and Primary $n=5$ Seed-Block Clustered Inference (Holm-Bonferroni Adjusted Across 7 Baselines)}
 \label{tab:main_results}
 \setlength{\tabcolsep}{3.6pt}
 \renewcommand{\arraystretch}{1.12}
@@ -9,18 +9,19 @@
 \toprule
 Comparator & Cells & MB Val Wins & MB $\Delta$Val (pp, Mean$\pm$SD) & $n=5$ $t$ / Holm $p$ & Bytes (HC/Base) & Max Regret & Test $\Delta$ (pp) & Test Holm $p$ \\
 \midrule
-STC-Best-Val & 90 & 72/90 & +2.82$\pm$0.43 & +14.8 / $4.89\times10^{-4}$ & 0.635$\times$ & +0.0886 & -1.02 & 0.0030 \\
-TopK2-5\% & 90 & 79/90 & +2.57$\pm$0.25 & +23.1 / $1.05\times10^{-4}$ & 0.482$\times$ & +0.0703 & -1.01 & $4.75\times10^{-4}$ \\
-STC-2\% & 90 & 34/90 & -0.55$\pm$0.26 & -4.7 / 0.0094 & 1.044$\times$ & +0.0281 & +0.17 & 0.9877 \\
-STC-5\% & 45 & 36/45 & +1.97$\pm$0.30 & +14.8 / $4.89\times10^{-4}$ & 0.539$\times$ & -- & -0.73 & 0.1990 \\
-Dense-Sign & 75 & 74/75 & +8.16$\pm$1.71 & +10.6 / $8.85\times10^{-4}$ & 0.236$\times$ & -- & +0.02 & 0.9877 \\
-AnyCost (proxy) & 45 & 45/45 & +10.65$\pm$0.94 & +25.4 / $8.50\times10^{-5}$ & 0.125$\times$ & -- & -0.61 & 0.2819 \\
-FedSparQ (proxy) & 45 & 45/45 & +30.17$\pm$2.32 & +29.1 / $5.80\times10^{-5}$ & 0.059$\times$ & -- & +4.93 & 0.0458 \\
+STC-Best-Val & 90 & 72/90 & $+2.82\pm0.43$ & $+14.8$ / $4.89\times10^{-4}$ & 0.635$\times$ & $+0.0886$ & $-1.02$ & 0.0030 \\
+TopK2-5\% & 90 & 79/90 & $+2.57\pm0.25$ & $+23.1$ / $1.05\times10^{-4}$ & 0.482$\times$ & $+0.0703$ & $-1.01$ & $4.75\times10^{-4}$ \\
+STC-2\% & 90 & 34/90 & $-0.55\pm0.26$ & $-4.7$ / 0.0094 & 1.044$\times$ & $+0.0281$ & $+0.17$ & 0.9877 \\
+STC-5\% & 45 & 36/45 & $+1.97\pm0.30$ & $+14.8$ / $4.89\times10^{-4}$ & 0.539$\times$ & -- & $-0.73$ & 0.1990 \\
+Dense-Sign & 75 & 74/75 & $+8.16\pm1.71$ & $+10.6$ / $8.85\times10^{-4}$ & 0.236$\times$ & -- & $+0.02$ & 0.9877 \\
+AnyCost (proxy) & 45 & 45/45 & $+10.65\pm0.94$ & $+25.4$ / $8.50\times10^{-5}$ & 0.125$\times$ & -- & $-0.61$ & 0.2819 \\
+FedSparQ (proxy) & 45 & 45/45 & $+30.17\pm2.32$ & $+29.1$ / $5.80\times10^{-5}$ & 0.059$\times$ & -- & $+4.93$ & 0.0458 \\
 \midrule
-STC-2\%-Scr (ctrl)$^\dagger$ & 30 & 12/30 & -0.37 & 0.2090 (unadj.) & 1.059$\times$ & -- & +0.38 & 0.1795 (unadj.) \\
-\emph{HeteroComp (ours) regret} & 90 & -- & -- & -- & -- & +0.0376 & -- & -- \\
+STC-2\%-Scr (ctrl)$^\dagger$ & 30 & 12/30 & $-0.37$ & 0.2090 (unadj.) & 1.059$\times$ & -- & $+0.38$ & 0.1795 (unadj.) \\
+\emph{HeteroComp (ours) regret} & 90 & -- & -- & -- & -- & $+0.0376$ & -- & -- \\
 \bottomrule
-\multicolumn{9}{@{}l}{\footnotesize $^\dagger$Separate 30-cell control (50/100~kbps, Track~B $\alpha=0.1$); paired $p$-values are unadjusted and outside the 7-baseline Holm family.} \\
 \end{tabular}%
 }
+\vspace{2pt}
+\parbox{\textwidth}{\scriptsize\raggedright $^\dagger$Separate 30-cell control (50/100~kbps, Track~B $\alpha=0.1$); table shows paired cell-level $p$-values (df$=29$, unadjusted, outside the 7-baseline Holm family). Seed-block clustered ($n=5$, df$=4$): MB $-0.37$~pp ($p=0.2786$), Test $+0.38$~pp ($p=0.3499$); see Supplement Tables~S-VII--S-VIII.}
 \end{table*}

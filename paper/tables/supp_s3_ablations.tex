@@ -84,21 +84,35 @@ edge\_gaussian\_smooth & 305 & 16 & 0.98621 & 0.98619 & $-0.00002$ \\
 
 \begin{table*}[t]
 \centering
-\caption{Bidirectional Symmetric INT8 Downlink (9 Pairs, 18 Runs; Simulated Lossless Downlink)}
+\caption{Bidirectional Symmetric INT8 Downlink: All 9 Individual Seed-Level Rows per Method (18 Runs; Simulated Lossless Broadcast Downlink)}
 \label{tab:s13_int8dl}
-\begin{tabular}{@{}l l r r r r@{}}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}l l r r r r r r r@{}}
 \toprule
-Dataset & Variant & Test & FP32 U+D KB & INT8 U+D KB & Ratio \\
+Dataset & Method (Seed) & FP32 Up (KB) & FP32 Dn (KB) & INT8 Up (KB) & INT8 Dn (KB) & Ratio & FP32 Test & INT8 Test \\
 \midrule
-edge\_iiot & heterocomp\_int8dl & 0.3922 & 13406.3 & 4473.5 & 3.00$\times$ \\
-edge\_iiot & stc\_best\_val\_int8dl & 0.3851 & 15004.2 & 6074.9 & 2.47$\times$ \\
-uci\_har & heterocomp\_int8dl & 0.8932 & 16853.1 & 5569.1 & 3.03$\times$ \\
-uci\_har & stc\_best\_val\_int8dl & 0.8944 & 16947.0 & 5675.7 & 2.99$\times$ \\
-wisdm & heterocomp\_int8dl & 0.4882 & 9880.0 & 3311.0 & 2.98$\times$ \\
-wisdm & stc\_best\_val\_int8dl & 0.5216 & 11457.6 & 4891.6 & 2.34$\times$ \\
+UCI-HAR & HeteroComp (s13) & 1799.5 & 15029.7 & 1793.0 & 3758.2 & 3.032$\times$ & 0.9089 & 0.9128 \\
+UCI-HAR & HeteroComp (s29) & 1826.4 & 15029.7 & 1832.5 & 3758.2 & 3.015$\times$ & 0.8778 & 0.8664 \\
+UCI-HAR & HeteroComp (s47) & 1805.9 & 15029.7 & 1807.1 & 3758.2 & 3.025$\times$ & 0.8998 & 0.9004 \\
+WISDM-W & HeteroComp (s13) & 1136.8 & 8764.1 & 1145.1 & 2191.8 & 2.967$\times$ & 0.4927 & 0.4910 \\
+WISDM-W & HeteroComp (s29) & 1103.3 & 8764.1 & 1102.8 & 2191.8 & 2.995$\times$ & 0.5043 & 0.5018 \\
+WISDM-W & HeteroComp (s47) & 1114.2 & 8764.1 & 1109.6 & 2191.8 & 2.992$\times$ & 0.4759 & 0.4718 \\
+Edge-IIoT & HeteroComp (s13) & 1509.3 & 11911.7 & 1507.0 & 2978.7 & 2.992$\times$ & 0.4069 & 0.4155 \\
+Edge-IIoT & HeteroComp (s29) & 1485.8 & 11911.7 & 1487.2 & 2978.7 & 3.000$\times$ & 0.3491 & 0.3501 \\
+Edge-IIoT & HeteroComp (s47) & 1485.4 & 11911.7 & 1490.3 & 2978.7 & 2.998$\times$ & 0.4067 & 0.4110 \\
 \midrule
-\multicolumn{6}{@{}l}{\footnotesize INT8 $-$ FP32 Test: $-0.01$ pp ($p=0.9478$). vs.\ STC-Best-Val: Up 6/9 ($+2.62$ pp, $p=0.0436$); Up+Dn 6/9 ($+0.68$ pp, $p=0.2657$).} \\
-\multicolumn{6}{@{}l}{\footnotesize HeteroComp 9-run range: 2.97$\times$--3.03$\times$ (mean 3.00$\times$); STC-Best-Val 9-run range: 2.34$\times$--2.99$\times$ (mean 2.60$\times$).} \\
+UCI-HAR & STC-Best-Val (s13) & 1913.5 & 15029.7 & 1914.7 & 3758.2 & 2.987$\times$ & 0.9151 & 0.9027 \\
+UCI-HAR & STC-Best-Val (s29) & 1923.5 & 15029.7 & 1922.5 & 3758.2 & 2.984$\times$ & 0.8834 & 0.8732 \\
+UCI-HAR & STC-Best-Val (s47) & 1915.0 & 15029.7 & 1915.2 & 3758.2 & 2.987$\times$ & 0.9089 & 0.9072 \\
+WISDM-W & STC-Best-Val (s13) & 2683.9 & 8764.1 & 2684.1 & 2191.8 & 2.348$\times$ & 0.5259 & 0.5143 \\
+WISDM-W & STC-Best-Val (s29) & 2715.5 & 8764.1 & 2715.0 & 2191.8 & 2.339$\times$ & 0.5578 & 0.5490 \\
+WISDM-W & STC-Best-Val (s47) & 2700.8 & 8764.1 & 2700.4 & 2191.8 & 2.344$\times$ & 0.4982 & 0.5016 \\
+Edge-IIoT & STC-Best-Val (s13) & 3084.6 & 11911.7 & 3084.6 & 2978.7 & 2.473$\times$ & 0.3967 & 0.3814 \\
+Edge-IIoT & STC-Best-Val (s29) & 3109.4 & 11911.7 & 3109.5 & 2978.7 & 2.467$\times$ & 0.3535 & 0.3541 \\
+Edge-IIoT & STC-Best-Val (s47) & 3094.7 & 11911.7 & 3094.5 & 2978.7 & 2.471$\times$ & 0.4166 & 0.4198 \\
 \bottomrule
 \end{tabular}
+\vspace{2pt}
+\parbox{\textwidth}{\scriptsize\raggedright HeteroComp 9-run range: $2.967\times$--$3.032\times$ (mean $3.002\times$); STC-Best-Val 9-run range: $2.339\times$--$2.987\times$ (mean $2.600\times$). INT8 $-$ FP32 Test: $-0.01$ pp ($p=0.9478$). vs.\ STC-Best-Val: Up 6/9 ($+2.62$ pp, $p=0.0436$); Up+Dn 6/9 ($+0.68$ pp, $p=0.2657$).}
 \end{table*}

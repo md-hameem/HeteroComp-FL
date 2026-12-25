@@ -58,9 +58,9 @@ def generate_tab1_models_protocol() -> None:
         return 0.0, 0.0
 
     specs = [
-        ("uci_har", "UCI-HAR", "MLP", 19238, "C11+S3"),
+        ("uci_har", "UCI-HAR", "MLP", 19238, "C11 (pend.)"),
         ("wisdm", "WISDM-W", "DSCNN", 11218, "Codec+Sim"),
-        ("edge_iiot", "Edge-IIoT", "MLP", 15247, "C11+S3"),
+        ("edge_iiot", "Edge-IIoT", "MLP", 15247, "C11 (pend.)"),
     ]
     lines = [
         r"\begin{table}[t]",
@@ -68,7 +68,7 @@ def generate_tab1_models_protocol() -> None:
         r"\caption{Compact Models, Analytic Tier-1 Round Compute, and Exact 2\% Sparse Wire Profile (TCP-Framed \texttt{HCP3})}",
         r"\label{tab:models_protocol}",
         r"\scriptsize",
-        r"\setlength{\tabcolsep}{1.6pt}",
+        r"\setlength{\tabcolsep}{1.2pt}",
         r"\renewcommand{\arraystretch}{1.12}",
         r"\begin{tabular}{@{}l r r r r r l@{}}",
         r"\toprule",
@@ -130,7 +130,7 @@ def generate_tab2_main_results() -> None:
     lines = [
         r"\begin{table*}[t]",
         r"\centering",
-        r"\caption{Cross-Regime Comparison (\texttt{HeteroComp} $-$ Baseline): 90-Cell Wins and Primary $n=5$ Seed-Block Clustered Inference (Holm-Bonferroni Adjusted Across 7 Baselines)}",
+        r"\caption{Cross-Regime Comparison (\texttt{HeteroComp} $-$ Baseline): Wins Over Available Paired Cells and Primary $n=5$ Seed-Block Clustered Inference (Holm-Bonferroni Adjusted Across 7 Baselines)}",
         r"\label{tab:main_results}",
         r"\setlength{\tabcolsep}{3.6pt}",
         r"\renewcommand{\arraystretch}{1.12}",
@@ -148,18 +148,21 @@ def generate_tab2_main_results() -> None:
         if sb is not None:
             mv = sb["matched_val"]
             ft = sb["final_test"]
-            v_str = f"{mv['mean_diff'] * 100:+.2f}$\\pm${mv['sd'] * 100:.2f}"
-            t_p = f"{mv['t_stat']:+.1f} / {_fmt_p(float(mv['holm_p_value']))}"
-            te_d = f"{ft['mean_diff'] * 100:+.2f}"
+            v_str = f"${mv['mean_diff'] * 100:+.2f}\\pm{mv['sd'] * 100:.2f}$"
+            t_p = f"${mv['t_stat']:+.1f}$ / {_fmt_p(float(mv['holm_p_value']))}"
+            te_d = f"${ft['mean_diff'] * 100:+.2f}$"
             te_p = _fmt_p(float(ft["holm_p_value"]))
         else:
-            v_str = f"{pw['matched_val_mean_diff'] * 100:+.2f}"
+            v_str = f"${pw['matched_val_mean_diff'] * 100:+.2f}$"
             t_p = _fmt_p(float(pw["matched_val_p_value"]))
-            te_d = f"{pw['final_test_mean_diff'] * 100:+.2f}"
+            te_d = f"${pw['final_test_mean_diff'] * 100:+.2f}$"
             te_p = _fmt_p(float(pw["final_test_p_value"]))
         lines.append(
             f"{label} & {pw['n_cells']} & {pw['matched_val_wins']}/{pw['n_cells']} & "
-            f"{v_str} & {t_p} & {br} & {max_reg} & {te_d} & {te_p} \\\\"
+            f"{v_str} & {t_p} & {br} & ${max_reg}$ & {te_d} & {te_p} \\\\"
+            if max_reg != "--"
+            else f"{label} & {pw['n_cells']} & {pw['matched_val_wins']}/{pw['n_cells']} & "
+            f"{v_str} & {t_p} & {br} & -- & {te_d} & {te_p} \\\\"
         )
     # Append 30-cell stc_capped_gr_02_screened control row
     hv = scr["hc_vs_screened_val"]
@@ -167,19 +170,20 @@ def generate_tab2_main_results() -> None:
     lines.append(r"\midrule")
     lines.append(
         f"STC-2\\%-Scr (ctrl)$^\\dagger$ & 30 & {hv['wins']}/30 & "
-        f"{hv['mean'] * 100:+.2f} & {_fmt_p(float(hv['p_value']))} (unadj.) & 1.059$\\times$ & -- & "
-        f"{ht['mean'] * 100:+.2f} & {_fmt_p(float(ht['p_value']))} (unadj.) \\\\"
+        f"${hv['mean'] * 100:+.2f}$ & {_fmt_p(float(hv['p_value']))} (unadj.) & 1.059$\\times$ & -- & "
+        f"${ht['mean'] * 100:+.2f}$ & {_fmt_p(float(ht['p_value']))} (unadj.) \\\\"
     )
     lines.append(
         f"\\emph{{HeteroComp (ours) regret}} & 90 & -- & -- & -- & -- & "
-        f"{reg_map['heterocomp']['max_regret']:+.4f} & -- & -- \\\\"
+        f"${reg_map['heterocomp']['max_regret']:+.4f}$ & -- & -- \\\\"
     )
     lines.extend(
         [
             r"\bottomrule",
-            r"\multicolumn{9}{@{}l}{\footnotesize $^\dagger$Separate 30-cell control (50/100~kbps, Track~B $\alpha=0.1$); paired $p$-values are unadjusted and outside the 7-baseline Holm family.} \\",
             r"\end{tabular}%",
             r"}",
+            r"\vspace{2pt}",
+            r"\parbox{\textwidth}{\scriptsize\raggedright $^\dagger$Separate 30-cell control (50/100~kbps, Track~B $\alpha=0.1$); table shows paired cell-level $p$-values (df$=29$, unadjusted, outside the 7-baseline Holm family). Seed-block clustered ($n=5$, df$=4$): MB $-0.37$~pp ($p=0.2786$), Test $+0.38$~pp ($p=0.3499$); see Supplement Tables~S-VII--S-VIII.}",
             r"\end{table*}",
             "",
         ]
@@ -208,7 +212,8 @@ def generate_tab3_embedded_bench() -> None:
         r"Peak PSRAM arena & 3.66\,MiB & Zero-\texttt{malloc} (\texttt{csrc/}) \\",
         r"\midrule",
         r"Xtensa firmware binary size & \PENDING & ESP32-S3 (ESP-IDF v5.x) \\",
-        r"Static DRAM / IRAM usage & \PENDING & ESP32-S3 (ESP-IDF v5.x) \\",
+        r"Static DRAM (\texttt{.data}+\texttt{.bss}) & \PENDING & ESP32-S3 (ESP-IDF v5.x) \\",
+        r"IRAM (\texttt{.text}) & \PENDING & ESP32-S3 (ESP-IDF v5.x) \\",
         r"Wi-Fi-active heap low-water & \PENDING & ESP32-S3 N8R8 board \\",
         r"\texttt{train} med / p95 (ms) & \PENDING & 15 steps, \texttt{esp\_timer} \\",
         r"\texttt{ctrl} + \texttt{encode} med / p95 (ms) & \PENDING & Core 1, \texttt{esp\_timer} \\",

@@ -224,17 +224,17 @@ def generate_fig0_architecture() -> None:
     _arrow(ax, 0.312, 0.555, 0.312, 0.528, color="#555555", lw=0.9, ls=":")
 
     # Uplink arrow (GR/Bitmask -> Server Decode)
-    _arrow(ax, 0.656, 0.408, 0.770, 0.735, color="#D55E00", lw=1.15)
+    _arrow(ax, 0.656, 0.408, 0.770, 0.735, color="#B04800", lw=1.2)
     ax.text(
-        0.710,
-        0.650,
+        0.711,
+        0.770,
         "Fading\nUplink",
         fontsize=8.0,
-        color="#D55E00",
+        color="#8C3B00",
         ha="center",
         va="center",
         fontweight="bold",
-        bbox={"boxstyle": "round,pad=0.14", "fc": "white", "ec": "none", "alpha": 0.92},
+        bbox={"boxstyle": "round,pad=0.12", "fc": "white", "ec": "none", "alpha": 0.94},
         zorder=6,
     )
 
@@ -242,9 +242,9 @@ def generate_fig0_architecture() -> None:
     _arrow(ax, 0.872, 0.617, 0.872, 0.528, color="#D55E00", lw=1.0)
 
     # Downlink ACK/NACK arrow routed cleanly BELOW dashed server outline (zero crowding)
-    ax.plot([0.872, 0.872, 0.825], [0.287, 0.212, 0.212], color="#D55E00", lw=1.0, zorder=4)
-    _arrow(ax, 0.825, 0.212, 0.825, 0.188, color="#D55E00", lw=1.0)
-    ax.text(0.892, 0.205, "ACK / NACK", fontsize=8.0, color="#D55E00", ha="left", va="center")
+    ax.plot([0.872, 0.872, 0.825], [0.287, 0.212, 0.212], color="#8C3B00", lw=1.05, zorder=4)
+    _arrow(ax, 0.825, 0.212, 0.825, 0.188, color="#8C3B00", lw=1.05)
+    ax.text(0.890, 0.205, "ACK / NACK", fontsize=8.0, color="#6E2E00", fontweight="bold", ha="left", va="center")
 
     # Abstain -> Damped EF box
     _arrow(ax, 0.312, 0.287, 0.312, 0.188, color="#555555", lw=0.9, ls=":")

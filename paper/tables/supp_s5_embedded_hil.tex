@@ -60,7 +60,8 @@ Round & Host Client Outcome & Tx Frame B & Committed B & Replay / Injected Event
 \toprule
 Metric / Artifact & Source Command & Value \\
 \midrule
-Static DRAM / IRAM (\texttt{.bss}+\texttt{.data}) & \texttt{idf.py size-components} & \PENDING \\
+Static DRAM (\texttt{.data}+\texttt{.bss}) & \texttt{idf.py size-components} & \PENDING \\
+IRAM (\texttt{.text}) & \texttt{idf.py size-components} & \PENDING \\
 Firmware Flash Binary Size & \texttt{idf.py size} & \PENDING \\
 Wi-Fi-Active Min Free Heap & \texttt{esp\_get\_minimum\_free\_heap\_size()} & \PENDING \\
 \texttt{UCIHarMLP} 15-step train (ms) & Serial HIL log (Core~1) & \PENDING \\

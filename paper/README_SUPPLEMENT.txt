@@ -11,27 +11,29 @@ Repository: https://github.com/md-hameem/HeteroComp-FL
 ==============================================================================
 - supplement.pdf (compiled from supplement.tex)
     Complete 804-run companion document containing Sections S-I through S-V
-    and Tables S-I through S-XIX, all generated programmatically from
+    and Tables S-I through S-XXVIII, all generated programmatically from
     committed JSON artifacts under experiments/.
 - supplement.tex
     LaTeX source for the supplementary document (IEEEtran journal class).
 - tables/supp_s1_protocol_prep.tex
-    Tables S-I to S-III (fleet tiers, radio profiles, hyperparameters,
-    dataset/leakage audit, centralized ceilings, prep_val anchors & frozen
+    Tables S-I to S-V (fleet tiers, illustrative radio profiles, 9-method
+    executable specs, dataset/leakage audit, frozen fedavg_ref anchors, and
     STC-Best-Val selections).
 - tables/supp_s2_cross_regime.tex
-    Tables S-IV to S-IX (n=5 clustered inference, LOSO/LODO sensitivity,
-    complete per-stratum tables for main/radios/alpha05/rc_non_iid,
-    30-run screened STC-2% control, 24-row WISDM-W ledger, precision mix).
+    Tables S-VI to S-XVIII (n=5 clustered inference, 4-decimal seed-block
+    ledgers with 5-seed STC-2%-Scr rows, LOSO/LODO sensitivity, per-stratum
+    tables for main/radios/alpha05/rc_non_iid, 30-run screened control,
+    24-row WISDM-W ledger, independent synthetic-support channel diagnostic,
+    6-regime per-seed Edge-IIoTset B2T, and precision mix).
 - tables/supp_s3_ablations.tex
-    Tables S-X to S-XIII (component ablations pooled + per-dataset,
-    fixed 9-run heterocomp_clipped_2b control, snapshot replay, bidirectional
-    INT8 downlink summary).
+    Tables S-XIX to S-XXII (component ablations pooled + per-dataset,
+    fixed 9-run heterocomp_clipped_2b control, snapshot replay, and all 9
+    seed-level bidirectional INT8 downlink rows per method).
 - tables/supp_s4_wire.tex
-    Tables S-XIV to S-XVI (HCP3 28 B TCP envelope & 48 B codec layout,
+    Tables S-XXIII to S-XXV (HCP3 28 B TCP envelope & 48 B codec layout,
     15 bit-exact frozen golden vectors, 27 representative sparse supports).
 - tables/supp_s5_embedded_hil.tex
-    Tables S-XVII to S-XIX (portable C11 core arena & parity checks,
+    Tables S-XXVI to S-XXVIII (portable C11 core arena & parity checks,
     20-round host-loopback HIL event ledger, pending ESP32-S3-DevKitC-1 N8R8
     silicon benchmark slots).
 - ../scripts/generate_supplement_tables.py

@@ -16,7 +16,8 @@ Peak Internal SRAM arena & 131.5\,KiB / 180\,KiB & Zero-\texttt{malloc} (\texttt
 Peak PSRAM arena & 3.66\,MiB & Zero-\texttt{malloc} (\texttt{csrc/}) \\
 \midrule
 Xtensa firmware binary size & \PENDING & ESP32-S3 (ESP-IDF v5.x) \\
-Static DRAM / IRAM usage & \PENDING & ESP32-S3 (ESP-IDF v5.x) \\
+Static DRAM (\texttt{.data}+\texttt{.bss}) & \PENDING & ESP32-S3 (ESP-IDF v5.x) \\
+IRAM (\texttt{.text}) & \PENDING & ESP32-S3 (ESP-IDF v5.x) \\
 Wi-Fi-active heap low-water & \PENDING & ESP32-S3 N8R8 board \\
 \texttt{train} med / p95 (ms) & \PENDING & 15 steps, \texttt{esp\_timer} \\
 \texttt{ctrl} + \texttt{encode} med / p95 (ms) & \PENDING & Core 1, \texttt{esp\_timer} \\

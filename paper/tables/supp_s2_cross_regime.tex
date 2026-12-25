@@ -29,17 +29,19 @@ fedsparq & 45 & $+30.17\pm2.32$ & $[+27.29,+33.05]$ & $5.80e-05$ & 0.059$\times$
 \toprule
 Baseline & s13 & s29 & s47 & s71 & s101 & Mean (pp) & $t$ (df=4) & Raw $p$ & Rank & Holm $p$ \\
 \midrule
-stc\_best\_val & $+2.84$ & $+2.18$ & $+2.68$ & $+3.09$ & $+3.30$ & $+2.82$ & $+14.77$ & 0.0001 & 5 & 0.0005 \\
-topk2\_capped\_gr\_05 & $+2.65$ & $+2.35$ & $+2.36$ & $+2.96$ & $+2.55$ & $+2.57$ & $+23.06$ & $2.10e-05$ & 3 & 0.0001 \\
-stc\_capped\_gr\_02 & $-0.20$ & $-0.36$ & $-0.74$ & $-0.84$ & $-0.62$ & $-0.55$ & $-4.69$ & 0.0094 & 7 & 0.0094 \\
-stc\_capped\_gr & $+2.39$ & $+2.07$ & $+2.02$ & $+1.66$ & $+1.72$ & $+1.97$ & $+14.77$ & 0.0001 & 4 & 0.0005 \\
-dense\_sign\_ef & $+9.78$ & $+7.25$ & $+7.36$ & $+10.15$ & $+6.23$ & $+8.16$ & $+10.64$ & 0.0004 & 6 & 0.0009 \\
-anycost\_rate\_map & $+11.10$ & $+10.78$ & $+9.79$ & $+11.90$ & $+9.66$ & $+10.65$ & $+25.44$ & $1.42e-05$ & 2 & $8.50e-05$ \\
-fedsparq & $+29.03$ & $+28.70$ & $+30.05$ & $+34.21$ & $+28.87$ & $+30.17$ & $+29.11$ & $8.29e-06$ & 1 & $5.80e-05$ \\
+stc\_best\_val & $+2.8438$ & $+2.1809$ & $+2.6795$ & $+3.0881$ & $+3.2973$ & $+2.8179$ & $+14.77$ & $1.22e-04$ & 5 & 0.0005 \\
+topk2\_capped\_gr\_05 & $+2.6538$ & $+2.3544$ & $+2.3563$ & $+2.9566$ & $+2.5467$ & $+2.5736$ & $+23.06$ & $2.10e-05$ & 3 & 0.0001 \\
+stc\_capped\_gr\_02 & $-0.2044$ & $-0.3628$ & $-0.7397$ & $-0.8374$ & $-0.6242$ & $-0.5537$ & $-4.69$ & $9.36e-03$ & 7 & 0.0094 \\
+stc\_capped\_gr & $+2.3931$ & $+2.0722$ & $+2.0151$ & $+1.6551$ & $+1.7150$ & $+1.9701$ & $+14.77$ & $1.22e-04$ & 4 & 0.0005 \\
+dense\_sign\_ef & $+9.7795$ & $+7.2505$ & $+7.3638$ & $+10.1491$ & $+6.2324$ & $+8.1551$ & $+10.64$ & $4.42e-04$ & 6 & 0.0009 \\
+anycost\_rate\_map & $+11.0973$ & $+10.7760$ & $+9.7862$ & $+11.9018$ & $+9.6643$ & $+10.6451$ & $+25.44$ & $1.42e-05$ & 2 & $8.50e-05$ \\
+fedsparq & $+29.0304$ & $+28.7031$ & $+30.0503$ & $+34.2110$ & $+28.8685$ & $+30.1727$ & $+29.11$ & $8.29e-06$ & 1 & $5.80e-05$ \\
+\midrule
+\texttt{stc\_2\%\_screened} (30c) & $+0.4663$ & $-0.7488$ & $-0.5562$ & $-1.1669$ & $+0.1407$ & $-0.3730$ & $-1.25$ & $2.79\times10^{-1}$ & -- & unadj. \\
 \bottomrule
 \end{tabular}}
 \vspace{2pt}
-\parbox{\textwidth}{\scriptsize\raggedright Pairwise $B_{\mathrm{pair}}=\min(B_{\mathrm{HC}}, B_{\mathrm{base}})$ using \texttt{sim\_cum\_bytes} ($1024$ B/KB), last round $\le B_{\mathrm{pair}}$ (zero-order hold, no extrapolation). Regret uses finite set $S_{\mathrm{ref}}=\{\text{HC},\text{STC-Best-Val},\text{TopK2-5\%},\text{STC-2\%}\}$ at $B_{\mathrm{ref}}=\min_{m\in S_{\mathrm{ref}}} B_m$.}
+\parbox{\textwidth}{\scriptsize\raggedright Pairwise $B_{\mathrm{pair}}=\min(B_{\mathrm{HC}}, B_{\mathrm{base}})$ using \texttt{sim\_cum\_bytes} ($1024$ B/KB), last round $\le B_{\mathrm{pair}}$ (zero-order hold, no extrapolation). Regret uses finite set $S_{\mathrm{ref}}=\{\text{HC},\text{STC-Best-Val},\text{TopK2-5\%},\text{STC-2\%}\}$ over 90 cells. Exact max-regret maximizers: HC $0.0376$ at (250k, $\alpha{=}0.1$, Edge-IIoT, s71); STC-2\% $0.0281$ at (50k, $\alpha{=}0.1$, UCI-HAR, s13). Parametric $t$ ($df{=}4$); exact two-sided sign-test floor is $0.0625$.}
 \end{table*}
 
 \begin{table*}[t]
@@ -47,17 +49,19 @@ fedsparq & $+29.03$ & $+28.70$ & $+30.05$ & $+34.21$ & $+28.87$ & $+30.17$ & $+2
 \caption{Complete 5-Seed-Block Ledger for Unmatched Round-200 Final Test (\texttt{HeteroComp} $-$ Baseline, pp) and Holm-Bonferroni Audit}
 \label{tab:s5b_test_ledger}
 \resizebox{\textwidth}{!}{%
-\begin{tabular}{@{}l r r r r r r r r r@{}}
+\begin{tabular}{@{}l r r r r r r r r r r@{}}
 \toprule
-Baseline & s13 & s29 & s47 & s71 & s101 & Mean (pp) & $t$ (df=4) & Raw $p$ & Holm $p$ \\
+Baseline & s13 & s29 & s47 & s71 & s101 & Mean (pp) & $t$ (df=4) & Raw $p$ & Rank & Holm $p$ \\
 \midrule
-stc\_best\_val & $-1.01$ & $-1.36$ & $-0.89$ & $-1.06$ & $-0.78$ & $-1.02$ & $-10.32$ & 0.0005 & 0.0030 \\
-topk2\_capped\_gr\_05 & $-0.89$ & $-1.21$ & $-1.04$ & $-1.04$ & $-0.88$ & $-1.01$ & $-17.15$ & $6.78e-05$ & 0.0005 \\
-stc\_capped\_gr\_02 & $+0.54$ & $-0.18$ & $+0.05$ & $+0.84$ & $-0.39$ & $+0.17$ & $+0.75$ & 0.4939 & 0.9877 \\
-stc\_capped\_gr & $-0.64$ & $-0.94$ & $-1.25$ & $+0.24$ & $-1.06$ & $-0.73$ & $-2.78$ & 0.0498 & 0.1990 \\
-dense\_sign\_ef & $+0.67$ & $+0.55$ & $-0.54$ & $+0.52$ & $-1.08$ & $+0.02$ & $+0.07$ & 0.9484 & 0.9877 \\
-anycost\_rate\_map & $-0.46$ & $-0.46$ & $-1.51$ & $+0.21$ & $-0.85$ & $-0.61$ & $-2.19$ & 0.0940 & 0.2819 \\
-fedsparq & $+9.02$ & $+4.58$ & $+3.33$ & $+3.63$ & $+4.11$ & $+4.93$ & $+4.72$ & 0.0092 & 0.0458 \\
+stc\_best\_val & $-1.0085$ & $-1.3643$ & $-0.8947$ & $-1.0618$ & $-0.7758$ & $-1.0210$ & $-10.32$ & $4.98e-04$ & 2 & 0.0030 \\
+topk2\_capped\_gr\_05 & $-0.8923$ & $-1.2052$ & $-1.0356$ & $-1.0446$ & $-0.8839$ & $-1.0123$ & $-17.15$ & $6.78e-05$ & 1 & 0.0005 \\
+stc\_capped\_gr\_02 & $+0.5382$ & $-0.1785$ & $+0.0534$ & $+0.8354$ & $-0.3944$ & $+0.1708$ & $+0.75$ & $4.94e-01$ & 6 & 0.9877 \\
+stc\_capped\_gr & $-0.6406$ & $-0.9406$ & $-1.2471$ & $+0.2425$ & $-1.0585$ & $-0.7288$ & $-2.78$ & $4.98e-02$ & 4 & 0.1990 \\
+dense\_sign\_ef & $+0.6749$ & $+0.5459$ & $-0.5429$ & $+0.5217$ & $-1.0784$ & $+0.0242$ & $+0.07$ & $9.48e-01$ & 7 & 0.9877 \\
+anycost\_rate\_map & $-0.4556$ & $-0.4591$ & $-1.5080$ & $+0.2050$ & $-0.8529$ & $-0.6141$ & $-2.19$ & $9.40e-02$ & 5 & 0.2819 \\
+fedsparq & $+9.0242$ & $+4.5814$ & $+3.3262$ & $+3.6308$ & $+4.1061$ & $+4.9337$ & $+4.72$ & $9.15e-03$ & 3 & 0.0458 \\
+\midrule
+\texttt{stc\_2\%\_screened} (30c) & $+0.9655$ & $-0.5579$ & $+0.7669$ & $+1.1252$ & $-0.4107$ & $+0.3778$ & $+1.06$ & $3.50\times10^{-1}$ & -- & unadj. \\
 \bottomrule
 \end{tabular}}
 \end{table*}
@@ -322,27 +326,66 @@ rc\_non\_iid (100kbps) & 100kbps\_tight & topk2\_capped\_gr\_05 & 96.31 & 0.00 &
 
 \begin{table*}[t]
 \centering
-\caption{Deterministic CPU Channel Replay (5 Seeds $\times$ 4,000 = 20,000 Client-Rounds): Per-Tier Contingency, Pre-TX $k{=}0$ \texttt{DEADLINE\_EXCEEDED} Label Audit, and Stop-at-First-Cap Failed Bytes}
+\caption{Independent Synthetic-Support Channel Diagnostic (STC-2\% Ceiling Model; 5 Seeds $\times$ 4,000 = 20,000 Client-Rounds, \textbf{Unjoined to Archived Runs})}
 \label{tab:s_tier_contingency}
 \footnotesize
-\setlength{\tabcolsep}{4pt}
+\setlength{\tabcolsep}{3.5pt}
 \begin{tabular}{@{}l l l r r r r r r r r@{}}
 \toprule
-Dataset & Radio & Tier & $n$ & Deliv. & Pre-TX $k{=}0$ & DL-Only & $E$-Only & Simul. & Proxy (KB/s) & First-Cap $E$ \\
+Dataset & Radio & Tier & Selected & Started & Deliv. & Pre-TX $k{=}0$ & DL-Only & $E$-Only & Proxy (KB/seed) & First-Cap $E$ (KB/seed) \\
 \midrule
-WISDM-W & 50 kbps & Tier 1 & 11,916 & 11,230 & 263 & 0 & 423 & 0 & 0.00 (11.3*) & 10.64 KB \\
-WISDM-W & 50 kbps & Tier 2 & 6,094 & 6,038 & 0 & 56 & 0 & 0 & 2.67 & 0.00 KB \\
-WISDM-W & 50 kbps & Tier 3 & 1,990 & 1,976 & 0 & 14 & 0 & 0 & 0.67 & 0.00 KB \\
-WISDM-W & 100 kbps & Tier 1 & 11,916 & 11,564 & 132 & 0 & 220 & 0 & 0.00 (5.3*) & 5.63 KB \\
-WISDM-W & 100 kbps & Tier 2 & 6,094 & 6,070 & 0 & 24 & 0 & 0 & 1.14 & 0.00 KB \\
-WISDM-W & 100 kbps & Tier 3 & 1,990 & 1,983 & 0 & 7 & 0 & 0 & 0.33 & 0.00 KB \\
+WISDM-W & 50 kbps & Tier 1 & 11,916 & 11,653 & 11,230 & 263 & 0 & 423 & 0.00 (11.3*) & 10.64 \\
+WISDM-W & 50 kbps & Tier 2 & 6,094 & 6,094 & 6,038 & 0 & 56 & 0 & 2.67 & 0.00 \\
+WISDM-W & 50 kbps & Tier 3 & 1,990 & 1,990 & 1,976 & 0 & 14 & 0 & 0.67 & 0.00 \\
+WISDM-W & 100 kbps & Tier 1 & 11,916 & 11,784 & 11,564 & 132 & 0 & 220 & 0.00 (5.3*) & 5.63 \\
+WISDM-W & 100 kbps & Tier 2 & 6,094 & 6,094 & 6,070 & 0 & 24 & 0 & 1.14 & 0.00 \\
+WISDM-W & 100 kbps & Tier 3 & 1,990 & 1,990 & 1,983 & 0 & 7 & 0 & 0.33 & 0.00 \\
 \midrule
-UCI-HAR & 50 kbps & Tier 1--3 & 20,000 & 19,678 & 0 & 322 & 0 & 0 & 15.84 & 0.00 KB \\
-UCI-HAR & 100 kbps & Tier 1--3 & 20,000 & 19,856 & 0 & 144 & 0 & 0 & 7.04 & 0.00 KB \\
+UCI-HAR & 50 kbps & Tier 1--3 & 20,000 & 20,000 & 19,678 & 0 & 322 & 0 & 15.84 & 0.00 \\
+UCI-HAR & 100 kbps & Tier 1--3 & 20,000 & 20,000 & 19,856 & 0 & 144 & 0 & 7.04 & 0.00 \\
 \bottomrule
 \end{tabular}
 \vspace{2pt}
-\parbox{\textwidth}{\scriptsize\raggedright *In \texttt{unified.py:609--663}, \texttt{STC-2\%}/\texttt{STC-2\%-Scr} emit \texttt{DEADLINE\_EXCEEDED} on pre-TX $k{=}0$ skips (\texttt{tx\_started=False}); \texttt{runner.py:1056--1059} billed full-window proxy airtime ($\sim$11.3/5.3 KB/seed) for those 0-B skips. True in-flight DL-Only cutoffs on WISDM-W are 0.35\%/0.15\% (3.33/1.48 KB/seed), matching HeteroComp (0.39\%/0.17\%, 3.9/1.7 KB/seed). First-Cap $E$ is KB/seed. UCI-HAR uncapped 3,111-bit Tier-1 outage: 6.13\% (50k) / 3.18\% (100k); $P(R{<}1595\text{ bps})=$ 4.62\%/2.41\%; budget-capped STC-2\% observed Lost: 1.80\%/0.89\%.}
+\parbox{\textwidth}{\scriptsize\raggedright *Diagnostic only (archived tarballs store \texttt{round\_metrics.jsonl} and \texttt{summary.json} without per-client \texttt{tx\_started} flags, so live GR support lengths cannot be joined exactly). Synthetic WISDM-W 50k delivery (96.22\%) exceeds archived STC-2\% (95.79\%) by $+0.43$~pp. In \texttt{unified.py:609--663}, \texttt{STC-2\%}/\texttt{STC-2\%-Scr} emit a deadline-loss label on pre-TX $k{=}0$ skips; \texttt{runner.py:1056--1059} billed full-window proxy airtime ($\sim$11.3/5.3 KB/seed) for those 0-B skips. Simultaneous DL+$E$ drops $=0$ across all rows.}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{Per-Seed Edge-IIoTset Bytes-to-Target Across All Six Regimes (Round / Cumulative Uplink KB, 5/5 Reached in Every Cell)}
+\label{tab:s_edge_b2t_6reg}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}l l r r r r r r r@{}}
+\toprule
+Regime ($\bar\tau$) & Method & s13 (r/KB) & s29 (r/KB) & s47 (r/KB) & s71 (r/KB) & s101 (r/KB) & Med.\ KB & Mean KB \\
+\midrule
+Track A 100k (0.40756) & HeteroComp & 115/206.5 & 141/251.8 & 140/251.6 & 97/174.4 & 138/249.1 & 249.1 & 226.7 \\
+Track A 100k (0.40756) & STC-2\% & 115/200.6 & 105/184.7 & 136/239.4 & 98/171.2 & 136/239.3 & 200.6 & 207.1 \\
+Track A 100k (0.40756) & STC-Best-Val & 93/210.4 & 127/290.7 & 126/289.5 & 151/342.2 & 162/372.4 & 290.7 & 301.0 \\
+\midrule
+$\alpha{=}0.5$ 100k (0.37014) & HeteroComp & 169/1275.3 & 174/1297.5 & 129/964.7 & 162/1212.5 & 132/1003.6 & 1212.5 & 1150.7 \\
+$\alpha{=}0.5$ 100k (0.37014) & STC-2\% & 169/1188.0 & 176/1239.8 & 129/911.4 & 116/813.5 & 103/728.5 & 911.4 & 976.2 \\
+$\alpha{=}0.5$ 100k (0.37014) & STC-Best-Val & 136/2097.8 & 154/2391.9 & 129/2003.8 & 115/1762.7 & 131/2030.0 & 2030.0 & 2057.2 \\
+\midrule
+RC-NIID 100k (0.34636) & HeteroComp & 113/871.7 & 85/654.3 & 126/948.8 & 114/869.4 & 113/857.5 & 869.4 & 840.3 \\
+RC-NIID 100k (0.34636) & STC-2\% & 122/858.9 & 123/866.8 & 92/651.7 & 114/799.7 & 113/799.5 & 799.7 & 795.3 \\
+RC-NIID 100k (0.34636) & STC-Best-Val & 102/1570.9 & 109/1692.1 & 77/1202.6 & 114/1748.8 & 70/1083.5 & 1570.9 & 1459.6 \\
+\midrule
+$\alpha{=}0.1$ 50k (0.34552) & HeteroComp & 115/869.2 & 55/433.7 & 50/394.9 & 58/456.5 & 117/881.4 & 456.5 & 607.1 \\
+$\alpha{=}0.1$ 50k (0.34552) & STC-2\% & 135/937.2 & 79/549.6 & 117/815.5 & 72/494.6 & 135/939.2 & 815.5 & 747.2 \\
+$\alpha{=}0.1$ 50k (0.34552) & STC-Best-Val & 114/1692.2 & 64/963.3 & 116/1735.9 & 82/1212.7 & 114/1702.9 & 1692.2 & 1461.4 \\
+\midrule
+$\alpha{=}0.1$ 100k (0.34552) & HeteroComp & 80/635.0 & 54/432.0 & 51/407.5 & 57/457.0 & 99/764.9 & 457.0 & 539.3 \\
+$\alpha{=}0.1$ 100k (0.34552) & STC-2\% & 148/1041.5 & 159/1120.7 & 77/545.9 & 59/414.5 & 122/862.8 & 862.8 & 797.1 \\
+$\alpha{=}0.1$ 100k (0.34552) & STC-Best-Val & 90/1386.2 & 86/1331.5 & 52/815.3 & 74/1130.5 & 114/1766.5 & 1331.5 & 1286.0 \\
+\midrule
+$\alpha{=}0.1$ 250k (0.34552) & HeteroComp & 147/1135.8 & 54/437.1 & 62/493.8 & 74/592.8 & 114/884.0 & 592.8 & 708.7 \\
+$\alpha{=}0.1$ 250k (0.34552) & STC-2\% & 148/1052.4 & 121/862.0 & 114/812.6 & 76/541.2 & 118/841.5 & 841.5 & 822.0 \\
+$\alpha{=}0.1$ 250k (0.34552) & STC-Best-Val & 89/1413.7 & 64/1021.5 & 116/1852.5 & 82/1303.3 & 101/1615.4 & 1413.7 & 1441.3 \\
+\bottomrule
+\end{tabular}
+\vspace{2pt}
+\parbox{\textwidth}{\scriptsize\raggedright Confirming round of the 2-consecutive-round EMA streak is billed (\texttt{sim\_cum\_bytes}/1024). STC-2\% crosses earlier on the 3 milder-skew regimes (Track A, $\alpha{=}0.5$, RC-NIID); HeteroComp crosses in $1.42\times$--$1.89\times$ fewer median bytes across all 3 $\alpha{=}0.1$ rates.}
 \end{table*}
 
 \begin{table*}[t]

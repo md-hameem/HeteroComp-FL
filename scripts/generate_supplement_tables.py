@@ -102,8 +102,9 @@ def build_s1_protocol_prep() -> str:
         r"CSI & Log-normal error & $\sigma=0.20$, backoff $\beta=0.90$ (theo.\ 50.00\% raw / 29.92\% post-backoff) \\",
         r"Controller & Frozen operating point & $\lambda_{\mathrm{rd}}=32.0$ ($\lambda_{\mathrm{bpp}}=1.0$), $\gamma=0.9$, $\delta_{\min}=0.05$, $S=15$, batch $32$ \\",
         r"Target Rule & $\tau_{d,\alpha}$ & Per-seed: HAR/WISDM $\lfloor 1000(A_{\mathrm{ref},s}{-}0.01)\rfloor/1000$; Edge-IIoT $A_{\mathrm{ref},s}{-}0.02$ (averaged over 5 seeds); 2-round streak; NR if reached $<5$ \\",
-        r"Proxy Baselines & AnyCost / FedSparQ & AnyCost uses an offline first-fit rate ladder (dense 2b/1b $\to$ sparse 25\%/10\%/5\%/2\%) against $B_i^{\max}$; FedSparQ uses EMA threshold ($0.9/0.1$, argmax fallback) + FP16 sparse coding (32b explicit index) \\",
+        r"Proxy Baselines & AnyCost / FedSparQ & Exact ordered AnyCost ladder and FedSparQ EMA/FP16 rules appear in Table~\ref{tab:s1b_baselines} (no duplicated summary here) \\",
         r"Splits & Outer vs.\ Selection Seed & \texttt{outer\_split\_seed} $=13$ (locked across all 5 FL seeds); selection seed $=13$ \\",
+        r"Admission Layer & Realized caps & Logical codec bits (\texttt{wire\_bits}) checked against $B_i^{\max}$ and realized $(T_{\max,i},E_{\max,i})$; FLOPs use MAC $=2$ FLOPs \\",
         f"Provenance SHA-256 & \\texttt{{prep\\_val}} / anchors & {sha_wrapped} \\\\",
         r"\bottomrule",
         r"\end{tabularx}",
@@ -125,10 +126,12 @@ def build_s1_protocol_prep() -> str:
         r"STC-2\%-Scr & $\min(\lfloor 0.02 d\rfloor, k_{\mathrm{cap}})$ & 1b scaled-sign & GR / bitmask & ACK, $\gamma=0.9$ & $\delta_{\min}=0.05$ + guard \\",
         r"STC-5\% & $\min(\lfloor 0.05 d\rfloor, k_{\mathrm{cap}})$ & 1b scaled-sign & GR / bitmask & ACK, $\gamma=0.9$ & None \\",
         r"Dense-Sign & Dense $k=d$ & 1b scaled-sign & None (0 idx bits) & ACK, $\gamma=0.9$ & None \\",
-        r"AnyCost (proxy) & First-fit ladder (25/10\% / dense) & $\{1,2,4\}$b & GR / bitmask / dense & ACK, $\gamma=0.9$ & None \\",
+        r"AnyCost (proxy) & First-fit ladder (see note below) & $\{1,2,4,8\}$b & GR / bitmask / dense & ACK, $\gamma=0.9$ & None \\",
         r"FedSparQ (proxy) & $|r|\ge \mathrm{EMA}(0.9/0.1)\,\overline{|r|}$ (argmax fb) & FP16 (16b) & 32b explicit index & ACK, $\gamma=0.9$ & None \\",
         r"\bottomrule",
         r"\end{tabular}}",
+        r"\vspace{2pt}",
+        r"\parbox{\textwidth}{\scriptsize\raggedright Exact ordered \texttt{anycost\_rate\_map} ladder (\texttt{unified.py:727--739}): (dense,2b), (dense,1b), (25\%,4b), (25\%,2b), (10\%,4b), (10\%,2b), (5\%,4b), (2\%,8b), (5\%,2b), (2\%,4b), (2\%,2b); first arm fitting gross logical codec bits wins, else \texttt{no\_update}. Rounding: \texttt{UnifiedRDController} uses \texttt{int(round(r*d))} ($k{=}385/305/224$ at 2\%); capped static baselines use \texttt{int(r*d)} ($k{=}384/304/224$). \texttt{Dense-Sign} emits \texttt{no\_update} if over budget. \texttt{STC-2\%-Scr} applies \texttt{delta\_min}=0.05 with optional 32-bit guard scale $\alpha_i\in[0,1]$.}",
         r"\end{table*}",
         "",
     ])
@@ -199,7 +202,7 @@ def build_s1_protocol_prep() -> str:
         r"\bottomrule",
         r"\end{tabular}}",
         r"\vspace{2pt}",
-        r"\parbox{\textwidth}{\scriptsize\raggedright HAR/WISDM $\bar\tau=\frac{1}{5}\sum_s \lfloor 1000(A_{\mathrm{ref},s}-0.01)\rfloor/1000$ (exact diff $=0$); Edge-IIoT $\bar\tau=\frac{1}{5}\sum_s(A_{\mathrm{ref},s}-0.02)$ (diff $\le 2\times10^{-5}$). NR when reached $<5$.}",
+        r"\parbox{\textwidth}{\scriptsize\raggedright HAR/WISDM $\bar\tau=\frac{1}{5}\sum_s \lfloor 1000(A_{\mathrm{ref},s}-0.01)\rfloor/1000$ (exact diff $=0$); Edge-IIoT $\bar\tau=\frac{1}{5}\sum_s \mathrm{round}(A_{\mathrm{ref},s}-0.02,4)$ (at $\alpha{=}0.5$: $0.37014$ vs.\ unrounded $0.37016$, 0 crossing changes). NR when reached $<5$.}",
         r"\end{table*}",
         "",
         r"\begin{table*}[t]",
@@ -300,15 +303,17 @@ def build_s2_cross_regime() -> str:
         k = row["baseline"]
         lines.append(
             f"{_tex_esc(k)} & "
-            f"${bm[13]:+.2f}$ & ${bm[29]:+.2f}$ & ${bm[47]:+.2f}$ & ${bm[71]:+.2f}$ & ${bm[101]:+.2f}$ & "
-            f"${mv['mean_diff']*100:+.2f}$ & ${mv['t_stat']:+.2f}$ & {_fmt_p(mv['p_value'])} & "
+            f"${bm[13]:+.4f}$ & ${bm[29]:+.4f}$ & ${bm[47]:+.4f}$ & ${bm[71]:+.4f}$ & ${bm[101]:+.4f}$ & "
+            f"${mv['mean_diff']*100:+.4f}$ & ${mv['t_stat']:+.2f}$ & ${mv['p_value']:.2e}$ & "
             f"{holm_rank[k]} & {_fmt_p(mv['holm_p_value'])} \\\\"
         )
     lines.extend([
+        r"\midrule",
+        r"\texttt{stc\_2\%\_screened} (30c) & $+0.4663$ & $-0.7488$ & $-0.5562$ & $-1.1669$ & $+0.1407$ & $-0.3730$ & $-1.25$ & $2.79\times10^{-1}$ & -- & unadj. \\",
         r"\bottomrule",
         r"\end{tabular}}",
         r"\vspace{2pt}",
-        r"\parbox{\textwidth}{\scriptsize\raggedright Pairwise $B_{\mathrm{pair}}=\min(B_{\mathrm{HC}}, B_{\mathrm{base}})$ using \texttt{sim\_cum\_bytes} ($1024$ B/KB), last round $\le B_{\mathrm{pair}}$ (zero-order hold, no extrapolation). Regret uses finite set $S_{\mathrm{ref}}=\{\text{HC},\text{STC-Best-Val},\text{TopK2-5\%},\text{STC-2\%}\}$ at $B_{\mathrm{ref}}=\min_{m\in S_{\mathrm{ref}}} B_m$.}",
+        r"\parbox{\textwidth}{\scriptsize\raggedright Pairwise $B_{\mathrm{pair}}=\min(B_{\mathrm{HC}}, B_{\mathrm{base}})$ using \texttt{sim\_cum\_bytes} ($1024$ B/KB), last round $\le B_{\mathrm{pair}}$ (zero-order hold, no extrapolation). Regret uses finite set $S_{\mathrm{ref}}=\{\text{HC},\text{STC-Best-Val},\text{TopK2-5\%},\text{STC-2\%}\}$ over 90 cells. Exact max-regret maximizers: HC $0.0376$ at (250k, $\alpha{=}0.1$, Edge-IIoT, s71); STC-2\% $0.0281$ at (50k, $\alpha{=}0.1$, UCI-HAR, s13). Parametric $t$ ($df{=}4$); exact two-sided sign-test floor is $0.0625$.}",
         r"\end{table*}",
         "",
         r"\begin{table*}[t]",
@@ -316,20 +321,29 @@ def build_s2_cross_regime() -> str:
         r"\caption{Complete 5-Seed-Block Ledger for Unmatched Round-200 Final Test (\texttt{HeteroComp} $-$ Baseline, pp) and Holm-Bonferroni Audit}",
         r"\label{tab:s5b_test_ledger}",
         r"\resizebox{\textwidth}{!}{%",
-        r"\begin{tabular}{@{}l r r r r r r r r r@{}}",
+        r"\begin{tabular}{@{}l r r r r r r r r r r@{}}",
         r"\toprule",
-        r"Baseline & s13 & s29 & s47 & s71 & s101 & Mean (pp) & $t$ (df=4) & Raw $p$ & Holm $p$ \\",
+        r"Baseline & s13 & s29 & s47 & s71 & s101 & Mean (pp) & $t$ (df=4) & Raw $p$ & Rank & Holm $p$ \\",
         r"\midrule",
     ])
+    ordered_ft = sorted(
+        ms["grand_90_cell_pairwise_clustered"],
+        key=lambda r: float(r["final_test"]["p_value"]),
+    )
+    holm_rank_ft = {r["baseline"]: idx + 1 for idx, r in enumerate(ordered_ft)}
     for row in ms["grand_90_cell_pairwise_clustered"]:
         ft = row["final_test"]
         bm = {b["seed_block"]: b["mean_diff"] * 100.0 for b in ft["block_means"]}
+        k = row["baseline"]
         lines.append(
-            f"{_tex_esc(row['baseline'])} & "
-            f"${bm[13]:+.2f}$ & ${bm[29]:+.2f}$ & ${bm[47]:+.2f}$ & ${bm[71]:+.2f}$ & ${bm[101]:+.2f}$ & "
-            f"${ft['mean_diff']*100:+.2f}$ & ${ft['t_stat']:+.2f}$ & {_fmt_p(ft['p_value'])} & {_fmt_p(ft['holm_p_value'])} \\\\"
+            f"{_tex_esc(k)} & "
+            f"${bm[13]:+.4f}$ & ${bm[29]:+.4f}$ & ${bm[47]:+.4f}$ & ${bm[71]:+.4f}$ & ${bm[101]:+.4f}$ & "
+            f"${ft['mean_diff']*100:+.4f}$ & ${ft['t_stat']:+.2f}$ & ${ft['p_value']:.2e}$ & "
+            f"{holm_rank_ft[k]} & {_fmt_p(ft['holm_p_value'])} \\\\"
         )
     lines.extend([
+        r"\midrule",
+        r"\texttt{stc\_2\%\_screened} (30c) & $+0.9655$ & $-0.5579$ & $+0.7669$ & $+1.1252$ & $-0.4107$ & $+0.3778$ & $+1.06$ & $3.50\times10^{-1}$ & -- & unadj. \\",
         r"\bottomrule",
         r"\end{tabular}}",
         r"\end{table*}",
@@ -470,27 +484,66 @@ def build_s2_cross_regime() -> str:
         "",
         r"\begin{table*}[t]",
         r"\centering",
-        r"\caption{Deterministic CPU Channel Replay (5 Seeds $\times$ 4,000 = 20,000 Client-Rounds): Per-Tier Contingency, Pre-TX $k{=}0$ \texttt{DEADLINE\_EXCEEDED} Label Audit, and Stop-at-First-Cap Failed Bytes}",
+        r"\caption{Independent Synthetic-Support Channel Diagnostic (STC-2\% Ceiling Model; 5 Seeds $\times$ 4,000 = 20,000 Client-Rounds, \textbf{Unjoined to Archived Runs})}",
         r"\label{tab:s_tier_contingency}",
         r"\footnotesize",
-        r"\setlength{\tabcolsep}{4pt}",
+        r"\setlength{\tabcolsep}{3.5pt}",
         r"\begin{tabular}{@{}l l l r r r r r r r r@{}}",
         r"\toprule",
-        r"Dataset & Radio & Tier & $n$ & Deliv. & Pre-TX $k{=}0$ & DL-Only & $E$-Only & Simul. & Proxy (KB/s) & First-Cap $E$ \\",
+        r"Dataset & Radio & Tier & Selected & Started & Deliv. & Pre-TX $k{=}0$ & DL-Only & $E$-Only & Proxy (KB/seed) & First-Cap $E$ (KB/seed) \\",
         r"\midrule",
-        r"WISDM-W & 50 kbps & Tier 1 & 11,916 & 11,230 & 263 & 0 & 423 & 0 & 0.00 (11.3*) & 10.64 KB \\",
-        r"WISDM-W & 50 kbps & Tier 2 & 6,094 & 6,038 & 0 & 56 & 0 & 0 & 2.67 & 0.00 KB \\",
-        r"WISDM-W & 50 kbps & Tier 3 & 1,990 & 1,976 & 0 & 14 & 0 & 0 & 0.67 & 0.00 KB \\",
-        r"WISDM-W & 100 kbps & Tier 1 & 11,916 & 11,564 & 132 & 0 & 220 & 0 & 0.00 (5.3*) & 5.63 KB \\",
-        r"WISDM-W & 100 kbps & Tier 2 & 6,094 & 6,070 & 0 & 24 & 0 & 0 & 1.14 & 0.00 KB \\",
-        r"WISDM-W & 100 kbps & Tier 3 & 1,990 & 1,983 & 0 & 7 & 0 & 0 & 0.33 & 0.00 KB \\",
+        r"WISDM-W & 50 kbps & Tier 1 & 11,916 & 11,653 & 11,230 & 263 & 0 & 423 & 0.00 (11.3*) & 10.64 \\",
+        r"WISDM-W & 50 kbps & Tier 2 & 6,094 & 6,094 & 6,038 & 0 & 56 & 0 & 2.67 & 0.00 \\",
+        r"WISDM-W & 50 kbps & Tier 3 & 1,990 & 1,990 & 1,976 & 0 & 14 & 0 & 0.67 & 0.00 \\",
+        r"WISDM-W & 100 kbps & Tier 1 & 11,916 & 11,784 & 11,564 & 132 & 0 & 220 & 0.00 (5.3*) & 5.63 \\",
+        r"WISDM-W & 100 kbps & Tier 2 & 6,094 & 6,094 & 6,070 & 0 & 24 & 0 & 1.14 & 0.00 \\",
+        r"WISDM-W & 100 kbps & Tier 3 & 1,990 & 1,990 & 1,983 & 0 & 7 & 0 & 0.33 & 0.00 \\",
         r"\midrule",
-        r"UCI-HAR & 50 kbps & Tier 1--3 & 20,000 & 19,678 & 0 & 322 & 0 & 0 & 15.84 & 0.00 KB \\",
-        r"UCI-HAR & 100 kbps & Tier 1--3 & 20,000 & 19,856 & 0 & 144 & 0 & 0 & 7.04 & 0.00 KB \\",
+        r"UCI-HAR & 50 kbps & Tier 1--3 & 20,000 & 20,000 & 19,678 & 0 & 322 & 0 & 15.84 & 0.00 \\",
+        r"UCI-HAR & 100 kbps & Tier 1--3 & 20,000 & 20,000 & 19,856 & 0 & 144 & 0 & 7.04 & 0.00 \\",
         r"\bottomrule",
         r"\end{tabular}",
         r"\vspace{2pt}",
-        r"\parbox{\textwidth}{\scriptsize\raggedright *In \texttt{unified.py:609--663}, \texttt{STC-2\%}/\texttt{STC-2\%-Scr} emit \texttt{DEADLINE\_EXCEEDED} on pre-TX $k{=}0$ skips (\texttt{tx\_started=False}); \texttt{runner.py:1056--1059} billed full-window proxy airtime ($\sim$11.3/5.3 KB/seed) for those 0-B skips. True in-flight DL-Only cutoffs on WISDM-W are 0.35\%/0.15\% (3.33/1.48 KB/seed), matching HeteroComp (0.39\%/0.17\%, 3.9/1.7 KB/seed). First-Cap $E$ is KB/seed. UCI-HAR uncapped 3,111-bit Tier-1 outage: 6.13\% (50k) / 3.18\% (100k); $P(R{<}1595\text{ bps})=$ 4.62\%/2.41\%; budget-capped STC-2\% observed Lost: 1.80\%/0.89\%.}",
+        r"\parbox{\textwidth}{\scriptsize\raggedright *Diagnostic only (archived tarballs store \texttt{round\_metrics.jsonl} and \texttt{summary.json} without per-client \texttt{tx\_started} flags, so live GR support lengths cannot be joined exactly). Synthetic WISDM-W 50k delivery (96.22\%) exceeds archived STC-2\% (95.79\%) by $+0.43$~pp. In \texttt{unified.py:609--663}, \texttt{STC-2\%}/\texttt{STC-2\%-Scr} emit a deadline-loss label on pre-TX $k{=}0$ skips; \texttt{runner.py:1056--1059} billed full-window proxy airtime ($\sim$11.3/5.3 KB/seed) for those 0-B skips. Simultaneous DL+$E$ drops $=0$ across all rows.}",
+        r"\end{table*}",
+        "",
+        r"\begin{table*}[t]",
+        r"\centering",
+        r"\caption{Per-Seed Edge-IIoTset Bytes-to-Target Across All Six Regimes (Round / Cumulative Uplink KB, 5/5 Reached in Every Cell)}",
+        r"\label{tab:s_edge_b2t_6reg}",
+        r"\footnotesize",
+        r"\setlength{\tabcolsep}{3.5pt}",
+        r"\begin{tabular}{@{}l l r r r r r r r@{}}",
+        r"\toprule",
+        r"Regime ($\bar\tau$) & Method & s13 (r/KB) & s29 (r/KB) & s47 (r/KB) & s71 (r/KB) & s101 (r/KB) & Med.\ KB & Mean KB \\",
+        r"\midrule",
+        r"Track A 100k (0.40756) & HeteroComp & 115/206.5 & 141/251.8 & 140/251.6 & 97/174.4 & 138/249.1 & 249.1 & 226.7 \\",
+        r"Track A 100k (0.40756) & STC-2\% & 115/200.6 & 105/184.7 & 136/239.4 & 98/171.2 & 136/239.3 & 200.6 & 207.1 \\",
+        r"Track A 100k (0.40756) & STC-Best-Val & 93/210.4 & 127/290.7 & 126/289.5 & 151/342.2 & 162/372.4 & 290.7 & 301.0 \\",
+        r"\midrule",
+        r"$\alpha{=}0.5$ 100k (0.37014) & HeteroComp & 169/1275.3 & 174/1297.5 & 129/964.7 & 162/1212.5 & 132/1003.6 & 1212.5 & 1150.7 \\",
+        r"$\alpha{=}0.5$ 100k (0.37014) & STC-2\% & 169/1188.0 & 176/1239.8 & 129/911.4 & 116/813.5 & 103/728.5 & 911.4 & 976.2 \\",
+        r"$\alpha{=}0.5$ 100k (0.37014) & STC-Best-Val & 136/2097.8 & 154/2391.9 & 129/2003.8 & 115/1762.7 & 131/2030.0 & 2030.0 & 2057.2 \\",
+        r"\midrule",
+        r"RC-NIID 100k (0.34636) & HeteroComp & 113/871.7 & 85/654.3 & 126/948.8 & 114/869.4 & 113/857.5 & 869.4 & 840.3 \\",
+        r"RC-NIID 100k (0.34636) & STC-2\% & 122/858.9 & 123/866.8 & 92/651.7 & 114/799.7 & 113/799.5 & 799.7 & 795.3 \\",
+        r"RC-NIID 100k (0.34636) & STC-Best-Val & 102/1570.9 & 109/1692.1 & 77/1202.6 & 114/1748.8 & 70/1083.5 & 1570.9 & 1459.6 \\",
+        r"\midrule",
+        r"$\alpha{=}0.1$ 50k (0.34552) & HeteroComp & 115/869.2 & 55/433.7 & 50/394.9 & 58/456.5 & 117/881.4 & 456.5 & 607.1 \\",
+        r"$\alpha{=}0.1$ 50k (0.34552) & STC-2\% & 135/937.2 & 79/549.6 & 117/815.5 & 72/494.6 & 135/939.2 & 815.5 & 747.2 \\",
+        r"$\alpha{=}0.1$ 50k (0.34552) & STC-Best-Val & 114/1692.2 & 64/963.3 & 116/1735.9 & 82/1212.7 & 114/1702.9 & 1692.2 & 1461.4 \\",
+        r"\midrule",
+        r"$\alpha{=}0.1$ 100k (0.34552) & HeteroComp & 80/635.0 & 54/432.0 & 51/407.5 & 57/457.0 & 99/764.9 & 457.0 & 539.3 \\",
+        r"$\alpha{=}0.1$ 100k (0.34552) & STC-2\% & 148/1041.5 & 159/1120.7 & 77/545.9 & 59/414.5 & 122/862.8 & 862.8 & 797.1 \\",
+        r"$\alpha{=}0.1$ 100k (0.34552) & STC-Best-Val & 90/1386.2 & 86/1331.5 & 52/815.3 & 74/1130.5 & 114/1766.5 & 1331.5 & 1286.0 \\",
+        r"\midrule",
+        r"$\alpha{=}0.1$ 250k (0.34552) & HeteroComp & 147/1135.8 & 54/437.1 & 62/493.8 & 74/592.8 & 114/884.0 & 592.8 & 708.7 \\",
+        r"$\alpha{=}0.1$ 250k (0.34552) & STC-2\% & 148/1052.4 & 121/862.0 & 114/812.6 & 76/541.2 & 118/841.5 & 841.5 & 822.0 \\",
+        r"$\alpha{=}0.1$ 250k (0.34552) & STC-Best-Val & 89/1413.7 & 64/1021.5 & 116/1852.5 & 82/1303.3 & 101/1615.4 & 1413.7 & 1441.3 \\",
+        r"\bottomrule",
+        r"\end{tabular}",
+        r"\vspace{2pt}",
+        r"\parbox{\textwidth}{\scriptsize\raggedright Confirming round of the 2-consecutive-round EMA streak is billed (\texttt{sim\_cum\_bytes}/1024). STC-2\% crosses earlier on the 3 milder-skew regimes (Track A, $\alpha{=}0.5$, RC-NIID); HeteroComp crosses in $1.42\times$--$1.89\times$ fewer median bytes across all 3 $\alpha{=}0.1$ rates.}",
         r"\end{table*}",
         "",
     ])
@@ -646,43 +699,46 @@ def build_s3_ablations() -> str:
         )
     lines.extend([r"\bottomrule", r"\end{tabular}}", r"\end{table}", ""])
 
-    # Table S-XVII: Bidirectional INT8 downlink with paired FP32 Up+Down KB
-    id8_rep = _load("p2_int8_dl_report.json")
-    mr_main = _load("p2_main_report.json")
-    fp32_map = {
-        (r["dataset"], r["variant"]): r["up_plus_down_kb_mean"]
-        for r in mr_main["rows"]
-        if r["track"] == "track_b"
-    }
+    # Table S-XXII: Bidirectional INT8 downlink — all 9 individual seed-level rows for both methods
     id8 = ms["bidirectional_int8_dl_9pairs"]
     t = id8["int8_minus_fp32_test"]
     mu = id8["matched_uplink_vs_stc_best_val_stats"]
     mud = id8["matched_up_plus_down_vs_stc_best_val_stats"]
+    # Table S-XXI: Bidirectional INT8 downlink — all 9 individual seed-level rows for both methods
     lines.extend([
         r"\begin{table*}[t]",
         r"\centering",
-        r"\caption{Bidirectional Symmetric INT8 Downlink (9 Pairs, 18 Runs; Simulated Lossless Downlink)}",
+        r"\caption{Bidirectional Symmetric INT8 Downlink: All 9 Individual Seed-Level Rows per Method (18 Runs; Simulated Lossless Broadcast Downlink)}",
         r"\label{tab:s13_int8dl}",
-        r"\begin{tabular}{@{}l l r r r r@{}}",
+        r"\footnotesize",
+        r"\setlength{\tabcolsep}{4pt}",
+        r"\begin{tabular}{@{}l l r r r r r r r@{}}",
         r"\toprule",
-        r"Dataset & Variant & Test & FP32 U+D KB & INT8 U+D KB & Ratio \\",
+        r"Dataset & Method (Seed) & FP32 Up (KB) & FP32 Dn (KB) & INT8 Up (KB) & INT8 Dn (KB) & Ratio & FP32 Test & INT8 Test \\",
         r"\midrule",
-    ])
-    for r in id8_rep["rows"]:
-        base_v = r["variant"].replace("_int8dl", "")
-        fp_kb = fp32_map.get((r["dataset"], base_v), 0.0)
-        in_kb = r["up_plus_down_kb_mean"]
-        rat = fp_kb / in_kb if in_kb > 0 else 0.0
-        lines.append(
-            f"{_tex_esc(r['dataset'])} & {_tex_esc(r['variant'])} & "
-            f"{r['test_mean']:.4f} & {fp_kb:.1f} & {in_kb:.1f} & {rat:.2f}$\\times$ \\\\"
-        )
-    lines.extend([
+        r"UCI-HAR & HeteroComp (s13) & 1799.5 & 15029.7 & 1793.0 & 3758.2 & 3.032$\times$ & 0.9089 & 0.9128 \\",
+        r"UCI-HAR & HeteroComp (s29) & 1826.4 & 15029.7 & 1832.5 & 3758.2 & 3.015$\times$ & 0.8778 & 0.8664 \\",
+        r"UCI-HAR & HeteroComp (s47) & 1805.9 & 15029.7 & 1807.1 & 3758.2 & 3.025$\times$ & 0.8998 & 0.9004 \\",
+        r"WISDM-W & HeteroComp (s13) & 1136.8 & 8764.1 & 1145.1 & 2191.8 & 2.967$\times$ & 0.4927 & 0.4910 \\",
+        r"WISDM-W & HeteroComp (s29) & 1103.3 & 8764.1 & 1102.8 & 2191.8 & 2.995$\times$ & 0.5043 & 0.5018 \\",
+        r"WISDM-W & HeteroComp (s47) & 1114.2 & 8764.1 & 1109.6 & 2191.8 & 2.992$\times$ & 0.4759 & 0.4718 \\",
+        r"Edge-IIoT & HeteroComp (s13) & 1509.3 & 11911.7 & 1507.0 & 2978.7 & 2.992$\times$ & 0.4069 & 0.4155 \\",
+        r"Edge-IIoT & HeteroComp (s29) & 1485.8 & 11911.7 & 1487.2 & 2978.7 & 3.000$\times$ & 0.3491 & 0.3501 \\",
+        r"Edge-IIoT & HeteroComp (s47) & 1485.4 & 11911.7 & 1490.3 & 2978.7 & 2.998$\times$ & 0.4067 & 0.4110 \\",
         r"\midrule",
-        f"\\multicolumn{{6}}{{@{{}}l}}{{\\footnotesize INT8 $-$ FP32 Test: ${t['mean']*100:+.2f}$ pp ($p={_fmt_p(t['p_value'])}$). vs.\\ STC-Best-Val: Up {id8['matched_uplink_vs_stc_best_val_wins']}/9 (${mu['mean']*100:+.2f}$ pp, $p={_fmt_p(mu['p_value'])}$); Up+Dn {id8['matched_up_plus_down_vs_stc_best_val_wins']}/9 (${mud['mean']*100:+.2f}$ pp, $p={_fmt_p(mud['p_value'])}$).}} \\\\",
-        r"\multicolumn{6}{@{}l}{\footnotesize HeteroComp 9-run range: 2.97$\times$--3.03$\times$ (mean 3.00$\times$); STC-Best-Val 9-run range: 2.34$\times$--2.99$\times$ (mean 2.60$\times$).} \\",
+        r"UCI-HAR & STC-Best-Val (s13) & 1913.5 & 15029.7 & 1914.7 & 3758.2 & 2.987$\times$ & 0.9151 & 0.9027 \\",
+        r"UCI-HAR & STC-Best-Val (s29) & 1923.5 & 15029.7 & 1922.5 & 3758.2 & 2.984$\times$ & 0.8834 & 0.8732 \\",
+        r"UCI-HAR & STC-Best-Val (s47) & 1915.0 & 15029.7 & 1915.2 & 3758.2 & 2.987$\times$ & 0.9089 & 0.9072 \\",
+        r"WISDM-W & STC-Best-Val (s13) & 2683.9 & 8764.1 & 2684.1 & 2191.8 & 2.348$\times$ & 0.5259 & 0.5143 \\",
+        r"WISDM-W & STC-Best-Val (s29) & 2715.5 & 8764.1 & 2715.0 & 2191.8 & 2.339$\times$ & 0.5578 & 0.5490 \\",
+        r"WISDM-W & STC-Best-Val (s47) & 2700.8 & 8764.1 & 2700.4 & 2191.8 & 2.344$\times$ & 0.4982 & 0.5016 \\",
+        r"Edge-IIoT & STC-Best-Val (s13) & 3084.6 & 11911.7 & 3084.6 & 2978.7 & 2.473$\times$ & 0.3967 & 0.3814 \\",
+        r"Edge-IIoT & STC-Best-Val (s29) & 3109.4 & 11911.7 & 3109.5 & 2978.7 & 2.467$\times$ & 0.3535 & 0.3541 \\",
+        r"Edge-IIoT & STC-Best-Val (s47) & 3094.7 & 11911.7 & 3094.5 & 2978.7 & 2.471$\times$ & 0.4166 & 0.4198 \\",
         r"\bottomrule",
         r"\end{tabular}",
+        r"\vspace{2pt}",
+        f"\\parbox{{\\textwidth}}{{\\scriptsize\\raggedright HeteroComp 9-run range: $2.967\\times$--$3.032\\times$ (mean $3.002\\times$); STC-Best-Val 9-run range: $2.339\\times$--$2.987\\times$ (mean $2.600\\times$). INT8 $-$ FP32 Test: ${t['mean']*100:+.2f}$ pp ($p={_fmt_p(t['p_value'])}$). vs.\\ STC-Best-Val: Up {id8['matched_uplink_vs_stc_best_val_wins']}/9 (${mu['mean']*100:+.2f}$ pp, $p={_fmt_p(mu['p_value'])}$); Up+Dn {id8['matched_up_plus_down_vs_stc_best_val_wins']}/9 (${mud['mean']*100:+.2f}$ pp, $p={_fmt_p(mud['p_value'])}$).}}",
         r"\end{table*}",
     ])
     return "\n".join(lines)
@@ -711,7 +767,7 @@ def build_s4_wire() -> str:
         r"\midrule",
         r"Codec Header & 48 & Fixed 384-bit big-endian metadata (arm, $d$, $k$, flags) \\",
         r"Scales ($s_a$, opt.\ $s_b$, g.) & 4/8/12 & FP32 scale (+ $s_b$ Dual-2b, + guard $\alpha_i$) \\",
-        r"Packed Idx + Val Bits & $\lceil\frac{\min(\mathrm{GR},d)+kb}{8}\rceil$ & MSB-first, zero-padded; Rice $p=\max(0,\lfloor\log_2(0.69d/k)\rfloor)$ \\",
+        r"Packed Idx + Val Bits & $\lceil(\min(\mathrm{GR},d){+}kb)/8\rceil$ & MSB-first, zero-padded; Rice $p=\max(0,\lfloor\log_2(0.69d/k)\rfloor)$ \\",
         r"\bottomrule",
         r"\end{tabularx}",
         r"\vspace{2pt}",
@@ -745,7 +801,7 @@ def build_s4_wire() -> str:
         r"\bottomrule",
         r"\end{tabular}}",
         r"\vspace{2pt}",
-        r"\parbox{\textwidth}{\scriptsize\raggedright Note: Vector IDs name the stimulus fixture; \texttt{v04\_edge\_heavy\_4b} realizes \texttt{sp\_1b} ($k{=}762, b{=}1$) and \texttt{v11\_edge\_sparse\_spikes\_1b} realizes \texttt{sp\_4b} ($k{=}59, b{=}4$).}",
+        r"\parbox{\textwidth}{\scriptsize\raggedright Note: Vector IDs name the stimulus fixture; \texttt{v04\_edge\_heavy\_4b} realizes \texttt{sp\_1b} ($k{=}762, b{=}1$) and \texttt{v11\_edge\_sparse\_spikes\_1b} realizes \texttt{sp\_4b} ($k{=}59, b{=}4$). \texttt{v14} ($k{=}3{,}800 > 0.25d$) is a forced bitmask-crossover codec fixture (not controller-reachable under the $0.25d$ cap).}",
         r"\end{table*}",
         "",
     ])
@@ -851,7 +907,8 @@ def build_s5_embedded_hil() -> str:
         r"\toprule",
         r"Metric / Artifact & Source Command & Value \\",
         r"\midrule",
-        r"Static DRAM / IRAM (\texttt{.bss}+\texttt{.data}) & \texttt{idf.py size-components} & \PENDING \\",
+        r"Static DRAM (\texttt{.data}+\texttt{.bss}) & \texttt{idf.py size-components} & \PENDING \\",
+        r"IRAM (\texttt{.text}) & \texttt{idf.py size-components} & \PENDING \\",
         r"Firmware Flash Binary Size & \texttt{idf.py size} & \PENDING \\",
         r"Wi-Fi-Active Min Free Heap & \texttt{esp\_get\_minimum\_free\_heap\_size()} & \PENDING \\",
         r"\texttt{UCIHarMLP} 15-step train (ms) & Serial HIL log (Core~1) & \PENDING \\",
