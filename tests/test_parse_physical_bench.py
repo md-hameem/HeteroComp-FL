@@ -129,21 +129,27 @@ def test_parse_idf_size_json_and_build_report(tmp_path: Path) -> None:
     size_p = tmp_path / "size.json"
     size_p.write_text(
         json.dumps({
-            "dram_data": 12000,
-            "dram_bss": 45000,
-            "used_iram": 16383,
-            "flash_code": 600000,
-            "flash_rodata": 111551,
-            "total_size": 818640,
+            "dram_data": 0,
+            "dram_bss": 0,
+            "used_dram": 0,
+            "diram_data": 18936,
+            "diram_bss": 16368,
+            "used_diram": 35304,
+            "used_iram": 88050,
+            "flash_code": 576835,
+            "flash_rodata": 138972,
+            "total_size": 823049,
         }),
         encoding="utf-8",
     )
     parsed = parse_idf_size_json(size_p)
-    assert parsed["static_dram_b"] == 57000
-    assert parsed["static_iram_b"] == 16383
-    assert parsed["total_image_b"] == 818640
+    assert parsed["static_dram_b"] == 35304
+    assert parsed["dram_data_b"] == 18936
+    assert parsed["dram_bss_b"] == 16368
+    assert parsed["static_iram_b"] == 88050
+    assert parsed["total_image_b"] == 823049
 
     rep = build_report(size_json=size_p, physical_verified=False)
     assert rep["physical_hardware_verified"] is False
     assert rep["percentile_method"] == "linear_interpolation_numpy"
-    assert rep["idf_size"]["static_dram_b"] == 57000
+    assert rep["idf_size"]["static_dram_b"] == 35304

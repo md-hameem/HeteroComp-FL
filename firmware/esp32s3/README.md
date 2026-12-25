@@ -192,16 +192,14 @@ simulator clients), FP32 and INT8 downlinks, and both models.
   `physical_hardware_verified: false`; the host loopback client runs the same
   portable C11 protocol/controller core as the firmware rather than Xtensa
   hardware.
-* **ESP-IDF Xtensa build (compile-only, no board):** **verified locally** with
-  ESP-IDF **v5.2.2** (`IDF_PATH=/home/bsh/esp-idf`, `idf.py set-target esp32s3`,
-  `idf.py build`; `IDF_SKIP_CHECK_SUBMODULES=1` skipped the git submodule
-  re-check in this offline environment). The build produced
-  `build/heterocomp_esp32s3.bin` at **`0xc7dd0` B (818,640 B)** against the
-  `0x177000` B app partition (**47% free**). `idf.py size` reported static IRAM
-  **16,383 B**, static D/IRAM **106,971 B** (`238,885` B remaining, `30.9%`),
-  flash **711,551 B**, and total image **818,537 B**. The boot-time internal
-  arena remains **184,320 B = 180 KiB** (`HC_INTERNAL_ARENA_BYTES`); no arena
-  change was made.
+* **ESP-IDF Xtensa build (compile-only, no board):** **verified in GitHub Actions CI** with `espressif/idf:v5.2.2` (`.github/workflows/esp_idf_build.yml`, run `51808744192`, 0 errors). Exact split DRAM (`.data + .bss`) and IRAM (`used_iram` / `.text + .vectors`) from `idf.py size --format json`:
+
+  | Build Mode | Binary Image (`0x177000` slot) | Static DRAM (`.data + .bss`) | Static IRAM (`used_iram`) | Total Image |
+  | --- | --- | --- | --- | --- |
+  | `STANDALONE` | `0x477c0` (**81% free**) | `14,116 B` (`11,692 + 2,424`) | `64,002 B` (`.text 62,975` + `.vectors 1,027`) | `292,685 B` |
+  | `WIFI_TCP` | `0xc8f70` (**46% free**) | `35,304 B` (`18,936 + 16,368`) | `88,050 B` (`.text 87,023` + `.vectors 1,027`) | `823,049 B` |
+
+  `WIFI_TCP` flash sections: `.text 576,835 B`, `.rodata 138,972 B`. The boot-time internal arena remains **184,320 B = 180 KiB** (`HC_INTERNAL_ARENA_BYTES`). *(Compile-only verification; `esp32c3_ina226` also passed: `0x2d430` / 82% free, `diram_data 4,572 B + diram_bss 3,768 B = 8,340 B`, `diram_text 44,610 B`, total `185,286 B`.)*
 * **Standalone / HIL workload constants:** standalone mode executes exactly
   **50** timed rounds per model (`HC_STANDALONE_ROUNDS = 50` in
   `main/bench_runner.c`, matching `Kconfig.projbuild` and this README), while

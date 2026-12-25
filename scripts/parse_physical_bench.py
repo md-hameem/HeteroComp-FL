@@ -224,14 +224,14 @@ def summarize_ina226(records: list[dict[str, Any]]) -> dict[str, Any]:
 def parse_idf_size_json(path: Path) -> dict[str, Any]:
     """Extract split DRAM (.data+.bss), IRAM (.text), flash, and binary size."""
     raw = json.loads(path.read_text(encoding="utf-8"))
-    # Handle standard `idf.py size --format json` schemas (v1/v2).
-    dram_data = int(raw.get("dram_data", raw.get("used_data", 0)))
-    dram_bss = int(raw.get("dram_bss", raw.get("used_bss", 0)))
-    used_dram = int(raw.get("used_dram", dram_data + dram_bss))
-    used_iram = int(raw.get("used_iram", raw.get("iram_text", 0)))
-    flash_code = int(raw.get("flash_code", 0))
-    flash_rodata = int(raw.get("flash_rodata", 0))
-    total_size = int(raw.get("total_size", 0))
+    # Handle ESP-IDF v5.2.2 `diram_*` (ESP32-S3/C3) and legacy `dram_*` JSON keys.
+    dram_data = int(raw.get("dram_data") or raw.get("used_data") or raw.get("diram_data") or 0)
+    dram_bss = int(raw.get("dram_bss") or raw.get("used_bss") or raw.get("diram_bss") or 0)
+    used_dram = int(raw.get("used_dram") or (dram_data + dram_bss))
+    used_iram = int(raw.get("used_iram") or raw.get("iram_text") or raw.get("diram_text") or 0)
+    flash_code = int(raw.get("flash_code") or 0)
+    flash_rodata = int(raw.get("flash_rodata") or 0)
+    total_size = int(raw.get("total_size") or 0)
     return {
         "static_dram_b": used_dram,
         "dram_data_b": dram_data,
