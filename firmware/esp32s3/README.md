@@ -212,3 +212,30 @@ simulator clients), FP32 and INT8 downlinks, and both models.
   size/RAM figures above are host-toolchain build results only;
   `physical_hardware_verified` remains `false` until a physical board is
   flashed and measured.
+
+## Dual-Board Physical Bring-Up & Size Split Runbook
+
+To populate `Table III` and `Table S-XXVIII` with split **Static DRAM
+(`.data + .bss`)** vs. **IRAM (`.text`)**, synchronized phase energy (`mJ`),
+and parsed median/p95 timings:
+
+```bash
+# 1. Export split DRAM/IRAM/flash JSON from the ESP32-S3 build
+cd firmware/esp32s3
+idf.py size --format json > ../../captures/s3_size.json
+idf.py size-components
+
+# 2. Wire 2-bit phase markers (common GND required)
+#    ESP32-S3 GPIO10 -> ESP32-C3 GPIO6  (bit 0)
+#    ESP32-S3 GPIO11 -> ESP32-C3 GPIO7  (bit 1)
+#    Encoding: 00=idle, 01=train, 10=ctrl_encode, 11=tx_ack
+
+# 3. Parse captured serial JSON-line logs into a deterministic report
+python scripts/parse_physical_bench.py \
+  --s3-standalone captures/s3_standalone.log \
+  --s3-wifi captures/s3_wifi.log \
+  --ina226-log captures/c3_ina226.log \
+  --size-json captures/s3_size.json \
+  --out experiments/esp32s3_physical_bench.json \
+  --physical-verified
+```

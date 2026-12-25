@@ -21,18 +21,28 @@ flash/monitor session was run (`physical_hardware_verified` remains `false`).
 Defaults live in `main/Kconfig.projbuild` under **HeteroComp ESP32-C3 INA226
 Logger**:
 
-* `HC_INA226_I2C_SDA_GPIO` = `8`, `HC_INA226_I2C_SCL_GPIO` = `9`
+* `HC_INA226_I2C_SDA_GPIO` = `4`, `HC_INA226_I2C_SCL_GPIO` = `5` (safe non-strapping pins; avoids ESP32-C3 boot pins GPIO8/9 and USB Serial/JTAG GPIO18/19)
 * `HC_INA226_I2C_FREQ_HZ` = `100000`
 * `HC_INA226_I2C_ADDR` = `0x40` (7-bit address; solder-jumper `A0/A1` selects `0x40..0x4F`)
-* `HC_INA226_SHUNT_OHM_MILLI` = `100` (0.1 Ω)
-* `HC_INA226_MAX_CURRENT_MA` = `2000` (2 A)
-* `HC_INA226_POLL_MS` = `1000`
+* `HC_INA226_SHUNT_OHM_MILLI` = `100` (0.1 Ω; caps shunt ceiling at **`819.2 mA`**, use `20–50 mΩ` for `> 800 mA`)
+* `HC_INA226_MAX_CURRENT_MA` = `800` (matches the `100 mΩ` shunt ceiling)
+* `HC_INA226_AVG_MODE` = `AVG=4` (`CONFIG=0x4327`, `8.8 ms` window; options: `AVG=1` `0x4127` / `2.2 ms`, `AVG=16` `0x4527` / `35.2 ms`)
+* `HC_INA226_POLL_MS` = `20` (range `5..600000`; use `1000` for steady-state logging)
+* `HC_INA226_PHASE_BIT0_GPIO` = `6`, `HC_INA226_PHASE_BIT1_GPIO` = `7` (`-1` to disable; internal pull-downs default to `00` = `idle`)
 
-The driver sets averaging = 16, conversion time = 1.1 ms, continuous
-shunt+bus mode (`CONFIG = 0x4527`) and computes the calibration register as
-`0.00512 / (current_lsb_A * R_shunt_ohm)` with
-`current_lsb_A = max_current_A / 2^15`. Bus voltage uses the INA226 1.25 mV
-LSB, shunt voltage uses the 2.5 µV LSB, and power uses 25 × current LSB.
+The driver computes `CAL = trunc(0.00512 / (current_lsb_A * R_shunt_ohm))`
+per TI SBOS547 with `current_lsb_A = max_current_A / 2^15`, reads Bus Voltage
+(`0x02`) as unsigned `uint16_t` (1.25 mV LSB), Shunt (`0x01`, 2.5 µV LSB) and
+Current (`0x04`) as signed `int16_t`, and Power (`0x03`) as unsigned
+`25 × current_lsb`. Sample 0 seeds the trapezoidal integrator with `0.0 mJ`.
+
+### Dual-Board Phase-Marker Wiring (ESP32-S3 → ESP32-C3)
+
+| Signal | ESP32-S3 Output | ESP32-C3 Input | Encoding (`bit1 bit0`) |
+| --- | --- | --- | --- |
+| Phase Bit 0 | `GPIO10` | `GPIO6` | `00` = `idle`, `01` = `train` |
+| Phase Bit 1 | `GPIO11` | `GPIO7` | `10` = `ctrl_encode`, `11` = `tx_ack` |
+| Reference | `GND` | `GND` | Common ground required |
 
 ## Hardware to Buy and Measurement Wiring
 
