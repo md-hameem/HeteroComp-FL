@@ -3,12 +3,18 @@ menu "HeteroComp ESP32-C3 INA226 Logger"
     config HC_INA226_I2C_SDA_GPIO
         int "INA226 I2C SDA GPIO"
         range 0 21
-        default 8
+        default 4
+        help
+            Default GPIO4 avoids ESP32-C3 boot strapping pins (GPIO8/GPIO9)
+            and USB Serial/JTAG pins (GPIO18/GPIO19).
 
     config HC_INA226_I2C_SCL_GPIO
         int "INA226 I2C SCL GPIO"
         range 0 21
-        default 9
+        default 5
+        help
+            Default GPIO5 avoids ESP32-C3 boot strapping pins (GPIO8/GPIO9)
+            and USB Serial/JTAG pins (GPIO18/GPIO19).
 
     config HC_INA226_I2C_FREQ_HZ
         int "INA226 I2C clock frequency (Hz)"
@@ -24,15 +30,61 @@ menu "HeteroComp ESP32-C3 INA226 Logger"
         int "Shunt resistor (milliohms)"
         range 1 10000
         default 100
+        help
+            For a 100 mOhm shunt, INA226 max shunt voltage (81.92 mV) caps
+            measurable current at 819.2 mA. Use 20-50 mOhm for >800 mA.
 
     config HC_INA226_MAX_CURRENT_MA
         int "Expected maximum current (mA)"
         range 1 100000
-        default 2000
+        default 800
+        help
+            Keep max_current_mA * shunt_ohm_milli <= 81920 to avoid INA226
+            shunt saturation. Default 800 mA matches a 100 mOhm shunt.
+
+    choice HC_INA226_AVG_MODE
+        prompt "INA226 averaging mode (1.1 ms shunt + 1.1 ms bus)"
+        default HC_INA226_AVG_4
+        help
+            AVG=1 (2.2 ms window) suits 5-20 ms burst capture.
+            AVG=4 (8.8 ms window) is recommended for active benchmarking.
+            AVG=16 (35.2 ms window) suits low-noise steady-state checks.
+
+        config HC_INA226_AVG_1
+            bool "AVG=1 (CONFIG=0x4127, 2.2 ms window)"
+
+        config HC_INA226_AVG_4
+            bool "AVG=4 (CONFIG=0x4327, 8.8 ms window)"
+
+        config HC_INA226_AVG_16
+            bool "AVG=16 (CONFIG=0x4527, 35.2 ms window)"
+    endchoice
 
     config HC_INA226_POLL_MS
         int "Sampling period (ms)"
-        range 10 600000
-        default 1000
+        range 5 600000
+        default 20
+        help
+            Set >= 2.2 ms (AVG=1), >= 8.8 ms (AVG=4), or >= 35.2 ms (AVG=16)
+            to avoid reading duplicate/stale conversions. Use 1000 ms for
+            low-rate steady-state logging.
+
+    config HC_INA226_PHASE_BIT0_GPIO
+        int "Phase marker bit 0 GPIO from ESP32-S3 (-1 to disable)"
+        range -1 21
+        default 6
+        help
+            Connect to ESP32-S3 HC_BENCH_PHASE_BIT0_GPIO (default GPIO10)
+            with common GND. Configured with internal pull-down so unwired
+            pins read 0 (idle).
+
+    config HC_INA226_PHASE_BIT1_GPIO
+        int "Phase marker bit 1 GPIO from ESP32-S3 (-1 to disable)"
+        range -1 21
+        default 7
+        help
+            Connect to ESP32-S3 HC_BENCH_PHASE_BIT1_GPIO (default GPIO11)
+            with common GND. Phase encoding: 00=idle, 01=train,
+            10=ctrl_encode, 11=tx_ack.
 
 endmenu

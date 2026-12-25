@@ -13,6 +13,7 @@ idf_component_register(
         "."
         "${CMAKE_CURRENT_LIST_DIR}/../../../csrc/include"
     REQUIRES
+        driver
         esp_wifi
         esp_event
         esp_netif

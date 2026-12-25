@@ -47,4 +47,25 @@ menu "HeteroComp Stage P3 ESP32-S3 HIL"
         range 1 65535
         default 9000
 
+    config HC_BENCH_WARMUP_ROUNDS
+        int "Standalone warmup rounds discarded by parser"
+        range 0 50
+        default 5
+
+    config HC_BENCH_PHASE_BIT0_GPIO
+        int "Phase marker output bit 0 GPIO (-1 to disable)"
+        range -1 48
+        default 10
+        help
+            Safe non-strapping, non-PSRAM, non-USB output pin on
+            ESP32-S3-DevKitC-1 N8R8. Wire to ESP32-C3 GPIO6 (common GND).
+
+    config HC_BENCH_PHASE_BIT1_GPIO
+        int "Phase marker output bit 1 GPIO (-1 to disable)"
+        range -1 48
+        default 11
+        help
+            Wire to ESP32-C3 GPIO7 (common GND). Phase encoding:
+            00=idle, 01=train, 10=ctrl_encode, 11=tx_ack.
+
 endmenu
